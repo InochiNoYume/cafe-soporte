@@ -31,7 +31,9 @@ function isLoopback(host) {
 
 function loadDashboardConfig(env = process.env) {
   const host = (env.DASHBOARD_HOST || '127.0.0.1').trim();
-  const port = Number.parseInt(env.DASHBOARD_PORT || '3010', 10);
+  // Pterodactyl injects SERVER_PORT for the server's primary allocation.
+  // Keep DASHBOARD_PORT as the explicit override, then accept common PORT hosts.
+  const port = Number.parseInt(env.DASHBOARD_PORT || env.SERVER_PORT || env.PORT || '3010', 10);
 
   return {
     enabled:       truthy(env.DASHBOARD_ENABLED),

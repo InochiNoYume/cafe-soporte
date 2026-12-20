@@ -262,7 +262,7 @@ function inspectConfig(config) {
           new Set(hours.days).size !== hours.days.length) {
         fatal.push('Field "businessHours.days" must contain unique weekday numbers from 0 (Sunday) to 6 (Saturday).');
       }
-      const validClock = value => typeof value === 'string' && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+      const validClock = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
       if (!validClock(hours.start) || !validClock(hours.end) || hours.start >= hours.end) {
         fatal.push('Fields "businessHours.start" and "businessHours.end" must be valid 24-hour times, with start before end.');
       }

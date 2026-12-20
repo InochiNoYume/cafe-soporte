@@ -1,5 +1,6 @@
 const { ActivityType } = require('discord.js');
-const { getInactiveTickets, getTicketsNeedingStaffReminder, setStaffReminded, getStats, getPanelMessage, deletePanelMessage, getAllOpenTickets } = require('../database');
+const { getInactiveTickets, getTicketsNeedingStaffReminder, setStaffReminded, markSlaBreached, getStats, getPanelMessage, deletePanelMessage, getAllOpenTickets } = require('../database');
+const { businessMinutesBetween } = require('../utils/businessHours');
 const { buildTicketPanel } = require('../utils/panel');
 const { performClose, fetchTicketChannel, getEffectiveStaffRoles } = require('../utils/ticketActions');
 const { registerBotBridge } = require('../dashboard/botBridge');
@@ -79,6 +80,15 @@ module.exports = {
     // to re-run /setup. Controlled via panel.autoUpdateOnStart (default: true).
     if (client.config.panel?.autoUpdateOnStart ?? true) {
       refreshTicketPanel(client);
+    }
+
+    // ── First-response SLA monitor ───────────────────────────────────────────
+    const slaCfg = client.config.responseSla;
+    if (slaCfg?.enabled) {
+      const targetMs = Math.max(1, Number(slaCfg.targetHours) || 4) * 3_600_000;
+      client.logger.info(`[SLA] First-response target: ${slaCfg.targetHours ?? 4} business hour(s)`);
+      setInterval(() => runSlaMonitor(client, targetMs), 15 * 60_000);
+      runSlaMonitor(client, targetMs);
     }
 
     // ── Staff-reminder loop ───────────────────────────────────────────────────
@@ -179,7 +189,7 @@ async function runAutoClose(client, thresholdMs, warnMs, excludeClaimed) {
       const channel = await fetchTicketChannel(client, ticket.channel_id);
       if (!channel) continue;
 
-      const idleMs      = Date.now() - ticket.last_activity;
+      const idleMs = businessMinutesBetween(ticket.last_activity, Date.now(), client.config.businessHours) * 60_000;
       const shouldClose = idleMs >= thresholdMs;
 
       if (shouldClose) {
@@ -206,6 +216,34 @@ async function runAutoClose(client, thresholdMs, warnMs, excludeClaimed) {
       }
     } catch (err) {
       client.logger.error(`[AutoClose] Error on ticket ${ticket.id}:`, err);
+    }
+  }
+}
+
+// ─── First-response SLA ────────────────────────────────────────────────────────
+async function runSlaMonitor(client, targetMs) {
+  let tickets;
+  try {
+    tickets = await getAllOpenTickets(process.env.GUILD_ID);
+  } catch (err) {
+    client.logger.error('[SLA] DB error:', err);
+    return;
+  }
+
+  for (const ticket of tickets) {
+    if (ticket.first_response_at || ticket.sla_breached_at) continue;
+    const elapsedMs = businessMinutesBetween(ticket.created_at, Date.now(), client.config.businessHours) * 60_000;
+    if (elapsedMs < targetMs) continue;
+
+    try {
+      await markSlaBreached(ticket.channel_id);
+      const channel = await fetchTicketChannel(client, ticket.channel_id);
+      if (channel) {
+        await channel.send('⚠️ **SLA de primera respuesta vencido:** este ticket superó el tiempo objetivo de atención dentro del horario laboral.').catch(() => null);
+      }
+      client.logger.warn(`[SLA] First response target breached for ticket #${ticket.id}`);
+    } catch (err) {
+      client.logger.error(`[SLA] Could not mark ticket #${ticket.id}:`, err);
     }
   }
 }
@@ -263,7 +301,7 @@ async function runStaffReminder(client, reminderMs) {
       const channel = await fetchTicketChannel(client, ticket.channel_id);
       if (!channel) continue;
 
-      const hoursIdle = Math.floor((Date.now() - ticket.last_activity) / 3_600_000);
+      const hoursIdle = Math.floor(businessMinutesBetween(ticket.last_activity, Date.now(), client.config.businessHours) / 60);
 
       const content = [
         pingStr,

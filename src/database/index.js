@@ -338,6 +338,20 @@ async function setLastNotifySent(channelId) {
   return activeDriver.run('UPDATE tickets SET last_notify_sent = ? WHERE channel_id = ?', [Date.now(), channelId]);
 }
 
+async function setFirstStaffResponse(channelId, respondedAt = Date.now()) {
+  return activeDriver.run(
+    'UPDATE tickets SET first_response_at = ? WHERE channel_id = ? AND first_response_at IS NULL',
+    [respondedAt, channelId],
+  );
+}
+
+async function markSlaBreached(channelId, breachedAt = Date.now()) {
+  return activeDriver.run(
+    "UPDATE tickets SET sla_breached_at = ? WHERE channel_id = ? AND status = 'open' AND first_response_at IS NULL AND sla_breached_at IS NULL",
+    [breachedAt, channelId],
+  );
+}
+
 async function getStats(guildId) {
   const total  = num((await activeDriver.get("SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ?", [guildId])).c);
   const open   = num((await activeDriver.get("SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ? AND status = 'open'", [guildId])).c);
@@ -619,7 +633,7 @@ module.exports = {
   createTicket, getTotalTicketCount, getTicketByChannel, getTicketById,
   getOpenTicketsByUser, getAllOpenTickets, closeTicket, reopenTicket, claimTicket, unclaimTicket,
   setPriority, setType, updateLastActivity, setStaffReminded, setAutoClosePaused,
-  lockTicket, unlockTicket, setNotifyOnReply, setLastNotifySent,
+  lockTicket, unlockTicket, setNotifyOnReply, setLastNotifySent, setFirstStaffResponse, markSlaBreached,
   getInactiveTickets, getTicketsNeedingStaffReminder,
   getStats, getUserStats,
   addToBlacklist, removeFromBlacklist, isBlacklisted, getBlacklist,

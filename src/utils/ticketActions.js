@@ -261,6 +261,10 @@ const openingUsers = new Set();
  *          means creation failed.
  */
 async function openTicket(client, guild, user, ticketType, answers = []) {
+  if (!ticketType || ticketType.enabled === false) {
+    return { channel: null, refusal: { key: 'messages.unknownTicketType' } };
+  }
+
   if (openingUsers.has(user.id)) {
     return { channel: null, refusal: { key: 'messages.ticketOpenInProgress' } };
   }

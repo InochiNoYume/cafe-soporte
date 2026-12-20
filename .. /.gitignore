@@ -1,0 +1,94 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Testing
+/coverage
+
+# Next.js
+/.next/
+/out/
+/build
+
+# Graphify
+graphify-out/*
+!graphify-out/graph.json
+!graphify-out/GRAPH_REPORT.md
+
+# Production
+/dist
+
+# Dashboard UI (web/)
+# NOTE: web/dist is deliberately NOT ignored — the built UI is committed so a
+# self-hoster never has to run a build step on their server. Only the sources'
+# dependencies are ignored.
+web/node_modules
+
+# Environment Files
+.env
+.env*.local
+.env.production
+.env.development
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Editor
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+.claude/
+CLAUDE.md
+TODO.md
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Local Database Dumps
+*.sql.bak
+/dumps
+
+# SQLite database (contains user data)
+data/tickets.db
+data/*.db-shm
+data/*.db-wal
+
+# Dashboard appearance settings (per-installation runtime state)
+data/dashboard-settings.json
+data/update-notice.json
+data/dashboard-favicon.*
+
+# Customer files. Own panel images and own locale texts live outside the tracked
+# files, so a customer change never blocks `git pull`. The shipped default logo
+# is in assets/default/; the other tracked files under assets/ are re-included.
+/assets/*
+!/assets/README.md
+!/assets/msk-ticket-bot-banner.png
+!/assets/bot-hosting-*.png
+!/assets/default/
+/locales/custom/
+/locales/*.bak
+/locales/*.pre-custom-layer
+/.update-stash/
+
+# Config (contains IDs/tokens)
+config/config.jsonc
+config/snippets.jsonc

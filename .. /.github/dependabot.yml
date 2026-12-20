@@ -1,0 +1,45 @@
+version: 2
+
+updates:
+  # ── npm (Discord Bot) ─────────────────────────────────────────────────────
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "Europe/Berlin"
+    # Group minor/patch updates into one PR to reduce noise
+    groups:
+      dependencies:
+        update-types:
+          - "minor"
+          - "patch"
+    # Block major version bumps that require manual migration/testing:
+    # - better-sqlite3: native bindings must be recompiled, API changes between majors
+    # - dotenv: config-loading behavior may change between major versions
+    ignore:
+      - dependency-name: "better-sqlite3"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotenv"
+        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+      - "automated"
+    commit-message:
+      prefix: "chore(deps)"
+
+  # ── GitHub Actions ────────────────────────────────────────────────────────
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "Europe/Berlin"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "chore(actions)"

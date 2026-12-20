@@ -1,0 +1,34 @@
+{
+  "name": "ticketbot-dashboard-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Dashboard UI for the Discord Ticket Bot. The built output (dist/) is committed, so a self-hoster never needs to run a build on their server.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/source-sans-3": "^5.3.1",
+    "@phosphor-icons/react": "^2.1.10",
+    "@radix-ui/react-label": "^2.1.17",
+    "@radix-ui/react-select": "^2.4.1",
+    "@radix-ui/react-slot": "^1.5.0",
+    "@radix-ui/react-switch": "^1.4.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "jsonc-parser": "^3.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.2",
+    "tailwindcss": "^4.3.2",
+    "tw-animate-css": "^1.4.0",
+    "vite": "^8.3.5"
+  }
+}

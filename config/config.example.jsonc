@@ -182,6 +182,22 @@
                                               // staff roles. Administrators always may.
   },
 
+  // ─── Business Hours ───────────────────────────────────────────────────────────
+  // Reminder, auto-close and first-response SLA timers count only time inside this schedule.
+  "businessHours": {
+    "enabled": true,
+    "timezone": "America/Santiago",
+    "days": [1, 2, 3, 4, 5],              // Sunday = 0; Monday-Friday
+    "start": "09:00",
+    "end": "18:00"
+  },
+
+  // ─── First-response SLA ───────────────────────────────────────────────────────
+  "responseSla": {
+    "enabled": true,
+    "targetHours": 4                     // First staff reply target in business hours
+  },
+
   // ─── Staff Reminder ───────────────────────────────────────────────────────────
   "staffReminder": {
     "enabled": true,

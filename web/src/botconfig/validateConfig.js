@@ -68,6 +68,9 @@ export function validateBotConfig(model) {
       const tt = isObj(t) ? t : {};
       if (!tt.codeName)   issues.push(err(`ticketTypes[${i}] is missing "codeName".`,   ['ticketTypes', i, 'codeName']));
       if (!tt.name)       issues.push(err(`ticketTypes[${i}] is missing "name".`,       ['ticketTypes', i, 'name']));
+      if (tt.enabled !== undefined && typeof tt.enabled !== 'boolean') {
+        issues.push(err(`ticketTypes[${i}].enabled must be a boolean.`, ['ticketTypes', i, 'enabled']));
+      }
       if (!tt.categoryId) issues.push(err(`ticketTypes[${i}] is missing "categoryId".`, ['ticketTypes', i, 'categoryId']));
       if (tt.staffRoles !== undefined && !Array.isArray(tt.staffRoles)) {
         issues.push(err(`ticketTypes[${i}].staffRoles must be an array.`, ['ticketTypes', i, 'staffRoles']));
@@ -85,6 +88,21 @@ export function validateBotConfig(model) {
         });
       }
     });
+  }
+
+  if (model.embedText !== undefined) {
+    if (!isObj(model.embedText)) issues.push(err('embedText must be an object.', ['embedText']));
+    else for (const [key, value] of Object.entries(model.embedText)) {
+      if (!isStr(value)) issues.push(err(`embedText.${key} must be a string.`, ['embedText', key]));
+    }
+  }
+  if (model.embedColors !== undefined) {
+    if (!isObj(model.embedColors)) issues.push(err('embedColors must be an object.', ['embedColors']));
+    else for (const [key, value] of Object.entries(model.embedColors)) {
+      if (!isStr(value) || (value !== '' && !HEX_RE.test(value))) {
+        issues.push(err(`embedColors.${key} must be empty or a valid hex color.`, ['embedColors', key]));
+      }
+    }
   }
 
   const panel = isObj(model.panel) ? model.panel : {};

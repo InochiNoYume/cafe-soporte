@@ -155,7 +155,12 @@ function applyEnvironmentOverrides(config, env = process.env) {
     ['CLOSED_CATEGORY_ID', config.closeOption || (config.closeOption = {}), 'closeTicketCategoryId'],
   ];
   for (const [key, target, property] of scalar) {
-    if (env[key] !== undefined) target[property] = String(env[key]).trim();
+    // Blank entries in .env.example mean "not configured", not "erase the
+    // value already present in config.jsonc". Use a non-empty ID to override.
+    const value = env[key];
+    if (value !== undefined && String(value).trim() !== '') {
+      target[property] = String(value).trim();
+    }
   }
 
   const lists = [
@@ -165,8 +170,11 @@ function applyEnvironmentOverrides(config, env = process.env) {
     ['RATING_COMMENT_ROLE_IDS', config.ratingSystem || (config.ratingSystem = {}), 'commentRoles'],
   ];
   for (const [key, target, property] of lists) {
-    const value = parseEnvIdList(env[key]);
-    if (value !== null) target[property] = value;
+    // As above, an empty placeholder must preserve JSONC. To intentionally
+    // clear a list, set the value to the explicit sentinel "[]".
+    const raw = env[key];
+    if (raw === undefined || String(raw).trim() === '') continue;
+    target[property] = String(raw).trim() === '[]' ? [] : (parseEnvIdList(raw) ?? []);
   }
 
   for (const ticketType of (Array.isArray(config.ticketTypes) ? config.ticketTypes : [])) {

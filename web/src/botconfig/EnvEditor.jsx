@@ -9,6 +9,8 @@
 
 import { useState } from 'react';
 import { ENV_SCHEMA } from './schema.js';
+import { localizeSchema } from './localizeSchema.js';
+import { useI18n } from '../i18n.jsx';
 import { parseEnv, setEnvValue } from './envEdit.js';
 import { validateBotEnv } from './validateConfig.js';
 import { Field, TextField, Toggle } from './inputs.jsx';
@@ -21,7 +23,7 @@ const isTruthy = (v) => /^(1|true|yes|on)$/i.test(String(v ?? '').trim());
 
 export default function EnvEditor({ content, onChange }) {
   // Local drafts for secret fields (absence = untouched → keep existing value).
-  const [drafts, setDrafts] = useState({});
+  const [drafts, setDrafts] = useState({});\n  const { lang } = useI18n();\n  const schema = localizeSchema(ENV_SCHEMA, lang);
 
   const env = parseEnv(content);
   const valueMap = new Map([...env].map(([k, v]) => [k, v.value]));
@@ -33,7 +35,7 @@ export default function EnvEditor({ content, onChange }) {
   };
 
   const renderField = (f) => {
-    const label = f.label + (f.optional ? ' (optional)' : '');
+    const label = f.label + (f.optional ? (lang === 'es' ? ' (opcional)' : ' (optional)') : '');
 
     if (f.kind === 'toggle') {
       return (
@@ -73,7 +75,7 @@ export default function EnvEditor({ content, onChange }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {ENV_SCHEMA.map((section) => (
+      {schema.map((section) => (
         <details key={section.id} className="group rounded-lg border bg-card shadow-card" open>
           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-lg px-4 py-2.5 font-semibold hover:bg-muted/60 [&::-webkit-details-marker]:hidden font-display text-lead">
             <CaretRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-90" />

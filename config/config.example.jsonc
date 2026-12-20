@@ -3,17 +3,17 @@
   "showLog": true,                   // Show INFO log messages on startup (commands, events, components)
 
   // ─── Bot Appearance ──────────────────────────────────────────────────────────
-  "mainColor": "#5eb131",
-  "lang": "en",                    // "en", "de", "fr", "es", "pt", "pl", "hu" or "ja"
+  "mainColor": "#D98BB8",
+  "lang": "es",                    // "en", "de", "fr", "es", "pt", "pl", "hu" or "ja"
   "transcriptDesign": "modern",    // HTML transcript style: "modern" (new MSK design) or "classic" (old Discord-style)
-  "transcriptLang": "en",          // HTML transcript language: "en", "de", "fr", "es", "pt", "pl", "hu" or "ja" (falls back to English if omitted/unsupported)
+  "transcriptLang": "es",          // HTML transcript language: "en", "de", "fr", "es", "pt", "pl", "hu" or "ja" (falls back to English if omitted/unsupported)
 
   // ─── Ticket Panel ────────────────────────────────────────────────────────────
   "openTicketChannelId": "CHANNEL_ID_HERE",
 
   // ─── Panel Settings ───────────────────────────────────────────────────────────
   "panel": {
-    "interactionType": "BUTTON",     // "BUTTON"      → green button → ephemeral select menu
+    "interactionType": "SELECT_MENU",     // "BUTTON"      → green button → ephemeral select menu
                                      // "SELECT_MENU"  → select menu directly in panel (auto-resets after use)
     "autoUpdateOnStart": true,       // true → refresh the existing /setup panel on every bot start
                                      //        (picks up embed/text changes after an update — no need to re-run /setup)
@@ -31,28 +31,28 @@
   "ticketTypes": [
     {
       "codeName": "support",                    // Lowercase, used internally
-      "name": "Support",                        // Displayed in the menu
-      "description": "If you have questions or need help with our scripts",
+      "name": "Soporte general",                        // Displayed in the menu
+      "description": "Consultas, ayuda y problemas generales.",
       "emoji": "💡",                            // The emoji of the type (can be blank)
       "color": "",                              // Hex color or "" to use mainColor
       "categoryId": "CATEGORY_ID_HERE",         // Category where tickets of this type are created
       "priority": "medium",                     // Predefined priority for new tickets of this type: "low", "medium", "high" or "urgent"
       "ticketNameOption": "",                   // Template: USERNAME, USERID, TICKETCOUNT or "" for default
-      "customDescription": "A team member will get back to you as soon as possible!",
+      "customDescription": "Gracias por contactar con Cafetería Humilde. Nuestro equipo te atenderá lo antes posible.",
       "cantAccess": [],                         // Role IDs that cannot open this ticket type 
       "requiredRoles": [],                      // Role IDs allowed to open this type, at least one is needed. [] = everyone (e.g. ["SPONSOR_ROLE_ID"] for sponsor-only support)
       "staffRoles": [],                         // Type-specific staff roles (overrides global rolesWhoHaveAccessToTheTickets)
       "askQuestions": true,                     // If the bot should ask the reason of the ticket
       "questions": [
         {
-          "label": "Scriptname",
-          "placeholder": "Please enter the script name",
+          "label": "Asunto de la consulta",
+          "placeholder": "Resume tu consulta en pocas palabras",
           "style": "SHORT",                     // SHORT or PARAGRAPH
           "maxLength": 50                       // Max length of the answer (for validation, not a Discord limit)
         },
         {
-          "label": "Problem Description",
-          "placeholder": "Please describe the problem in detail",
+          "label": "Descripción",
+          "placeholder": "Cuéntanos qué necesitas y agrega los detalles relevantes",
           "style": "PARAGRAPH",                 // SHORT or PARAGRAPH
           "maxLength": 500                      // Max length of the answer (for validation, not a Discord limit)
         }
@@ -60,14 +60,14 @@
     },
     {
       "codeName": "custom",
-      "name": "Custom Order",
-      "description": "Do you want a custom script?",
+      "name": "Otra consulta",
+      "description": "Otras solicitudes o consultas.",
       "emoji": "⌨️",
       "color": "",
       "categoryId": "CATEGORY_ID_HERE",
       "priority": "high",                       // Predefined priority: "low", "medium", "high" or "urgent"
       "ticketNameOption": "",
-      "customDescription": "",
+      "customDescription": "Describe tu solicitud para que el equipo pueda orientarte.",
       "cantAccess": [],
       "requiredRoles": [],
       "staffRoles": [],
@@ -167,9 +167,9 @@
   "status": {
     "enabled": true,
     "dynamic": true,                          // If true, uses dynamicText template instead of text
-    "dynamicText": "🎫 {open} open / {total} total tickets",  // Available placeholders: {open}, {total}, {closed}
+    "dynamicText": "🎟️ {open} tickets abiertos · {total} en total",  // Available placeholders: {open}, {total}, {closed}
     "dynamicInterval": 5,                     // Update interval in minutes (only when dynamic: true)
-    "text": "Support Tickets",
+    "text": "Cafetería Humilde · Soporte",
     "type": "WATCHING",                       // PLAYING, WATCHING, LISTENING, STREAMING, COMPETING
     "url": "",                                // Only for STREAMING type
     "status": "online"                        // online, idle, dnd, invisible

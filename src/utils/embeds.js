@@ -2,8 +2,10 @@ const { EmbedBuilder, Colors } = require('discord.js');
 
 function parseColor(hex) {
   if (!hex || typeof hex !== 'string') return Colors.Blurple;
-  const num = parseInt(hex.replace('#', ''), 16);
-  return isNaN(num) ? Colors.Blurple : num;
+  const raw = hex.trim().replace(/^#/, '');
+  const normalized = raw.length === 3 ? raw.split('').map(char => char + char).join('') : raw;
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return Colors.Blurple;
+  return parseInt(normalized, 16);
 }
 
 function configuredText(client, key, fallback, vars = {}) {

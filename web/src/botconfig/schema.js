@@ -6,8 +6,8 @@
 // composite rendered by TicketTypesEditor; snippets.jsonc has its own composite
 // (SnippetsEditor) and .env is driven by ENV_SCHEMA.
 //
-// The dashboard UI is English-only, so labels are plain strings (the msk-shop
-// original carried bilingual labels because that site is localized).
+// Labels are kept in English as source strings and localized by localizeSchema.js
+// for Spanish users; runtime bot messages use the independent locale files.
 
 const opt = (value, label) => ({ value, label });
 

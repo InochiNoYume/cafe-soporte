@@ -21,11 +21,15 @@ module.exports = {
 
     client.autoCloseWarned?.delete(message.channelId);
 
+    // A ticket creator who also has a staff role is still the customer for
+    // their own ticket: never count their message as the first staff response.
     let isStaff = false;
-    try {
-      const member = await message.guild.members.fetch(message.author.id).catch(() => null);
-      isStaff = !!member && client.isStaff(member, client.ticketTypeOf(ticket));
-    } catch { /* permissions/cache lookup can fail independently */ }
+    if (message.author.id !== ticket.creator_id) {
+      try {
+        const member = await message.guild.members.fetch(message.author.id).catch(() => null);
+        isStaff = !!member && client.isStaff(member, client.ticketTypeOf(ticket));
+      } catch { /* permissions/cache lookup can fail independently */ }
+    }
 
     // Persist the first staff response once. If the target was already exceeded,
     // preserve the breach even when the first reply arrives before the next scan.

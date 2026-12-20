@@ -356,6 +356,8 @@ async function getStats(guildId) {
   const total  = num((await activeDriver.get("SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ?", [guildId])).c);
   const open   = num((await activeDriver.get("SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ? AND status = 'open'", [guildId])).c);
   const closed = num((await activeDriver.get("SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ? AND status = 'closed'", [guildId])).c);
+  const slaBreaches = num((await activeDriver.get(
+    'SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ? AND sla_breached_at IS NOT NULL', [guildId])).c);
   const avgRating = num((await activeDriver.get(
     `SELECT AVG(r.rating) AS avg FROM ratings r
      JOIN tickets t ON r.ticket_id = t.id WHERE t.guild_id = ?`, [guildId])).avg);
@@ -368,7 +370,7 @@ async function getStats(guildId) {
      GROUP BY closed_by ORDER BY count DESC LIMIT 3`, [guildId]);
   const topStaff = topStaffRows.map(s => ({ closed_by: s.closed_by, count: num(s.count) }));
 
-  return { total, open, closed, avgRating, avgDuration, topStaff };
+  return { total, open, closed, slaBreaches, avgRating, avgDuration, topStaff };
 }
 
 async function getUserStats(userId, guildId) {

@@ -30,7 +30,7 @@ module.exports = {
     // This list is ephemeral, so it can be personal: types blocked by
     // `cantAccess` or missing a `requiredRoles` role are left out. The select
     // handler still runs the full check on the picked type.
-    const openable = cfg.ticketTypes.filter(t => !getTypeAccessRefusal(interaction.member, t));
+    const openable = cfg.ticketTypes.filter(t => t.enabled !== false && !getTypeAccessRefusal(interaction.member, t));
 
     // ── Guard checks ──────────────────────────────────────────────────────────
     // With one type, check it right away; with several, the type-specific
@@ -38,7 +38,7 @@ module.exports = {
     // configured type yields its type refusal (after blacklist and blocked
     // roles, which take precedence).
     const checkType = openable.length === 1 ? openable[0]
-                    : openable.length === 0 ? cfg.ticketTypes[0]
+                    : openable.length === 0 ? cfg.ticketTypes.find(t => t.enabled !== false) ?? null
                     : null;
     const refusal   = await getOpenRefusal(client, interaction.member, checkType)
                    ?? (openable.length === 0 ? { key: 'messages.noAccessToType' } : null);

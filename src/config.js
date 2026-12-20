@@ -252,6 +252,9 @@ function inspectConfig(config) {
     if (!hours || typeof hours !== 'object' || Array.isArray(hours)) {
       fatal.push('Field "businessHours" must be an object.');
     } else {
+      if (hours.enabled !== undefined && typeof hours.enabled !== 'boolean') {
+        fatal.push('Field "businessHours.enabled" must be a boolean.');
+      }
       try { new Intl.DateTimeFormat('en-US', { timeZone: hours.timezone || 'America/Santiago' }); }
       catch { fatal.push('Field "businessHours.timezone" must be a valid IANA timezone.'); }
       if (!Array.isArray(hours.days) || hours.days.length === 0 ||
@@ -269,9 +272,14 @@ function inspectConfig(config) {
     const sla = config.responseSla;
     if (!sla || typeof sla !== 'object' || Array.isArray(sla)) {
       fatal.push('Field "responseSla" must be an object.');
-    } else if (sla.targetHours !== undefined &&
-      (!Number.isFinite(sla.targetHours) || sla.targetHours <= 0 || sla.targetHours > 720)) {
-      fatal.push('Field "responseSla.targetHours" must be a number greater than 0 and at most 720.');
+    } else {
+      if (sla.enabled !== undefined && typeof sla.enabled !== 'boolean') {
+        fatal.push('Field "responseSla.enabled" must be a boolean.');
+      }
+      if (sla.targetHours !== undefined &&
+        (!Number.isFinite(sla.targetHours) || sla.targetHours <= 0 || sla.targetHours > 720)) {
+        fatal.push('Field "responseSla.targetHours" must be a number greater than 0 and at most 720.');
+      }
     }
   }
 

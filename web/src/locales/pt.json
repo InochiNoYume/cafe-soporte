@@ -77,6 +77,7 @@
     "total": "Total de tickets",
     "open": "Abertos",
     "closed": "Fechados",
+    "slaBreaches": "Violações do SLA",
     "avgRating": "Avaliação média",
     "avgHandlingTime": "Tempo médio de atendimento",
     "avgHandlingTimeHint": "Da abertura do ticket até o fechamento.",

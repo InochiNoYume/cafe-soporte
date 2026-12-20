@@ -45,13 +45,10 @@ function panelEmbed(client) {
 }
 
 function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers }) {
-  const color         = parseColor(ticketType.color || client.config.mainColor);
   const priorityLabel = client.t(`priorities.${priority}`);
 
-  let description = client.t('embeds.ticketOpened.description', {
-    user:     `<@${user.id}>`,
-    type:     ticketType.name,
-    priority: priorityLabel,
+  let description = configuredText(client, 'ticketOpenedDescription', client.t('embeds.ticketOpened.description'), {
+    user: `<@${user.id}>`, type: ticketType.name, priority: priorityLabel,
   });
 
   const customDesc  = ticketType.customDescription?.trim();
@@ -148,7 +145,7 @@ function ticketLogEmbed(client, { ticket, closer, reason, duration, transcriptUr
   const f = client.locale.embeds?.ticketLog?.fields ?? {};
   const embed = new EmbedBuilder()
     .setTitle(configuredText(client, 'ticketLogTitle', client.t('embeds.ticketLog.title', { count: String(ticket.id) }), { count: String(ticket.id) }))
-    .setColor(Colors.Orange)
+    .setColor(configuredColor(client, 'ticketLog', '#FEE75C'))
     .setTimestamp()
     .addFields(
       { name: f.type    ?? 'Type',       value: ticket.type,               inline: true },

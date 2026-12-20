@@ -16,7 +16,7 @@ function typeFields(i, es) {
   const priorities = es ? [{ value: 'low', label: 'Baja' }, { value: 'medium', label: 'Media' }, { value: 'high', label: 'Alta' }, { value: 'urgent', label: 'Urgente' }] : PRIORITY_OPTIONS;
   const b = (k) => ['ticketTypes', i, k];
   return [
-    { path: b('enabled'), kind: 'toggle', label: es ? 'Tipo activo' : 'Active type', help: es ? 'Desactívalo para ocultarlo sin borrar su configuración.' : 'Turn off to hide this type without deleting its configuration.' },
+    { path: b('enabled'), kind: 'toggle', defaultValue: true, label: es ? 'Tipo activo' : 'Active type', help: es ? 'Desactívalo para ocultarlo sin borrar su configuración.' : 'Turn off to hide this type without deleting its configuration.' },
     { path: b('codeName'), kind: 'text', label: es ? 'Nombre interno' : 'Code name', help: es ? 'En minúsculas; se utiliza internamente.' : 'Lowercase, used internally.' },
     { path: b('name'), kind: 'text', label: es ? 'Nombre visible' : 'Display name' },
     { path: b('description'), kind: 'text', label: es ? 'Descripción' : 'Description' },

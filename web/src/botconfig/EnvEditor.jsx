@@ -53,7 +53,7 @@ export default function EnvEditor({ content, onChange }) {
 
     if (f.secret) {
       const touched = f.key in drafts;
-      const keepHint = '•••• set — leave blank to keep';
+      const keepHint = lang === 'es' ? '•••• configurado — deja vacío para conservar' : '•••• set — leave blank to keep';
       return (
         <Field key={f.key} label={label} help={f.help}>
           <TextField
@@ -92,7 +92,7 @@ export default function EnvEditor({ content, onChange }) {
 
       {warnings.length > 0 && (
         <Note tone="warning">
-          {warnings.map((w, i) => <p key={i}>{w.message}</p>)}
+          {warnings.map((w, i) => <p key={i}>{lang === 'es' ? ({ 'TOKEN is not set — the bot will not start without it.': 'Falta TOKEN: el bot no podrá iniciarse.', 'CLIENT_ID is not set — the bot will not start without it.': 'Falta CLIENT_ID: el bot no podrá iniciarse.', 'GUILD_ID is not set — the bot will not start without it.': 'Falta GUILD_ID: el bot no podrá iniciarse.', 'MSK_API_KEY is not set — transcripts will be sent as file attachments instead of links.': 'No hay MSK_API_KEY: las transcripciones se enviarán como archivos adjuntos, no como enlaces.' }[w.message] ?? w.message) : w.message}</p>)}
         </Note>
       )}
     </div>

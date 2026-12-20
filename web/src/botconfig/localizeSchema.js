@@ -11,7 +11,7 @@ const ES = {
   'Opened ticket footer':'Pie de ticket abierto',
 'Claim Options':'Opciones de asignación',
   'Access Control':'Control de acceso','Ping on Open':'Aviso al abrir','Logging':'Registros','Close Options':'Opciones de cierre',
-  'Reopen Options':'Opciones de reapertura','Rating System':'Sistema de valoraciones','Staff Reminder':'Recordatorio al equipo',
+  'Reopen Options':'Opciones de reapertura','Rating System':'Sistema de valoraciones','Business Hours':'Horario laboral','Count business hours only':'Contar solo horas laborales','IANA timezone':'Zona horaria IANA','Business day starts':'Inicio de jornada','Business day ends':'Fin de jornada','First-response SLA':'SLA de primera respuesta','Enable first-response SLA':'Activar SLA de primera respuesta','First staff response target (business hours)':'Objetivo de primera respuesta del equipo (horas laborales)','Example: America/Santiago.':'Ejemplo: America/Santiago.','24-hour HH:MM.':'Formato 24 horas HH:MM.','Staff Reminder':'Recordatorio al equipo',
   'Auto-Close':'Cierre automático','Limits':'Límites','Bot Status':'Estado del bot','User Notifications':'Avisos al usuario',
   'Bot':'Bot','Web Dashboard':'Dashboard web','Panel Image Uploads':'Imágenes del panel',
   'Show info logs':'Mostrar registros informativos','Main color':'Color principal','Bot language':'Idioma del bot',

@@ -17,7 +17,7 @@ module.exports = {
     const newTypeCode = interaction.values[0];
     const newType     = client.config.ticketTypes.find(t => t.codeName === newTypeCode);
 
-    if (!newType) {
+    if (!newType || newType.enabled === false) {
       return interaction.reply({ content: client.t('messages.unknownTicketType'), flags: MessageFlags.Ephemeral });
     }
 

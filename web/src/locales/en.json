@@ -77,6 +77,7 @@
     "total": "Tickets total",
     "open": "Open",
     "closed": "Closed",
+    "slaBreaches": "SLA breaches",
     "avgRating": "Average rating",
     "avgHandlingTime": "Average handling time",
     "avgHandlingTimeHint": "From opening a ticket to closing it.",

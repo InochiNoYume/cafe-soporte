@@ -7,8 +7,7 @@ Esta guía está pensada para una instalación existente de Pterodactyl con Node
 1. Entra en https://discord.com/developers/applications y crea una aplicación.
 2. En **Bot**, crea el bot y copia su token. No lo compartas ni lo publiques.
 3. Copia el **Application ID** desde General Information.
-4. En **Bot → Privileged Gateway Intents**, activa **Server Members Intent** y **Message Content Intent**. El código solicita ambos intents; si no los habilitas, la conexión puede fallar.
-4. Activa **Server Members Intent** solo si el panel de Developer Portal lo exige para las funciones que utilices; no actives intents privilegiados por costumbre.
+4. En **Bot → Privileged Gateway Intents**, activa **Server Members Intent** y **Message Content Intent**. El código solicita ambos intents; deben estar habilitados para que la conexión funcione correctamente.
 5. Invita el bot al servidor con el enlace OAuth2 que aparece en los logs si faltan permisos. El bot necesita:
    - View Channels
    - Send Messages

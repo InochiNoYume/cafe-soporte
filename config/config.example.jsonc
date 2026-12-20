@@ -27,6 +27,25 @@
     }
   },
 
+  // ─── Embed customization ─────────────────────────────────────────────────────
+  // Empty text values keep the selected locale's built-in wording.
+  "embedText": {
+    "panelTitle": "",
+    "panelDescription": "",
+    "panelFooter": "",
+    "ticketOpenedTitle": "",
+    "ticketOpenedDescription": "",
+    "ticketOpenedFooter": ""
+  },
+  "embedColors": {
+    "panel": "",
+    "ticketOpened": "",
+    "ticketClosed": "#ED4245",
+    "ticketReopened": "#57F287",
+    "ticketLog": "#FEE75C",
+    "ratingRequest": "#FEE75C"
+  },
+
   // ─── Ticket Types ────────────────────────────────────────────────────────────
   "ticketTypes": [
     {

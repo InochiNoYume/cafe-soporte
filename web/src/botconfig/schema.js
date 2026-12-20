@@ -68,6 +68,18 @@ export const CONFIG_SCHEMA = [
     ],
   },
   {
+    id: 'embedText',
+    title: 'Personalización de embeds',
+    fields: [
+      { path: ['embedText', 'panelTitle'], kind: 'text', label: 'Título del panel' },
+      { path: ['embedText', 'panelDescription'], kind: 'textarea', label: 'Descripción del panel' },
+      { path: ['embedText', 'panelFooter'], kind: 'text', label: 'Pie del panel' },
+      { path: ['embedText', 'ticketOpenedTitle'], kind: 'text', label: 'Título de ticket abierto' },
+      { path: ['embedText', 'ticketOpenedDescription'], kind: 'textarea', label: 'Descripción de ticket abierto', help: 'Variables: {user}, {type}, {priority}.' },
+      { path: ['embedText', 'ticketOpenedFooter'], kind: 'text', label: 'Pie de ticket abierto', help: 'Variables: {count}, {type}.' },
+    ],
+  },
+  {
     id: 'claim',
     title: 'Claim Options',
     fields: [
@@ -200,7 +212,7 @@ export const CONFIG_SCHEMA = [
 export const DEFAULT_QUESTION = { label: '', placeholder: '', style: 'SHORT', maxLength: 100 };
 
 export const DEFAULT_TICKET_TYPE = {
-  codeName: '', name: '', description: '', emoji: '', color: '', categoryId: '',
+  codeName: '', enabled: true, name: '', description: '', emoji: '', color: '', categoryId: '',
   priority: 'medium', ticketNameOption: '', customDescription: '',
   cantAccess: [], requiredRoles: [], staffRoles: [], askQuestions: false, questions: [],
 };

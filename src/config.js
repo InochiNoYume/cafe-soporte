@@ -131,6 +131,61 @@ function describeParseError(source, err) {
  * inspectConfig() and boots with the ticket flow closed.
  * @returns {object}
  */
+function parseEnvIdList(value) {
+  if (value === undefined || value === null) return null;
+  const raw = String(value).trim();
+  if (!raw) return [];
+  return raw.split(',').map(id => id.trim()).filter(Boolean);
+}
+
+/**
+ * Keep non-sensitive presentation/behaviour settings in config.jsonc, while
+ * allowing every Discord snowflake to be supplied privately through .env or
+ * the hosting panel's environment variables.
+ *
+ * Per-ticket-type variables use the stable codeName, e.g.
+ * TICKET_TYPE_SUPPORT_CATEGORY_ID and TICKET_TYPE_SUPPORT_STAFF_ROLE_IDS.
+ */
+function applyEnvironmentOverrides(config, env = process.env) {
+  const scalar = [
+    ['OPEN_TICKET_CHANNEL_ID', config, 'openTicketChannelId'],
+    ['LOGS_CHANNEL_ID', config, 'logsChannelId'],
+    ['RATINGS_CHANNEL_ID', config.ratingSystem || (config.ratingSystem = {}), 'ratingsChannelId'],
+    ['CLAIMED_CATEGORY_ID', config.claimOption || (config.claimOption = {}), 'categoryWhenClaimed'],
+    ['CLOSED_CATEGORY_ID', config.closeOption || (config.closeOption = {}), 'closeTicketCategoryId'],
+  ];
+  for (const [key, target, property] of scalar) {
+    if (env[key] !== undefined) target[property] = String(env[key]).trim();
+  }
+
+  const lists = [
+    ['STAFF_ROLE_IDS', config, 'rolesWhoHaveAccessToTheTickets'],
+    ['BLOCKED_CREATOR_ROLE_IDS', config, 'rolesWhoCanNotCreateTickets'],
+    ['OPEN_TICKET_PING_ROLE_IDS', config, 'roleToPingWhenOpenedId'],
+    ['RATING_COMMENT_ROLE_IDS', config.ratingSystem || (config.ratingSystem = {}), 'commentRoles'],
+  ];
+  for (const [key, target, property] of lists) {
+    const value = parseEnvIdList(env[key]);
+    if (value !== null) target[property] = value;
+  }
+
+  for (const ticketType of (Array.isArray(config.ticketTypes) ? config.ticketTypes : [])) {
+    const suffix = String(ticketType.codeName || '').replace(/[^a-z0-9]/gi, '_').toUpperCase();
+    if (!suffix) continue;
+    const typeVars = [
+      [`TICKET_TYPE_${suffix}_CATEGORY_ID`, 'categoryId', false],
+      [`TICKET_TYPE_${suffix}_STAFF_ROLE_IDS`, 'staffRoles', true],
+      [`TICKET_TYPE_${suffix}_BLOCKED_ROLE_IDS`, 'cantAccess', true],
+      [`TICKET_TYPE_${suffix}_REQUIRED_ROLE_IDS`, 'requiredRoles', true],
+    ];
+    for (const [key, property, isList] of typeVars) {
+      if (env[key] === undefined) continue;
+      ticketType[property] = isList ? (parseEnvIdList(env[key]) ?? []) : String(env[key]).trim();
+    }
+  }
+  return config;
+}
+
 function loadConfig() {
   if (!fs.existsSync(CONFIG_PATH)) {
     if (fs.existsSync(EXAMPLE_PATH)) {
@@ -152,7 +207,7 @@ function loadConfig() {
   const raw      = fs.readFileSync(CONFIG_PATH, 'utf-8');
   const stripped = stripJsonComments(raw);
   try {
-    return JSON.parse(stripped);
+    return applyEnvironmentOverrides(JSON.parse(stripped));
   } catch (err) {
     console.error('');
     describeParseError(stripped, err).forEach(l => console.error(l));
@@ -379,4 +434,4 @@ function validateConfig(config) {
 // stripJsonComments is exported so the dashboard can validate an edited
 // config.jsonc with exactly the same parser the bot boots with — a file the
 // dashboard accepts must never be one the bot then refuses to start on.
-module.exports = { loadConfig, inspectConfig, validateConfig, stripJsonComments, describeParseError };
+module.exports = { loadConfig, inspectConfig, validateConfig, stripJsonComments, describeParseError, parseEnvIdList, applyEnvironmentOverrides };

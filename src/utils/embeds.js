@@ -36,12 +36,17 @@ function formatDuration(ms) {
 }
 
 function panelEmbed(client) {
+  // The upstream AGPL Section 7(b) notice must remain visible even when the
+  // operator customizes the panel copy. Keep the project link in the body.
+  const attribution = '[MSK Ticket Bot by MSK Scripts](https://github.com/MSK-Scripts/discord_ticketbot)';
+  const description = configuredText(client, 'panelDescription', client.t('embeds.panel.description'));
+  const footer = configuredText(client, 'panelFooter', client.t('embeds.panel.footer'));
   return new EmbedBuilder()
     .setTitle(configuredText(client, 'panelTitle', client.t('embeds.panel.title')))
-    .setDescription(configuredText(client, 'panelDescription', client.t('embeds.panel.description')))
+    .setDescription(`${description}\n\n${attribution}`)
     .setColor(configuredColor(client, 'panel', client.config.mainColor))
     .setFooter({
-      text: configuredText(client, 'panelFooter', client.t('embeds.panel.footer')),
+      text: `${footer} • MSK Ticket Bot by MSK Scripts`,
       iconURL: null
     })
     .setTimestamp();

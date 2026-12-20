@@ -116,6 +116,15 @@ test('panel button skips hidden types and takes the single-type path for the res
   assert.equal(ia.calls.modal.data.custom_id, 'tb_modalQuestions:order');
 });
 
+test('panel button ignores disabled types and refuses when all are disabled', async () => {
+  const disabled = PANEL_TYPES.map(type => ({ ...type, enabled: false }));
+  const client = fakeClient({ ticketTypes: disabled });
+  const ia = fakeButtonInteraction(fakeMember('b-disabled'));
+  await openButton.execute(client, ia);
+  assert.equal(ia.calls.modal, undefined);
+  assert.equal(ia.calls.reply.content, 'messages.noAccessToType');
+});
+
 test('panel button refuses when no type is left', async () => {
   const client = fakeClient({ ticketTypes: [PANEL_TYPES[0]] });
   const ia = fakeButtonInteraction(fakeMember('b3'));

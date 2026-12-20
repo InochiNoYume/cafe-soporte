@@ -141,7 +141,7 @@ function buildTicketButtons(client, isClaimed = false) {
     }
   }
 
-  if (cfg.ticketTypes?.length > 1) {
+  if (cfg.ticketTypes?.filter(t => t.enabled !== false).length > 1) {
     buttons.push(
       new ButtonBuilder()
         .setCustomId('tb_move')

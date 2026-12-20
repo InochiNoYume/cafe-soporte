@@ -22,7 +22,7 @@ export default function FormRenderer({ model, fields, onEdit, issues, localeOpti
         const key = f.path.join('.');
 
         if (f.kind === 'toggle') {
-          return <Toggle key={key} checked={Boolean(raw)} onChange={v => onEdit(f.path, v)} label={f.label} help={f.help} />;
+          return <Toggle key={key} checked={raw === undefined ? Boolean(f.defaultValue) : Boolean(raw)} onChange={v => onEdit(f.path, v)} label={f.label} help={f.help} />;
         }
 
         const str = typeof raw === 'string' ? raw : raw == null ? '' : String(raw);

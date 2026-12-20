@@ -55,12 +55,12 @@
     "ticketOpened": "",
     "ticketClosed": "#ED4245",
     "ticketReopened": "#57F287",
-    "ticketLog": "#FEE75C",
-    "ratingRequest": "#FEE75C",
+    "ticketLog": "#E67E22",
+    "ratingRequest": "#F1C40F",
     "ticketClosedDM": "#ED4245",
     "stats": "",
     "userStats": "",
-    "updateAvailable": "#FEE75C"
+    "updateAvailable": "#F1C40F"
   },
 
   // ─── Ticket Types ────────────────────────────────────────────────────────────

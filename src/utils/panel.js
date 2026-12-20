@@ -50,7 +50,7 @@ function buildTicketPanel(client) {
 
   // ── Interaction type ─────────────────────────────────────────────────────
   const interactionType = client.config.panel?.interactionType ?? 'BUTTON';
-  const types           = client.config.ticketTypes;
+  const types           = client.config.ticketTypes.filter(t => t.enabled !== false);
 
   let row;
 

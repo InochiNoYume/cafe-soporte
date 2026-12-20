@@ -27,6 +27,12 @@ function fakeClient(config = {}) {
 test.before(async () => { await db.initDatabase(); });
 test.after(async () => { await db.closeDatabase(); });
 
+test('ticket creation core rejects a type disabled after the user opened its modal', async () => {
+  const result = await openTicket(fakeClient(), { members: { fetch: async () => { throw new Error('must not fetch'); } } }, { id: 'late-user' }, { codeName: 'support', enabled: false }, []);
+  assert.equal(result.channel, null);
+  assert.equal(result.refusal.key, 'messages.unknownTicketType');
+});
+
 test('a member with no restrictions may open', async () => {
   assert.equal(await getOpenRefusal(fakeClient(), fakeMember('free'), { cantAccess: [] }), null);
 });

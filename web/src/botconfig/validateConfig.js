@@ -95,7 +95,7 @@ export function validateBotConfig(model) {
     else for (const [key, value] of Object.entries(model.embedText)) {
       if (!isStr(value)) issues.push(err(`embedText.${key} must be a string.`, ['embedText', key]));
       else {
-        const limit = key.toLowerCase().includes('title') ? 256 : key.toLowerCase().includes('footer') ? 2048 : 4096;
+        const limit = key === 'panelDescription' ? 3700 : key === 'panelFooter' ? 1800 : key.toLowerCase().includes('title') ? 256 : key.toLowerCase().includes('footer') ? 2048 : 4096;
         if (value.length > limit) issues.push(err(`embedText.${key} exceeds Discord's ${limit}-character limit.`, ['embedText', key]));
       }
     }

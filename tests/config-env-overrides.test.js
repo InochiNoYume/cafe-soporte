@@ -69,3 +69,16 @@ test('unset environment variables preserve config.jsonc values', () => {
   assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, ['old-role']);
   assert.equal(config.ticketTypes[0].categoryId, 'old-category');
 });
+
+test('blank environment placeholders preserve JSONC values; explicit [] clears a role list', () => {
+  const config = applyEnvironmentOverrides(base(), {
+    OPEN_TICKET_CHANNEL_ID: '',
+    STAFF_ROLE_IDS: '',
+    TICKET_TYPE_SUPPORT_CATEGORY_ID: '   ',
+    BLOCKED_CREATOR_ROLE_IDS: '[]',
+  });
+  assert.equal(config.openTicketChannelId, 'old-channel');
+  assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, ['old-role']);
+  assert.equal(config.ticketTypes[0].categoryId, 'old-category');
+  assert.deepEqual(config.rolesWhoCanNotCreateTickets, []);
+});

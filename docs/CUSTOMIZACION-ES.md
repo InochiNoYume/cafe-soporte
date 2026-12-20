@@ -36,6 +36,10 @@ También hay campos de texto para los títulos de cierre, reapertura, valoració
 
 Los colores se configuran en `embedColors`. Aceptan formato hexadecimal `#RRGGBB` o `#RGB`. Un valor vacío utiliza el color predeterminado de esa función. Los tipos de ticket conservan su propio campo `color`, que prevalece sobre el color principal cuando no se establece un color global específico para el embed de apertura.
 
+## Aviso de licencia
+
+La licencia AGPL-3.0-only de MSK Ticket Bot exige conservar una atribución visible en el panel de tickets. Por eso, aunque personalices el título, la descripción o el pie, el panel seguirá mostrando **MSK Ticket Bot by MSK Scripts** y un enlace al proyecto original. No elimines ese aviso.
+
 ## Identidad visual
 
 - El nombre del dashboard se muestra como **Cafetería Humilde**.

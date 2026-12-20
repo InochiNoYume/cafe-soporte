@@ -177,7 +177,6 @@ export const CONFIG_SCHEMA = [
     fields: [
       { path: ['businessHours', 'enabled'], kind: 'toggle', label: 'Count business hours only' },
       { path: ['businessHours', 'timezone'], kind: 'text', label: 'IANA timezone', help: 'Example: America/Santiago.' },
-      { path: ['businessHours', 'days'], kind: 'numberList', label: 'Working weekdays', help: 'Numbers from 0 (Sunday) to 6 (Saturday).' },
       { path: ['businessHours', 'start'], kind: 'text', label: 'Business day starts', help: '24-hour HH:MM.' },
       { path: ['businessHours', 'end'], kind: 'text', label: 'Business day ends', help: '24-hour HH:MM.' },
     ],

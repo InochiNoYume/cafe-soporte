@@ -22,10 +22,10 @@ test('panel embed uses configured title, description, footer and color', () => {
   })).toJSON();
 
   assert.equal(embed.title, 'Centro de ayuda');
-  assert.ok(embed.description.startsWith('Abre tu consulta\\n\\n'));
-  assert.equal(embed.footer.text, 'Cafetería Humilde');
+  assert.ok(embed.description.includes('Abre tu consulta'));
+  assert.ok(embed.footer.text.startsWith('Cafetería Humilde'));
   assert.match(embed.description, /MSK Ticket Bot by MSK Scripts/);
-  assert.match(embed.description, /github\\.com\\/MSK-Scripts\\/discord_ticketbot/);
+  assert.ok(embed.description.includes('github.com/MSK-Scripts/discord_ticketbot'));
   assert.match(embed.footer.text, /MSK Ticket Bot by MSK Scripts/);
   assert.equal(embed.color, 0x123456);
 });

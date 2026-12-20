@@ -20,7 +20,7 @@ module.exports = {
     const typeCode   = interaction.values[0];
     const ticketType = client.config.ticketTypes.find(t => t.codeName === typeCode);
 
-    if (!ticketType) {
+    if (!ticketType || ticketType.enabled === false) {
       return interaction.reply({ content: client.t('messages.unknownTicketType'), flags: MessageFlags.Ephemeral });
     }
 

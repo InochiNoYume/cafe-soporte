@@ -64,7 +64,9 @@ function getCreateStatements(dialect) {
       locked            ${t.bool}  NOT NULL DEFAULT 0,
       notify_on_reply   ${t.bool}  NOT NULL DEFAULT 0,
       last_notify_sent  ${t.ts},
-      auto_close_paused ${t.bool}  NOT NULL DEFAULT 0
+      auto_close_paused ${t.bool}  NOT NULL DEFAULT 0,
+      first_response_at ${t.ts},
+      sla_breached_at   ${t.ts}
     )`,
 
     // UNIQUE is (guild_id, user_id), NOT user_id alone: several bot instances can
@@ -168,6 +170,8 @@ function getMigrations(dialect) {
     { table: 'tickets', column: 'notify_on_reply',   definition: `${t.bool} NOT NULL DEFAULT 0` },
     { table: 'tickets', column: 'last_notify_sent',  definition: t.ts },
     { table: 'tickets', column: 'auto_close_paused', definition: `${t.bool} NOT NULL DEFAULT 0` },
+    { table: 'tickets', column: 'first_response_at', definition: t.ts },
+    { table: 'tickets', column: 'sla_breached_at', definition: t.ts },
   ];
 }
 

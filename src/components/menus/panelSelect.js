@@ -101,7 +101,7 @@ async function resetMenuViaWebhook(interaction, client) {
  */
 function buildFreshPanelRow(interaction, client) {
   const types = client.config.ticketTypes.filter(t => t.enabled !== false);
-  if (types.length === 0) {
+  if (types.length <= 1) {
     return new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId('tb_open')

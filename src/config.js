@@ -228,6 +228,10 @@ function inspectConfig(config) {
     } else {
       for (const [key, value] of Object.entries(config.embedText)) {
         if (typeof value !== 'string') fatal.push(`Field "embedText.${key}" must be a string.`);
+        else {
+          const limit = key.toLowerCase().includes('title') ? 256 : key.toLowerCase().includes('footer') ? 2048 : 4096;
+          if (value.length > limit) fatal.push(`Field "embedText.${key}" exceeds Discord's ${limit}-character limit.`);
+        }
       }
     }
   }

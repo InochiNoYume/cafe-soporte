@@ -68,6 +68,7 @@
         "totalTickets": "Összes ticket",
         "openTickets": "Nyitott",
         "closedTickets": "Lezárt",
+        "slaBreaches": "SLA-sértések",
         "avgRating": "Átlag értékelés",
         "avgDuration": "Átlag időtartam",
         "topStaff": "Legaktívabb staff"

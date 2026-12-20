@@ -2,8 +2,24 @@ const { EmbedBuilder, Colors } = require('discord.js');
 
 function parseColor(hex) {
   if (!hex || typeof hex !== 'string') return Colors.Blurple;
-  const num = parseInt(hex.replace('#', ''), 16);
-  return isNaN(num) ? Colors.Blurple : num;
+  const raw = hex.trim().replace(/^#/, '');
+  const normalized = raw.length === 3 ? raw.split('').map(char => char + char).join('') : raw;
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return Colors.Blurple;
+  return parseInt(normalized, 16);
+}
+
+function configuredText(client, key, fallback, vars = {}) {
+  const raw = client.config.embedText?.[key];
+  let value = typeof raw === 'string' && raw.trim() ? raw.trim() : fallback;
+  for (const [name, replacement] of Object.entries(vars)) {
+    value = value.replaceAll(`{${name}}`, String(replacement));
+  }
+  return value;
+}
+
+function configuredColor(client, key, fallback) {
+  const value = client.config.embedColors?.[key];
+  return parseColor(typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : fallback);
 }
 
 function formatDuration(ms) {
@@ -20,25 +36,27 @@ function formatDuration(ms) {
 }
 
 function panelEmbed(client) {
+  // The upstream AGPL Section 7(b) notice must remain visible even when the
+  // operator customizes the panel copy. Keep the project link in the body.
+  const attribution = '[MSK Ticket Bot by MSK Scripts](https://github.com/MSK-Scripts/discord_ticketbot)';
+  const description = configuredText(client, 'panelDescription', client.t('embeds.panel.description'));
+  const footer = configuredText(client, 'panelFooter', client.t('embeds.panel.footer'));
   return new EmbedBuilder()
-    .setTitle(client.t('embeds.panel.title'))
-    .setDescription(client.t('embeds.panel.description'))
-    .setColor(parseColor(client.config.mainColor))
+    .setTitle(configuredText(client, 'panelTitle', client.t('embeds.panel.title')))
+    .setDescription(`${description}\n\n${attribution}`)
+    .setColor(configuredColor(client, 'panel', client.config.mainColor))
     .setFooter({
-      text: `${client.t('embeds.panel.footer')}`,
+      text: `${footer} • MSK Ticket Bot by MSK Scripts`,
       iconURL: null
     })
     .setTimestamp();
 }
 
 function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers }) {
-  const color         = parseColor(ticketType.color || client.config.mainColor);
   const priorityLabel = client.t(`priorities.${priority}`);
 
-  let description = client.t('embeds.ticketOpened.description', {
-    user:     `<@${user.id}>`,
-    type:     ticketType.name,
-    priority: priorityLabel,
+  let description = configuredText(client, 'ticketOpenedDescription', client.t('embeds.ticketOpened.description'), {
+    user: `<@${user.id}>`, type: ticketType.name, priority: priorityLabel,
   });
 
   const customDesc  = ticketType.customDescription?.trim();
@@ -77,11 +95,11 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   }
 
   const embed = new EmbedBuilder()
-    .setTitle(client.t('embeds.ticketOpened.title'))
+    .setTitle(configuredText(client, 'ticketOpenedTitle', client.t('embeds.ticketOpened.title'), { count, type: ticketType.name }))
     .setDescription(description)
-    .setColor(color)
+    .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
     .setTimestamp()
-    .setFooter({ text: `Ticket #${count} • ${ticketType.name}` });
+    .setFooter({ text: configuredText(client, 'ticketOpenedFooter', `Ticket #${count} • ${ticketType.name}`, { count, type: ticketType.name }) });
 
   // Always show answers as fields when questions are defined
   if (hasAnswers) {
@@ -99,35 +117,25 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
 
 function ticketClosedEmbed(client, { closer, reason }) {
   return new EmbedBuilder()
-    .setTitle(client.t('embeds.ticketClosed.title'))
-    .setDescription(client.t('embeds.ticketClosed.description', {
-      closer: `<@${closer.id}>`,
-      reason: reason || client.t('messages.noReasonGiven'),
-    }))
-    .setColor(Colors.Red)
+    .setTitle(configuredText(client, 'ticketClosedTitle', client.t('embeds.ticketClosed.title')))
+    .setDescription(configuredText(client, 'ticketClosedDescription', client.t('embeds.ticketClosed.description', { closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }), { closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }))
+    .setColor(configuredColor(client, 'ticketClosed', '#ED4245'))
     .setTimestamp();
 }
 
 function ticketReopenedEmbed(client, { reopener }) {
   return new EmbedBuilder()
-    .setTitle(client.t('embeds.ticketReopened.title'))
-    .setDescription(client.t('embeds.ticketReopened.description', {
-      reopener: `<@${reopener.id}>`,
-    }))
-    .setColor(Colors.Green)
+    .setTitle(configuredText(client, 'ticketReopenedTitle', client.t('embeds.ticketReopened.title')))
+    .setDescription(configuredText(client, 'ticketReopenedDescription', client.t('embeds.ticketReopened.description', { reopener: `<@${reopener.id}>` }), { reopener: `<@${reopener.id}>` }))
+    .setColor(configuredColor(client, 'ticketReopened', '#57F287'))
     .setTimestamp();
 }
 
 function ticketClosedDMEmbed(client, { count, type, closer, reason, transcriptUrl }) {
   const embed = new EmbedBuilder()
-    .setTitle(client.t('embeds.ticketClosedDM.title'))
-    .setDescription(client.t('embeds.ticketClosedDM.description', {
-      count:  String(count),
-      type,
-      closer: `<@${closer.id}>`,
-      reason: reason || client.t('messages.noReasonGiven'),
-    }))
-    .setColor(Colors.Red)
+    .setTitle(configuredText(client, 'ticketClosedDMTitle', client.t('embeds.ticketClosedDM.title'), { count: String(count), type }))
+    .setDescription(configuredText(client, 'ticketClosedDMDescription', client.t('embeds.ticketClosedDM.description', { count: String(count), type, closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }), { count: String(count), type, closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }))
+    .setColor(configuredColor(client, 'ticketClosedDM', '#ED4245'))
     .setTimestamp();
 
   if (transcriptUrl) {
@@ -144,8 +152,8 @@ function ticketClosedDMEmbed(client, { count, type, closer, reason, transcriptUr
 function ticketLogEmbed(client, { ticket, closer, reason, duration, transcriptUrl }) {
   const f = client.locale.embeds?.ticketLog?.fields ?? {};
   const embed = new EmbedBuilder()
-    .setTitle(client.t('embeds.ticketLog.title', { count: String(ticket.id) }))
-    .setColor(Colors.Orange)
+    .setTitle(configuredText(client, 'ticketLogTitle', client.t('embeds.ticketLog.title', { count: String(ticket.id) }), { count: String(ticket.id) }))
+    .setColor(configuredColor(client, 'ticketLog', '#E67E22'))
     .setTimestamp()
     .addFields(
       { name: f.type    ?? 'Type',       value: ticket.type,               inline: true },
@@ -175,24 +183,24 @@ function ticketLogEmbed(client, { ticket, closer, reason, duration, transcriptUr
 
 function ratingRequestEmbed(client, { count }) {
   return new EmbedBuilder()
-    .setTitle(client.t('embeds.ratingRequest.title'))
-    .setDescription(client.t('embeds.ratingRequest.description', { count: String(count) }))
-    .setColor(Colors.Yellow)
+    .setTitle(configuredText(client, 'ratingRequestTitle', client.t('embeds.ratingRequest.title'), { count: String(count) }))
+    .setDescription(configuredText(client, 'ratingRequestDescription', client.t('embeds.ratingRequest.description', { count: String(count) }), { count: String(count) }))
+    .setColor(configuredColor(client, 'ratingRequest', '#F1C40F'))
     .setTimestamp();
 }
 
 /** Posted into the log channel when a newer release exists on GitHub. */
 function updateAvailableEmbed(client, { current, latest, url }) {
   return new EmbedBuilder()
-    .setTitle(client.t('embeds.updateAvailable.title'))
-    .setDescription(client.t('embeds.updateAvailable.description'))
+    .setTitle(configuredText(client, 'updateAvailableTitle', client.t('embeds.updateAvailable.title')))
+    .setDescription(configuredText(client, 'updateAvailableDescription', client.t('embeds.updateAvailable.description')))
     .addFields(
       { name: client.t('embeds.updateAvailable.currentField'), value: `v${current}`, inline: true },
       { name: client.t('embeds.updateAvailable.latestField'),  value: `v${latest}`,  inline: true },
       { name: client.t('embeds.updateAvailable.howToField'),   value: client.t('embeds.updateAvailable.howToValue'), inline: false },
     )
     .setURL(url || null)
-    .setColor(Colors.Yellow)
+    .setColor(configuredColor(client, 'updateAvailable', '#F1C40F'))
     .setTimestamp();
 }
 
@@ -205,13 +213,14 @@ function statsEmbed(client, stats) {
     : '—';
 
   return new EmbedBuilder()
-    .setTitle(client.t('embeds.stats.title'))
-    .setColor(parseColor(client.config.mainColor))
+    .setTitle(configuredText(client, 'statsTitle', client.t('embeds.stats.title')))
+    .setColor(configuredColor(client, 'stats', client.config.mainColor))
     .setTimestamp()
     .addFields(
       { name: f.totalTickets  ?? 'Gesamt',     value: String(stats.total),               inline: true },
       { name: f.openTickets   ?? 'Offen',       value: String(stats.open),                inline: true },
       { name: f.closedTickets ?? 'Geschlossen', value: String(stats.closed),              inline: true },
+      { name: f.slaBreaches ?? 'SLA vencidos', value: String(stats.slaBreaches ?? 0), inline: true },
       { name: f.avgRating     ?? 'Ø Bewertung', value: avgRatingStr,                      inline: true },
       { name: f.avgDuration   ?? 'Ø Dauer',     value: formatDuration(stats.avgDuration), inline: true },
       { name: f.topStaff      ?? 'Top Staff',   value: topStaffStr,                       inline: false },
@@ -220,9 +229,9 @@ function statsEmbed(client, stats) {
 
 function userStatsEmbed(client, user, stats) {
   const embed = new EmbedBuilder()
-    .setTitle(client.t('embeds.userStats.title', { user: user.displayName ?? user.username }))
+    .setTitle(configuredText(client, 'userStatsTitle', client.t('embeds.userStats.title', { user: user.displayName ?? user.username }), { user: user.displayName ?? user.username }))
     .setThumbnail(user.displayAvatarURL({ extension: 'png', size: 64 }))
-    .setColor(parseColor(client.config.mainColor))
+    .setColor(configuredColor(client, 'userStats', client.config.mainColor))
     .setTimestamp();
 
   const avgRatingGiven = stats.ratingsGiven != null

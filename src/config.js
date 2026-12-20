@@ -131,6 +131,76 @@ function describeParseError(source, err) {
  * inspectConfig() and boots with the ticket flow closed.
  * @returns {object}
  */
+function parseEnvIdList(value) {
+  if (value === undefined || value === null) return null;
+  const raw = String(value).trim();
+  if (!raw) return [];
+  return raw.split(',').map(id => id.trim()).filter(Boolean);
+}
+
+/**
+ * Keep non-sensitive presentation/behaviour settings in config.jsonc, while
+ * allowing every Discord snowflake to be supplied privately through .env or
+ * the hosting panel's environment variables.
+ *
+ * Per-ticket-type variables use the stable codeName, e.g.
+ * TICKET_TYPE_SUPPORT_CATEGORY_ID and TICKET_TYPE_SUPPORT_STAFF_ROLE_IDS.
+ */
+function applyEnvironmentOverrides(config, env = process.env) {
+  const scalar = [
+    ['OPEN_TICKET_CHANNEL_ID', config, 'openTicketChannelId'],
+    ['LOGS_CHANNEL_ID', config, 'logsChannelId'],
+    ['RATINGS_CHANNEL_ID', config.ratingSystem || (config.ratingSystem = {}), 'ratingsChannelId'],
+    ['CLAIMED_CATEGORY_ID', config.claimOption || (config.claimOption = {}), 'categoryWhenClaimed'],
+    ['CLOSED_CATEGORY_ID', config.closeOption || (config.closeOption = {}), 'closeTicketCategoryId'],
+  ];
+  for (const [key, target, property] of scalar) {
+    // Blank entries in .env.example mean "not configured", not "erase the
+    // value already present in config.jsonc". Use a non-empty ID to override.
+    const value = env[key];
+    if (value !== undefined && String(value).trim() !== '') {
+      target[property] = String(value).trim();
+    }
+  }
+
+  const lists = [
+    ['STAFF_ROLE_IDS', config, 'rolesWhoHaveAccessToTheTickets'],
+    ['BLOCKED_CREATOR_ROLE_IDS', config, 'rolesWhoCanNotCreateTickets'],
+    ['OPEN_TICKET_PING_ROLE_IDS', config, 'roleToPingWhenOpenedId'],
+    ['RATING_COMMENT_ROLE_IDS', config.ratingSystem || (config.ratingSystem = {}), 'commentRoles'],
+  ];
+  for (const [key, target, property] of lists) {
+    // As above, an empty placeholder must preserve JSONC. To intentionally
+    // clear a list, set the value to the explicit sentinel "[]".
+    const raw = env[key];
+    if (raw === undefined || String(raw).trim() === '') continue;
+    target[property] = String(raw).trim() === '[]' ? [] : (parseEnvIdList(raw) ?? []);
+  }
+
+  for (const ticketType of (Array.isArray(config.ticketTypes) ? config.ticketTypes : [])) {
+    const suffix = String(ticketType.codeName || '').replace(/[^a-z0-9]/gi, '_').toUpperCase();
+    if (!suffix) continue;
+    const typeVars = [
+      [`TICKET_TYPE_${suffix}_CATEGORY_ID`, 'categoryId', false],
+      [`TICKET_TYPE_${suffix}_STAFF_ROLE_IDS`, 'staffRoles', true],
+      [`TICKET_TYPE_${suffix}_BLOCKED_ROLE_IDS`, 'cantAccess', true],
+      [`TICKET_TYPE_${suffix}_REQUIRED_ROLE_IDS`, 'requiredRoles', true],
+    ];
+    for (const [key, property, isList] of typeVars) {
+      const raw = env[key];
+      // Empty placeholders in .env.example must not erase the type's JSONC
+      // configuration. Use [] explicitly to clear a role list.
+      if (raw === undefined || String(raw).trim() === '') continue;
+      if (isList) {
+        ticketType[property] = String(raw).trim() === '[]' ? [] : (parseEnvIdList(raw) ?? []);
+      } else {
+        ticketType[property] = String(raw).trim();
+      }
+    }
+  }
+  return config;
+}
+
 function loadConfig() {
   if (!fs.existsSync(CONFIG_PATH)) {
     if (fs.existsSync(EXAMPLE_PATH)) {
@@ -152,7 +222,7 @@ function loadConfig() {
   const raw      = fs.readFileSync(CONFIG_PATH, 'utf-8');
   const stripped = stripJsonComments(raw);
   try {
-    return JSON.parse(stripped);
+    return applyEnvironmentOverrides(JSON.parse(stripped));
   } catch (err) {
     console.error('');
     describeParseError(stripped, err).forEach(l => console.error(l));
@@ -222,6 +292,67 @@ function inspectConfig(config) {
     fatal.push(`Field "mainColor" must be a hex color like "#2ee676", got "${config.mainColor}".`);
   }
 
+  if (config.embedText !== undefined) {
+    if (!config.embedText || typeof config.embedText !== 'object' || Array.isArray(config.embedText)) {
+      fatal.push('Field "embedText" must be an object.');
+    } else {
+      for (const [key, value] of Object.entries(config.embedText)) {
+        if (typeof value !== 'string') fatal.push(`Field "embedText.${key}" must be a string.`);
+        else {
+          const limit = key === 'panelDescription' ? 3700 : key === 'panelFooter' ? 1800 : key.toLowerCase().includes('title') ? 256 : key.toLowerCase().includes('footer') ? 2048 : 4096;
+          if (value.length > limit) fatal.push(`Field "embedText.${key}" exceeds Discord's ${limit}-character limit.`);
+        }
+      }
+    }
+  }
+  if (config.embedColors !== undefined) {
+    if (!config.embedColors || typeof config.embedColors !== 'object' || Array.isArray(config.embedColors)) {
+      fatal.push('Field "embedColors" must be an object.');
+    } else {
+      for (const [key, value] of Object.entries(config.embedColors)) {
+        if (typeof value !== 'string' || (value !== '' && !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value))) {
+          fatal.push(`Field "embedColors.${key}" must be empty or a valid hex color.`);
+        }
+      }
+    }
+  }
+
+  if (config.businessHours !== undefined) {
+    const hours = config.businessHours;
+    if (!hours || typeof hours !== 'object' || Array.isArray(hours)) {
+      fatal.push('Field "businessHours" must be an object.');
+    } else {
+      if (hours.enabled !== undefined && typeof hours.enabled !== 'boolean') {
+        fatal.push('Field "businessHours.enabled" must be a boolean.');
+      }
+      try { new Intl.DateTimeFormat('en-US', { timeZone: hours.timezone || 'America/Santiago' }); }
+      catch { fatal.push('Field "businessHours.timezone" must be a valid IANA timezone.'); }
+      if (!Array.isArray(hours.days) || hours.days.length === 0 ||
+          hours.days.some(day => !Number.isInteger(day) || day < 0 || day > 6) ||
+          new Set(hours.days).size !== hours.days.length) {
+        fatal.push('Field "businessHours.days" must contain unique weekday numbers from 0 (Sunday) to 6 (Saturday).');
+      }
+      const validClock = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+      if (!validClock(hours.start) || !validClock(hours.end) || hours.start >= hours.end) {
+        fatal.push('Fields "businessHours.start" and "businessHours.end" must be valid 24-hour times, with start before end.');
+      }
+    }
+  }
+  if (config.responseSla !== undefined) {
+    const sla = config.responseSla;
+    if (!sla || typeof sla !== 'object' || Array.isArray(sla)) {
+      fatal.push('Field "responseSla" must be an object.');
+    } else {
+      if (sla.enabled !== undefined && typeof sla.enabled !== 'boolean') {
+        fatal.push('Field "responseSla.enabled" must be a boolean.');
+      }
+      if (sla.targetHours !== undefined &&
+        (!Number.isFinite(sla.targetHours) || sla.targetHours <= 0 || sla.targetHours > 720)) {
+        fatal.push('Field "responseSla.targetHours" must be a number greater than 0 and at most 720.');
+      }
+    }
+  }
+
   // ── Discord IDs must actually be Discord IDs ────────────────────────────────
   // Without this, the example placeholders ("ROLE_ID_TEAM", "CHANNEL_ID_HERE")
   // sail straight through: the bot starts happily and then dies on the FIRST
@@ -261,7 +392,7 @@ function inspectConfig(config) {
 
   if (Array.isArray(config.ticketTypes)) {
     config.ticketTypes.forEach((t, i) => {
-      checkId(t?.categoryId, `ticketTypes[${i}].categoryId`);
+      if (t?.enabled !== false) checkId(t?.categoryId, `ticketTypes[${i}].categoryId`);
       checkIdList(t?.staffRoles, `ticketTypes[${i}].staffRoles`);
       checkIdList(t?.cantAccess, `ticketTypes[${i}].cantAccess`);
       checkIdList(t?.requiredRoles, `ticketTypes[${i}].requiredRoles`);
@@ -278,7 +409,10 @@ function inspectConfig(config) {
     config.ticketTypes.forEach((t, i) => {
       if (!t.codeName)   fatal.push(`ticketTypes[${i}] is missing "codeName".`);
       if (!t.name)       fatal.push(`ticketTypes[${i}] is missing "name".`);
-      if (!t.categoryId) pending.push(`ticketTypes[${i}] is missing "categoryId".`);
+      if (t.enabled !== undefined && typeof t.enabled !== 'boolean') {
+        fatal.push(`ticketTypes[${i}].enabled must be a boolean.`);
+      }
+      if (t.enabled !== false && !t.categoryId) pending.push(`ticketTypes[${i}] is missing "categoryId".`);
       if (t.staffRoles !== undefined && !Array.isArray(t.staffRoles)) {
         fatal.push(`ticketTypes[${i}].staffRoles must be an array.`);
       }
@@ -315,4 +449,4 @@ function validateConfig(config) {
 // stripJsonComments is exported so the dashboard can validate an edited
 // config.jsonc with exactly the same parser the bot boots with — a file the
 // dashboard accepts must never be one the bot then refuses to start on.
-module.exports = { loadConfig, inspectConfig, validateConfig, stripJsonComments, describeParseError };
+module.exports = { loadConfig, inspectConfig, validateConfig, stripJsonComments, describeParseError, parseEnvIdList, applyEnvironmentOverrides };

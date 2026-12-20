@@ -27,10 +27,47 @@
     }
   },
 
+  // ─── Embed customization ─────────────────────────────────────────────────────
+  // Empty text values keep the selected locale's built-in wording.
+  "embedText": {
+    "panelTitle": "",
+    "panelDescription": "",
+    "panelFooter": "",
+    "ticketOpenedTitle": "",
+    "ticketOpenedDescription": "",
+    "ticketOpenedFooter": "",
+    "ticketClosedTitle": "",
+    "ticketClosedDescription": "",
+    "ticketReopenedTitle": "",
+    "ticketReopenedDescription": "",
+    "ticketClosedDMTitle": "",
+    "ticketClosedDMDescription": "",
+    "ratingRequestTitle": "",
+    "ratingRequestDescription": "",
+    "ticketLogTitle": "",
+    "statsTitle": "",
+    "userStatsTitle": "",
+    "updateAvailableTitle": "",
+    "updateAvailableDescription": ""
+  },
+  "embedColors": {
+    "panel": "",
+    "ticketOpened": "",
+    "ticketClosed": "#ED4245",
+    "ticketReopened": "#57F287",
+    "ticketLog": "#E67E22",
+    "ratingRequest": "#F1C40F",
+    "ticketClosedDM": "#ED4245",
+    "stats": "",
+    "userStats": "",
+    "updateAvailable": "#F1C40F"
+  },
+
   // ─── Ticket Types ────────────────────────────────────────────────────────────
   "ticketTypes": [
     {
-      "codeName": "support",                    // Lowercase, used internally
+      "codeName": "support",
+      "enabled": true,                      // false hides this type without deleting its configuration
       "name": "Soporte general",                        // Displayed in the menu
       "description": "Consultas, ayuda y problemas generales.",
       "emoji": "💡",                            // The emoji of the type (can be blank)
@@ -60,6 +97,7 @@
     },
     {
       "codeName": "custom",
+      "enabled": true,
       "name": "Otra consulta",
       "description": "Otras solicitudes o consultas.",
       "emoji": "⌨️",
@@ -142,6 +180,22 @@
     "commentRoles": ["ROLE_ID"]               // Role IDs allowed to use the "Comment Feedback" message
                                               // context menu on a posted rating. Empty = your normal
                                               // staff roles. Administrators always may.
+  },
+
+  // ─── Business Hours ───────────────────────────────────────────────────────────
+  // Reminder, auto-close and first-response SLA timers count only time inside this schedule.
+  "businessHours": {
+    "enabled": true,
+    "timezone": "America/Santiago",
+    "days": [1, 2, 3, 4, 5],              // Sunday = 0; Monday-Friday
+    "start": "09:00",
+    "end": "18:00"
+  },
+
+  // ─── First-response SLA ───────────────────────────────────────────────────────
+  "responseSla": {
+    "enabled": true,
+    "targetHours": 4                     // First staff reply target in business hours
   },
 
   // ─── Staff Reminder ───────────────────────────────────────────────────────────

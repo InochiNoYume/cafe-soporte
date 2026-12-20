@@ -338,10 +338,26 @@ async function setLastNotifySent(channelId) {
   return activeDriver.run('UPDATE tickets SET last_notify_sent = ? WHERE channel_id = ?', [Date.now(), channelId]);
 }
 
+async function setFirstStaffResponse(channelId, respondedAt = Date.now()) {
+  return activeDriver.run(
+    'UPDATE tickets SET first_response_at = ? WHERE channel_id = ? AND first_response_at IS NULL',
+    [respondedAt, channelId],
+  );
+}
+
+async function markSlaBreached(channelId, breachedAt = Date.now()) {
+  return activeDriver.run(
+    "UPDATE tickets SET sla_breached_at = ? WHERE channel_id = ? AND status = 'open' AND first_response_at IS NULL AND sla_breached_at IS NULL",
+    [breachedAt, channelId],
+  );
+}
+
 async function getStats(guildId) {
   const total  = num((await activeDriver.get("SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ?", [guildId])).c);
   const open   = num((await activeDriver.get("SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ? AND status = 'open'", [guildId])).c);
   const closed = num((await activeDriver.get("SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ? AND status = 'closed'", [guildId])).c);
+  const slaBreaches = num((await activeDriver.get(
+    'SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ? AND sla_breached_at IS NOT NULL', [guildId])).c);
   const avgRating = num((await activeDriver.get(
     `SELECT AVG(r.rating) AS avg FROM ratings r
      JOIN tickets t ON r.ticket_id = t.id WHERE t.guild_id = ?`, [guildId])).avg);
@@ -354,7 +370,7 @@ async function getStats(guildId) {
      GROUP BY closed_by ORDER BY count DESC LIMIT 3`, [guildId]);
   const topStaff = topStaffRows.map(s => ({ closed_by: s.closed_by, count: num(s.count) }));
 
-  return { total, open, closed, avgRating, avgDuration, topStaff };
+  return { total, open, closed, slaBreaches, avgRating, avgDuration, topStaff };
 }
 
 async function getUserStats(userId, guildId) {
@@ -619,7 +635,7 @@ module.exports = {
   createTicket, getTotalTicketCount, getTicketByChannel, getTicketById,
   getOpenTicketsByUser, getAllOpenTickets, closeTicket, reopenTicket, claimTicket, unclaimTicket,
   setPriority, setType, updateLastActivity, setStaffReminded, setAutoClosePaused,
-  lockTicket, unlockTicket, setNotifyOnReply, setLastNotifySent,
+  lockTicket, unlockTicket, setNotifyOnReply, setLastNotifySent, setFirstStaffResponse, markSlaBreached,
   getInactiveTickets, getTicketsNeedingStaffReminder,
   getStats, getUserStats,
   addToBlacklist, removeFromBlacklist, isBlacklisted, getBlacklist,

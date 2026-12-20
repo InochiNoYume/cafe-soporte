@@ -32,7 +32,7 @@
   },
 
   "nav": {
-    "brand": "Ticket Bot",
+    "brand": "Cafetería Humilde",
     "navigation": "Navigáció",
     "mine": "Ticketjeim",
     "tickets": "Ticketek",
@@ -77,6 +77,7 @@
     "total": "Összes ticket",
     "open": "Nyitott",
     "closed": "Lezárt",
+    "slaBreaches": "SLA-sértések",
     "avgRating": "Átlagos értékelés",
     "avgHandlingTime": "Átlagos kezelési idő",
     "avgHandlingTimeHint": "A ticket megnyitásától a lezárásáig.",

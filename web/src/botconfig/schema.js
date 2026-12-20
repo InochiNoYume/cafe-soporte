@@ -6,8 +6,8 @@
 // composite rendered by TicketTypesEditor; snippets.jsonc has its own composite
 // (SnippetsEditor) and .env is driven by ENV_SCHEMA.
 //
-// The dashboard UI is English-only, so labels are plain strings (the msk-shop
-// original carried bilingual labels because that site is localized).
+// Labels are kept in English as source strings and localized by localizeSchema.js
+// for Spanish users; runtime bot messages use the independent locale files.
 
 const opt = (value, label) => ({ value, label });
 
@@ -65,6 +65,35 @@ export const CONFIG_SCHEMA = [
     fields: [
       { path: ['ticketNameOption'], kind: 'text', label: 'Default channel name template',
         help: 'Placeholders: USERNAME, USERID, TICKETCOUNT.' },
+    ],
+  },
+  {
+    id: 'embedText',
+    title: 'Embed text',
+    fields: [
+      { path: ['embedText', 'panelTitle'], kind: 'text', label: 'Panel title' },
+      { path: ['embedText', 'panelDescription'], kind: 'textarea', label: 'Panel description' },
+      { path: ['embedText', 'panelFooter'], kind: 'text', label: 'Panel footer' },
+      { path: ['embedText', 'ticketOpenedTitle'], kind: 'text', label: 'Opened ticket title' },
+      { path: ['embedText', 'ticketOpenedDescription'], kind: 'textarea', label: 'Opened ticket description', help: 'Variables: {user}, {type}, {priority}.' },
+      { path: ['embedText', 'ticketOpenedFooter'], kind: 'text', label: 'Opened ticket footer', help: 'Variables: {count}, {type}.' },
+      ...['ticketClosedTitle','ticketClosedDescription','ticketReopenedTitle','ticketReopenedDescription','ticketClosedDMTitle','ticketClosedDMDescription','ratingRequestTitle','ratingRequestDescription','ticketLogTitle','statsTitle','userStatsTitle','updateAvailableTitle','updateAvailableDescription'].map(key => ({ path: ['embedText', key], kind: key.toLowerCase().includes('description') ? 'textarea' : 'text', label: key })),
+    ],
+  },
+  {
+    id: 'embedColors',
+    title: 'Embed colors',
+    fields: [
+      { path: ['embedColors', 'panel'], kind: 'color', label: 'Panel color' },
+      { path: ['embedColors', 'ticketOpened'], kind: 'color', label: 'Opened ticket color' },
+      { path: ['embedColors', 'ticketClosed'], kind: 'color', label: 'Closed ticket color' },
+      { path: ['embedColors', 'ticketReopened'], kind: 'color', label: 'Reopened ticket color' },
+      { path: ['embedColors', 'ticketLog'], kind: 'color', label: 'Log color' },
+      { path: ['embedColors', 'ratingRequest'], kind: 'color', label: 'Rating color' },
+      { path: ['embedColors', 'ticketClosedDM'], kind: 'color', label: 'Close DM color' },
+      { path: ['embedColors', 'stats'], kind: 'color', label: 'Statistics color' },
+      { path: ['embedColors', 'userStats'], kind: 'color', label: 'User statistics color' },
+      { path: ['embedColors', 'updateAvailable'], kind: 'color', label: 'Update notice color' },
     ],
   },
   {
@@ -143,6 +172,24 @@ export const CONFIG_SCHEMA = [
     ],
   },
   {
+    id: 'businessHours',
+    title: 'Business Hours',
+    fields: [
+      { path: ['businessHours', 'enabled'], kind: 'toggle', label: 'Count business hours only' },
+      { path: ['businessHours', 'timezone'], kind: 'text', label: 'IANA timezone', help: 'Example: America/Santiago.' },
+      { path: ['businessHours', 'start'], kind: 'text', label: 'Business day starts', help: '24-hour HH:MM.' },
+      { path: ['businessHours', 'end'], kind: 'text', label: 'Business day ends', help: '24-hour HH:MM.' },
+    ],
+  },
+  {
+    id: 'responseSla',
+    title: 'First-response SLA',
+    fields: [
+      { path: ['responseSla', 'enabled'], kind: 'toggle', label: 'Enable first-response SLA' },
+      { path: ['responseSla', 'targetHours'], kind: 'number', min: 0.25, label: 'First staff response target (business hours)' },
+    ],
+  },
+  {
     id: 'staffReminder',
     title: 'Staff Reminder',
     fields: [
@@ -200,7 +247,7 @@ export const CONFIG_SCHEMA = [
 export const DEFAULT_QUESTION = { label: '', placeholder: '', style: 'SHORT', maxLength: 100 };
 
 export const DEFAULT_TICKET_TYPE = {
-  codeName: '', name: '', description: '', emoji: '', color: '', categoryId: '',
+  codeName: '', enabled: true, name: '', description: '', emoji: '', color: '', categoryId: '',
   priority: 'medium', ticketNameOption: '', customDescription: '',
   cantAccess: [], requiredRoles: [], staffRoles: [], askQuestions: false, questions: [],
 };

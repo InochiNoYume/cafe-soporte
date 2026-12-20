@@ -4,6 +4,8 @@
 // snippets.jsonc → SnippetsEditor. (.env is handled by EnvEditor separately.)
 
 import { CONFIG_SCHEMA } from './schema.js';
+import { localizeSchema } from './localizeSchema.js';
+import { useI18n } from '../i18n.jsx';
 import { safeParse, editValue, appendArrayItem, removeArrayItem } from './jsoncEdit.js';
 import FormRenderer from './FormRenderer.jsx';
 import TicketTypesEditor from './TicketTypesEditor.jsx';
@@ -13,6 +15,8 @@ import { Note } from '../ui.jsx';
 
 export default function ConfigForm({ file, content, onContentChange, issues, localeOptions, onAssetStored }) {
   const model = safeParse(content);
+  const { lang } = useI18n();
+  const schema = localizeSchema(CONFIG_SCHEMA, lang);
 
   // Comment-preserving edit callbacks bound to the current content string.
   const edit = (path, value) => onContentChange(editValue(content, path, value));
@@ -33,7 +37,7 @@ export default function ConfigForm({ file, content, onContentChange, issues, loc
 
   return (
     <div className="flex flex-col gap-3">
-      {CONFIG_SCHEMA.map((section, idx) => (
+      {schema.map((section, idx) => (
         <details key={section.id} className="group rounded-lg border bg-card shadow-card" open={idx === 0}>
           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-lg px-4 py-2.5 font-semibold hover:bg-muted/60 [&::-webkit-details-marker]:hidden font-display text-lead">
             <CaretRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-90" />

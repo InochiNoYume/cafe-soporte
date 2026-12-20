@@ -32,7 +32,7 @@
   },
 
   "nav": {
-    "brand": "チケットボット",
+    "brand": "Cafetería Humilde",
     "navigation": "ナビゲーション",
     "mine": "自分のチケット",
     "tickets": "チケット",
@@ -77,6 +77,7 @@
     "total": "チケット総数",
     "open": "オープン",
     "closed": "クローズ済み",
+    "slaBreaches": "SLA違反",
     "avgRating": "平均評価",
     "avgHandlingTime": "平均対応時間",
     "avgHandlingTimeHint": "チケットの作成からクローズまでの時間です。",

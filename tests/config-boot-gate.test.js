@@ -145,3 +145,35 @@ test('a valid config is neither fatal nor pending', () => {
   assert.deepEqual(fatal, []);
   assert.deepEqual(pending, []);
 });
+
+test('valid business-hours and first-response SLA settings are accepted', () => {
+  const cfg = base();
+  cfg.businessHours = {
+    enabled: true, timezone: 'America/Santiago',
+    days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00',
+  };
+  cfg.responseSla = { enabled: true, targetHours: 4 };
+  assert.deepEqual(inspect(cfg).fatal, []);
+});
+
+test('invalid business-hours timezone and time range are fatal', () => {
+  const cfg = base();
+  cfg.businessHours = {
+    enabled: true, timezone: 'Not/AZone',
+    days: [1, 1, 8], start: '18:00', end: '09:00',
+  };
+  const errors = inspect(cfg).fatal.join(' ');
+  assert.match(errors, /valid IANA timezone/);
+  assert.match(errors, /weekday numbers/);
+  assert.match(errors, /valid 24-hour times/);
+});
+
+test('invalid SLA target and non-boolean switches are fatal', () => {
+  const cfg = base();
+  cfg.businessHours = { enabled: 'yes', timezone: 'America/Santiago', days: [1], start: '09:00', end: '18:00' };
+  cfg.responseSla = { enabled: 1, targetHours: 0 };
+  const errors = inspect(cfg).fatal.join(' ');
+  assert.match(errors, /businessHours.enabled.*boolean/);
+  assert.match(errors, /responseSla.enabled.*boolean/);
+  assert.match(errors, /targetHours.*greater than 0/);
+});

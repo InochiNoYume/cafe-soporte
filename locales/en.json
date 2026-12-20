@@ -68,6 +68,7 @@
         "totalTickets": "Total Tickets",
         "openTickets": "Open",
         "closedTickets": "Closed",
+        "slaBreaches": "SLA breaches",
         "avgRating": "Avg. Rating",
         "avgDuration": "Avg. Duration",
         "topStaff": "Top Staff"

@@ -32,7 +32,7 @@
   },
 
   "nav": {
-    "brand": "Ticket Bot",
+    "brand": "Cafetería Humilde",
     "navigation": "Nawigacja",
     "mine": "Moje tickety",
     "tickets": "Tickety",
@@ -77,6 +77,7 @@
     "total": "Tickety łącznie",
     "open": "Otwarte",
     "closed": "Zamknięte",
+    "slaBreaches": "Naruszenia SLA",
     "avgRating": "Średnia ocena",
     "avgHandlingTime": "Średni czas obsługi",
     "avgHandlingTimeHint": "Od otwarcia ticketa do jego zamknięcia.",

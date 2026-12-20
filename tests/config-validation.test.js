@@ -85,3 +85,27 @@ test('a still-invalid mainColor is caught (unchanged behaviour)', () => {
   cfg.mainColor = 'green';
   assert.match(errorsOf(cfg)[0], /mainColor/);
 });
+
+test('ticket type enabled must be a boolean when provided', () => {
+  const cfg = base();
+  cfg.ticketTypes[0].enabled = false;
+  assert.deepEqual(errorsOf(cfg), []);
+  cfg.ticketTypes[0].enabled = 'false';
+  assert.match(errorsOf(cfg)[0], /ticketTypes\[0\]\.enabled must be a boolean/);
+});
+
+test('embed customization accepts valid colors and rejects malformed values', () => {
+  const cfg = base();
+  cfg.embedText = { panelTitle: 'Ayuda {user}' };
+  cfg.embedColors = { panel: '#D98BB8', ticketClosed: '' };
+  assert.deepEqual(errorsOf(cfg), []);
+  cfg.embedColors.panel = 'pink';
+  assert.match(errorsOf(cfg)[0], /embedColors\.panel/);
+});
+
+test('disabled ticket types do not require a category ID', () => {
+  const cfg = base();
+  cfg.ticketTypes[0].enabled = false;
+  cfg.ticketTypes[0].categoryId = '';
+  assert.deepEqual(errorsOf(cfg), []);
+});

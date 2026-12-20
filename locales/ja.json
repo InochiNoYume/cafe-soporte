@@ -68,6 +68,7 @@
         "totalTickets": "チケット総数",
         "openTickets": "オープン",
         "closedTickets": "クローズ済み",
+        "slaBreaches": "SLA違反",
         "avgRating": "平均評価",
         "avgDuration": "平均対応時間",
         "topStaff": "トップスタッフ"

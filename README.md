@@ -39,6 +39,8 @@ The first start writes `config/config.jsonc` and lists every placeholder you sti
 |---|---|
 | Features, slash commands and buttons | [docs/features-en.md](docs/features-en.md) |
 | Installation, database, systemd, updating | [docs/installation-en.md](docs/installation-en.md) |
+| Guía de instalación en Pterodactyl | [docs/INSTALACION-PTERODACTYL-ES.md](docs/INSTALACION-PTERODACTYL-ES.md) |
+| Personalización en español | [docs/CUSTOMIZACION-ES.md](docs/CUSTOMIZACION-ES.md) |
 | Configuration reference | [docs/configuration-en.md](docs/configuration-en.md) |
 | Web dashboard | [docs/dashboard-en.md](docs/dashboard-en.md) |
 | Transcript service, tiers, custom domain, hosted bots | [docs/setup-en.md](docs/setup-en.md) |

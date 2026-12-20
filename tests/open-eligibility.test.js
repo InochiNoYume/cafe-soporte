@@ -27,6 +27,12 @@ function fakeClient(config = {}) {
 test.before(async () => { await db.initDatabase(); });
 test.after(async () => { await db.closeDatabase(); });
 
+test('ticket creation core rejects a type disabled after the user opened its modal', async () => {
+  const result = await openTicket(fakeClient(), { members: { fetch: async () => { throw new Error('must not fetch'); } } }, { id: 'late-user' }, { codeName: 'support', enabled: false }, []);
+  assert.equal(result.channel, null);
+  assert.equal(result.refusal.key, 'messages.unknownTicketType');
+});
+
 test('a member with no restrictions may open', async () => {
   assert.equal(await getOpenRefusal(fakeClient(), fakeMember('free'), { cantAccess: [] }), null);
 });
@@ -114,6 +120,15 @@ test('panel button skips hidden types and takes the single-type path for the res
   await openButton.execute(client, ia);
   assert.equal(ia.calls.reply, undefined);
   assert.equal(ia.calls.modal.data.custom_id, 'tb_modalQuestions:order');
+});
+
+test('panel button ignores disabled types and refuses when all are disabled', async () => {
+  const disabled = PANEL_TYPES.map(type => ({ ...type, enabled: false }));
+  const client = fakeClient({ ticketTypes: disabled });
+  const ia = fakeButtonInteraction(fakeMember('b-disabled'));
+  await openButton.execute(client, ia);
+  assert.equal(ia.calls.modal, undefined);
+  assert.equal(ia.calls.reply.content, 'messages.noAccessToType');
 });
 
 test('panel button refuses when no type is left', async () => {

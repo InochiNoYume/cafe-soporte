@@ -21,7 +21,7 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
     }
 
-    const types = client.config.ticketTypes.filter(t => t.codeName !== ticket.type);
+    const types = client.config.ticketTypes.filter(t => t.enabled !== false && t.codeName !== ticket.type);
     if (types.length === 0) {
       return interaction.reply({
         content: client.t('messages.noOtherTypes'),

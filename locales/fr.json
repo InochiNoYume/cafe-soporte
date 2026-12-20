@@ -68,6 +68,7 @@
         "totalTickets": "Total des tickets",
         "openTickets": "Ouverts",
         "closedTickets": "Fermés",
+        "slaBreaches": "Délais SLA dépassés",
         "avgRating": "Note moyenne",
         "avgDuration": "Durée moyenne",
         "topStaff": "Meilleur staff"

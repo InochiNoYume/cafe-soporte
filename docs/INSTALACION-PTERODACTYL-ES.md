@@ -7,8 +7,7 @@ Esta guía está pensada para una instalación existente de Pterodactyl con Node
 1. Entra en https://discord.com/developers/applications y crea una aplicación.
 2. En **Bot**, crea el bot y copia su token. No lo compartas ni lo publiques.
 3. Copia el **Application ID** desde General Information.
-4. En **Bot → Privileged Gateway Intents**, activa **Server Members Intent** y **Message Content Intent**. El código solicita ambos intents; si no los habilitas, la conexión puede fallar.
-4. Activa **Server Members Intent** solo si el panel de Developer Portal lo exige para las funciones que utilices; no actives intents privilegiados por costumbre.
+4. En **Bot → Privileged Gateway Intents**, activa **Server Members Intent** y **Message Content Intent**. El código solicita ambos intents; deben estar habilitados para que la conexión funcione correctamente.
 5. Invita el bot al servidor con el enlace OAuth2 que aparece en los logs si faltan permisos. El bot necesita:
    - View Channels
    - Send Messages
@@ -40,26 +39,49 @@ TOKEN=TOKEN_DEL_BOT
 CLIENT_ID=ID_DE_LA_APLICACION
 GUILD_ID=ID_DE_TU_SERVIDOR
 DASHBOARD_ENABLED=false
+
+# IDs de Discord: valores privados del servidor, no del archivo JSONC
+OPEN_TICKET_CHANNEL_ID=ID_CANAL_PANEL
+STAFF_ROLE_IDS=ID_ROL_STAFF_1,ID_ROL_STAFF_2
+TICKET_TYPE_SUPPORT_CATEGORY_ID=ID_CATEGORIA_SOPORTE
+TICKET_TYPE_CUSTOM_CATEGORY_ID=ID_CATEGORIA_OTRAS
 ```
 
-No pegues el token en Discord, GitHub, capturas públicas ni conversaciones. Si ya se filtró, regenera el token en Discord Developer Portal.
+No pegues el token, secretos OAuth ni IDs privados en Discord, GitHub, capturas públicas ni conversaciones. Si el token se filtra, regénéralo en Discord Developer Portal.
 
 No necesitas `MSK_API_KEY`: las transcripciones HTML locales funcionan sin ese servicio. Tampoco necesitas configurar `DATABASE_URL`; SQLite local es el valor predeterminado.
 
 ## 4. Configuración de tickets
 
-En el primer arranque se genera `config/config.jsonc` desde `config/config.example.jsonc`. Edita el archivo generado y reemplaza los marcadores:
+Los textos, colores, preguntas y comportamiento se mantienen en `config/config.jsonc`. Los IDs de Discord se configuran en variables privadas de entorno (archivo `.env` o **Startup → Variables** del panel). Las variables de entorno tienen prioridad sobre los valores del JSONC.
 
-- `openTicketChannelId`: ID del canal donde publicarás el panel.
-- Cada `ticketTypes[].categoryId`: ID de la categoría donde se crearán los tickets.
-- `rolesWhoHaveAccessToTheTickets`: IDs de los roles de soporte.
-- `roleToPingWhenOpenedId`: solo si activas `pingRoleWhenOpened`.
-- `logsChannelId`: solo si activas `logs`.
-- `ratingSystem.ratingsChannelId`: solo si activas el sistema de valoraciones.
+Variables disponibles:
+
+| Variable | Contenido |
+|---|---|
+| `OPEN_TICKET_CHANNEL_ID` | Canal del panel |
+| `LOGS_CHANNEL_ID` | Canal de registros |
+| `RATINGS_CHANNEL_ID` | Canal de valoraciones |
+| `CLAIMED_CATEGORY_ID` | Categoría al reclamar |
+| `CLOSED_CATEGORY_ID` | Categoría al cerrar |
+| `STAFF_ROLE_IDS` | Roles globales de soporte, separados por comas |
+| `BLOCKED_CREATOR_ROLE_IDS` | Roles que no pueden crear tickets |
+| `OPEN_TICKET_PING_ROLE_IDS` | Roles que se mencionan al abrir |
+| `RATING_COMMENT_ROLE_IDS` | Roles que pueden comentar valoraciones |
+| `TICKET_TYPE_SUPPORT_CATEGORY_ID` | Categoría del tipo `support` |
+| `TICKET_TYPE_SUPPORT_STAFF_ROLE_IDS` | Staff del tipo `support` |
+| `TICKET_TYPE_SUPPORT_BLOCKED_ROLE_IDS` | Roles bloqueados para `support` |
+| `TICKET_TYPE_SUPPORT_REQUIRED_ROLE_IDS` | Roles requeridos para `support` |
+| `TICKET_TYPE_CUSTOM_CATEGORY_ID` | Categoría del tipo `custom` |
+| `TICKET_TYPE_CUSTOM_STAFF_ROLE_IDS` | Staff del tipo `custom` |
+| `TICKET_TYPE_CUSTOM_BLOCKED_ROLE_IDS` | Roles bloqueados para `custom` |
+| `TICKET_TYPE_CUSTOM_REQUIRED_ROLE_IDS` | Roles requeridos para `custom` |
+
+Para tipos adicionales, usa el mismo patrón con su `codeName` en mayúsculas: por ejemplo, `TICKET_TYPE_BILLING_CATEGORY_ID`. Para listas, separa los IDs con comas, sin corchetes.
+
+Los IDs de usuarios individuales no se necesitan para la configuración normal: el propietario se detecta desde Discord y los permisos individuales del dashboard se administran desde su sistema de permisos. No inventes variables para personas que no estén configuradas por el proyecto.
 
 Para copiar IDs, activa el **Modo desarrollador** en Discord → Ajustes → Avanzado y usa **Copiar ID**.
-
-La configuración inicial del repositorio usa español, color rosa suave y menú desplegable. Los registros y valoraciones pueden activarse después de crear sus canales. No dejes los marcadores de ejemplo en campos que hayas activado.
 
 ## 5. Primer arranque
 

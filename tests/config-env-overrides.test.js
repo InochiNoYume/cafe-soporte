@@ -1,0 +1,84 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { applyEnvironmentOverrides, parseEnvIdList } = require('../src/config');
+
+const ID_A = '123456789012345678';
+const ID_B = '234567890123456789';
+
+const base = () => ({
+  openTicketChannelId: 'old-channel',
+  logsChannelId: 'old-logs',
+  rolesWhoHaveAccessToTheTickets: ['old-role'],
+  rolesWhoCanNotCreateTickets: [],
+  roleToPingWhenOpenedId: [],
+  ratingSystem: { ratingsChannelId: 'old-ratings', commentRoles: [] },
+  claimOption: { categoryWhenClaimed: '' },
+  closeOption: { closeTicketCategoryId: '' },
+  ticketTypes: [
+    { codeName: 'support', categoryId: 'old-category', staffRoles: [], cantAccess: [], requiredRoles: [] },
+    { codeName: 'custom', categoryId: '', staffRoles: [], cantAccess: [], requiredRoles: [] },
+  ],
+});
+
+test('parseEnvIdList handles comma-separated IDs and empty optional values', () => {
+  assert.deepEqual(parseEnvIdList(` ${ID_A}, ${ID_B} `), [ID_A, ID_B]);
+  assert.deepEqual(parseEnvIdList(''), []);
+  assert.equal(parseEnvIdList(undefined), null);
+});
+
+test('environment overrides scalar channel and category IDs', () => {
+  const config = applyEnvironmentOverrides(base(), {
+    OPEN_TICKET_CHANNEL_ID: ID_A,
+    LOGS_CHANNEL_ID: ID_B,
+    RATINGS_CHANNEL_ID: ID_A,
+    CLAIMED_CATEGORY_ID: ID_B,
+    CLOSED_CATEGORY_ID: ID_A,
+  });
+  assert.equal(config.openTicketChannelId, ID_A);
+  assert.equal(config.logsChannelId, ID_B);
+  assert.equal(config.ratingSystem.ratingsChannelId, ID_A);
+  assert.equal(config.claimOption.categoryWhenClaimed, ID_B);
+  assert.equal(config.closeOption.closeTicketCategoryId, ID_A);
+});
+
+test('environment overrides global and per-type role lists', () => {
+  const config = applyEnvironmentOverrides(base(), {
+    STAFF_ROLE_IDS: `${ID_A},${ID_B}`,
+    BLOCKED_CREATOR_ROLE_IDS: ID_B,
+    OPEN_TICKET_PING_ROLE_IDS: ID_A,
+    RATING_COMMENT_ROLE_IDS: ID_B,
+    TICKET_TYPE_SUPPORT_STAFF_ROLE_IDS: ID_B,
+    TICKET_TYPE_SUPPORT_BLOCKED_ROLE_IDS: ID_A,
+    TICKET_TYPE_SUPPORT_REQUIRED_ROLE_IDS: `${ID_A}, ${ID_B}`,
+    TICKET_TYPE_CUSTOM_CATEGORY_ID: ID_B,
+  });
+  assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, [ID_A, ID_B]);
+  assert.deepEqual(config.rolesWhoCanNotCreateTickets, [ID_B]);
+  assert.deepEqual(config.roleToPingWhenOpenedId, [ID_A]);
+  assert.deepEqual(config.ratingSystem.commentRoles, [ID_B]);
+  assert.deepEqual(config.ticketTypes[0].staffRoles, [ID_B]);
+  assert.deepEqual(config.ticketTypes[0].cantAccess, [ID_A]);
+  assert.deepEqual(config.ticketTypes[0].requiredRoles, [ID_A, ID_B]);
+  assert.equal(config.ticketTypes[1].categoryId, ID_B);
+});
+
+test('unset environment variables preserve config.jsonc values', () => {
+  const original = base();
+  const config = applyEnvironmentOverrides(original, {});
+  assert.equal(config.openTicketChannelId, 'old-channel');
+  assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, ['old-role']);
+  assert.equal(config.ticketTypes[0].categoryId, 'old-category');
+});
+
+test('blank environment placeholders preserve JSONC values; explicit [] clears a role list', () => {
+  const config = applyEnvironmentOverrides(base(), {
+    OPEN_TICKET_CHANNEL_ID: '',
+    STAFF_ROLE_IDS: '',
+    TICKET_TYPE_SUPPORT_CATEGORY_ID: '   ',
+    BLOCKED_CREATOR_ROLE_IDS: '[]',
+  });
+  assert.equal(config.openTicketChannelId, 'old-channel');
+  assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, ['old-role']);
+  assert.equal(config.ticketTypes[0].categoryId, 'old-category');
+  assert.deepEqual(config.rolesWhoCanNotCreateTickets, []);
+});

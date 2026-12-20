@@ -13,6 +13,7 @@ const MAX_TYPES = 25;
 const MAX_QUESTIONS = 5;
 
 function typeFields(i, es) {
+  const priorities = es ? [{ value: 'low', label: 'Baja' }, { value: 'medium', label: 'Media' }, { value: 'high', label: 'Alta' }, { value: 'urgent', label: 'Urgente' }] : PRIORITY_OPTIONS;
   const b = (k) => ['ticketTypes', i, k];
   return [
     { path: b('enabled'), kind: 'toggle', label: es ? 'Tipo activo' : 'Active type', help: es ? 'Desactívalo para ocultarlo sin borrar su configuración.' : 'Turn off to hide this type without deleting its configuration.' },
@@ -22,8 +23,8 @@ function typeFields(i, es) {
     { path: b('emoji'), kind: 'emoji', label: 'Emoji' },
     { path: b('color'), kind: 'color', label: 'Color' },
     { path: b('categoryId'), kind: 'text', idKind: 'category', label: es ? 'ID de categoría' : 'Category ID' },
-    { path: b('priority'), kind: 'select', options: PRIORITY_OPTIONS, label: es ? 'Prioridad inicial' : 'Start priority' },
-    { path: b('ticketNameOption'), kind: 'text', label: es ? 'Plantilla del nombre del canal' : 'Channel name template', help: 'USERNAME, USERID, TICKETCOUNT or empty for default.' },
+    { path: b('priority'), kind: 'select', options: priorities, label: es ? 'Prioridad inicial' : 'Start priority' },
+    { path: b('ticketNameOption'), kind: 'text', label: es ? 'Plantilla del nombre del canal' : 'Channel name template', help: es ? 'USERNAME, USERID, TICKETCOUNT o vacío para usar el nombre predeterminado.' : 'USERNAME, USERID, TICKETCOUNT or empty for default.' },
     { path: b('customDescription'), kind: 'textarea', label: es ? 'Mensaje personalizado al abrir' : 'Custom opening message' },
     { path: b('cantAccess'), kind: 'idList', idKind: 'role', label: es ? 'Roles que no pueden abrir este tipo' : 'Roles that cannot open this type' },
     { path: b('requiredRoles'), kind: 'idList', idKind: 'role', label: es ? 'Roles necesarios para abrir este tipo' : 'Roles required to open this type', help: es ? 'Vacío = todos. De lo contrario, se necesita al menos uno de estos roles.' : 'Empty = everyone; otherwise members need at least one listed role.' },
@@ -33,11 +34,12 @@ function typeFields(i, es) {
 }
 
 function questionFields(ti, qi, es) {
+  const styles = es ? [{ value: 'SHORT', label: 'Corta (una línea)' }, { value: 'PARAGRAPH', label: 'Párrafo (varias líneas)' }] : QUESTION_STYLE_OPTIONS;
   const b = (k) => ['ticketTypes', ti, 'questions', qi, k];
   return [
     { path: b('label'), kind: 'text', label: es ? 'Etiqueta' : 'Label' },
     { path: b('placeholder'), kind: 'text', label: es ? 'Texto de ejemplo' : 'Placeholder' },
-    { path: b('style'), kind: 'select', options: QUESTION_STYLE_OPTIONS, label: es ? 'Formato' : 'Style' },
+    { path: b('style'), kind: 'select', options: styles, label: es ? 'Formato' : 'Style' },
     { path: b('maxLength'), kind: 'number', min: 1, label: es ? 'Longitud máxima' : 'Max length' },
   ];
 }
@@ -53,7 +55,7 @@ export default function TicketTypesEditor({ model, edit, append, remove, issues 
         const tt = t ?? {};
         const name = tt.name || tt.codeName || `#${i + 1}`;
         const questions = Array.isArray(tt.questions) ? tt.questions : [];
-        const asks = Boolean(tt.askPreguntas);
+        const asks = Boolean(tt.askQuestions);
         return (
           <div key={i} className="relative">
           <details className="group rounded-lg border bg-card shadow-card" open={i === 0}>

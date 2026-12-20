@@ -187,8 +187,15 @@ function applyEnvironmentOverrides(config, env = process.env) {
       [`TICKET_TYPE_${suffix}_REQUIRED_ROLE_IDS`, 'requiredRoles', true],
     ];
     for (const [key, property, isList] of typeVars) {
-      if (env[key] === undefined) continue;
-      ticketType[property] = isList ? (parseEnvIdList(env[key]) ?? []) : String(env[key]).trim();
+      const raw = env[key];
+      // Empty placeholders in .env.example must not erase the type's JSONC
+      // configuration. Use [] explicitly to clear a role list.
+      if (raw === undefined || String(raw).trim() === '') continue;
+      if (isList) {
+        ticketType[property] = String(raw).trim() === '[]' ? [] : (parseEnvIdList(raw) ?? []);
+      } else {
+        ticketType[property] = String(raw).trim();
+      }
     }
   }
   return config;

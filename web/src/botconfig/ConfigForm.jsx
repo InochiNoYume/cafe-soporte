@@ -14,7 +14,9 @@ import { CaretRight } from '@/components/icons.jsx';
 import { Note } from '../ui.jsx';
 
 export default function ConfigForm({ file, content, onContentChange, issues, localeOptions, onAssetStored }) {
-  const model = safeParse(content);\n  const { lang } = useI18n();\n  const schema = localizeSchema(CONFIG_SCHEMA, lang);
+  const model = safeParse(content);
+  const { lang } = useI18n();
+  const schema = localizeSchema(CONFIG_SCHEMA, lang);
 
   // Comment-preserving edit callbacks bound to the current content string.
   const edit = (path, value) => onContentChange(editValue(content, path, value));

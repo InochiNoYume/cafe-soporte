@@ -278,6 +278,9 @@ function inspectConfig(config) {
     config.ticketTypes.forEach((t, i) => {
       if (!t.codeName)   fatal.push(`ticketTypes[${i}] is missing "codeName".`);
       if (!t.name)       fatal.push(`ticketTypes[${i}] is missing "name".`);
+      if (t.enabled !== undefined && typeof t.enabled !== 'boolean') {
+        fatal.push(`ticketTypes[${i}].enabled must be a boolean.`);
+      }
       if (!t.categoryId) pending.push(`ticketTypes[${i}] is missing "categoryId".`);
       if (t.staffRoles !== undefined && !Array.isArray(t.staffRoles)) {
         fatal.push(`ticketTypes[${i}].staffRoles must be an array.`);

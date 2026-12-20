@@ -28,6 +28,7 @@ export default function Stats() {
         <StatTile value={data.total} label={t('stats.total')} />
         <StatTile value={data.open} label={t('stats.open')} />
         <StatTile value={data.closed} label={t('stats.closed')} />
+        <StatTile value={data.slaBreaches ?? 0} label={t('stats.slaBreaches')} />
         <StatTile value={avg} icon={avg ? Star : undefined} label={t('stats.avgRating')} />
         <StatTile value={fmtDuration(data.avgDuration)} label={t('stats.avgHandlingTime')} hint={t('stats.avgHandlingTimeHint')} />
       </StatGrid>

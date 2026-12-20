@@ -220,6 +220,7 @@ function statsEmbed(client, stats) {
       { name: f.totalTickets  ?? 'Gesamt',     value: String(stats.total),               inline: true },
       { name: f.openTickets   ?? 'Offen',       value: String(stats.open),                inline: true },
       { name: f.closedTickets ?? 'Geschlossen', value: String(stats.closed),              inline: true },
+      { name: f.slaBreaches ?? 'SLA vencidos', value: String(stats.slaBreaches ?? 0), inline: true },
       { name: f.avgRating     ?? 'Ø Bewertung', value: avgRatingStr,                      inline: true },
       { name: f.avgDuration   ?? 'Ø Dauer',     value: formatDuration(stats.avgDuration), inline: true },
       { name: f.topStaff      ?? 'Top Staff',   value: topStaffStr,                       inline: false },

@@ -67,7 +67,7 @@
   "ticketTypes": [
     {
       "codeName": "support",
-      "enabled": true,                      // false hides this type without deleting its configuration                    // Lowercase, used internally
+      "enabled": true,                      // false hides this type without deleting its configuration
       "name": "Soporte general",                        // Displayed in the menu
       "description": "Consultas, ayuda y problemas generales.",
       "emoji": "💡",                            // The emoji of the type (can be blank)

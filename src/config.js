@@ -222,6 +222,27 @@ function inspectConfig(config) {
     fatal.push(`Field "mainColor" must be a hex color like "#2ee676", got "${config.mainColor}".`);
   }
 
+  if (config.embedText !== undefined) {
+    if (!config.embedText || typeof config.embedText !== 'object' || Array.isArray(config.embedText)) {
+      fatal.push('Field "embedText" must be an object.');
+    } else {
+      for (const [key, value] of Object.entries(config.embedText)) {
+        if (typeof value !== 'string') fatal.push(`Field "embedText.${key}" must be a string.`);
+      }
+    }
+  }
+  if (config.embedColors !== undefined) {
+    if (!config.embedColors || typeof config.embedColors !== 'object' || Array.isArray(config.embedColors)) {
+      fatal.push('Field "embedColors" must be an object.');
+    } else {
+      for (const [key, value] of Object.entries(config.embedColors)) {
+        if (typeof value !== 'string' || (value !== '' && !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value))) {
+          fatal.push(`Field "embedColors.${key}" must be empty or a valid hex color.`);
+        }
+      }
+    }
+  }
+
   // ── Discord IDs must actually be Discord IDs ────────────────────────────────
   // Without this, the example placeholders ("ROLE_ID_TEAM", "CHANNEL_ID_HERE")
   // sail straight through: the bot starts happily and then dies on the FIRST

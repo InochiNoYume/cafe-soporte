@@ -172,6 +172,25 @@ export const CONFIG_SCHEMA = [
     ],
   },
   {
+    id: 'businessHours',
+    title: 'Business Hours',
+    fields: [
+      { path: ['businessHours', 'enabled'], kind: 'toggle', label: 'Count business hours only' },
+      { path: ['businessHours', 'timezone'], kind: 'text', label: 'IANA timezone', help: 'Example: America/Santiago.' },
+      { path: ['businessHours', 'days'], kind: 'numberList', label: 'Working weekdays', help: 'Numbers from 0 (Sunday) to 6 (Saturday).' },
+      { path: ['businessHours', 'start'], kind: 'text', label: 'Business day starts', help: '24-hour HH:MM.' },
+      { path: ['businessHours', 'end'], kind: 'text', label: 'Business day ends', help: '24-hour HH:MM.' },
+    ],
+  },
+  {
+    id: 'responseSla',
+    title: 'First-response SLA',
+    fields: [
+      { path: ['responseSla', 'enabled'], kind: 'toggle', label: 'Enable first-response SLA' },
+      { path: ['responseSla', 'targetHours'], kind: 'number', min: 0.25, label: 'First staff response target (business hours)' },
+    ],
+  },
+  {
     id: 'staffReminder',
     title: 'Staff Reminder',
     fields: [

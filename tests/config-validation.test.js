@@ -102,3 +102,10 @@ test('embed customization accepts valid colors and rejects malformed values', ()
   cfg.embedColors.panel = 'pink';
   assert.match(errorsOf(cfg)[0], /embedColors\.panel/);
 });
+
+test('disabled ticket types do not require a category ID', () => {
+  const cfg = base();
+  cfg.ticketTypes[0].enabled = false;
+  cfg.ticketTypes[0].categoryId = '';
+  assert.deepEqual(errorsOf(cfg), []);
+});

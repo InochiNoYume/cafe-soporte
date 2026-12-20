@@ -84,6 +84,50 @@ const ES = {
   'Label':'Etiqueta','Placeholder':'Texto de ejemplo','Style':'Formato','Max length':'Longitud máxima',
   'Code name':'Nombre interno','Tipo activo':'Tipo activo'
 };
+Object.assign(ES, {
+  "Show INFO log messages on startup (commands, events, components).": "Mostrar registros informativos al iniciar (comandos, eventos y componentes).",
+  "Embed main color and accent of the modern HTML transcript.": "Color principal de los embeds y acento de la transcripción HTML moderna.",
+  "HTML transcript style.": "Estilo de la transcripción HTML.",
+  "Language of the HTML transcript (falls back to English).": "Idioma de la transcripción HTML (usa inglés como alternativa).",
+  "Channel where /setup posts the ticket panel.": "Canal donde /setup publica el panel de tickets.",
+  "Refresh the existing /setup panel on every bot start (picks up embed/text changes).": "Actualiza el panel existente en cada inicio para aplicar cambios de textos y embeds.",
+  "Filename inside the assets/ folder. Upload an image below, or type the name of a file that is already there.": "Nombre del archivo dentro de assets/. Puedes subir una imagen o escribir el nombre de una ya existente.",
+  "Placeholders: USERNAME, USERID, TICKETCOUNT.": "Variables: USERNAME, USERID y TICKETCOUNT.",
+  "Variables: {user}, {type}, {priority}.": "Variables: {user}, {type} y {priority}.",
+  "Variables: {count}, {type}.": "Variables: {count} y {type}.",
+  "S_ = staff, U_ = user (USERNAME, USERID, TICKETCOUNT).": "S_ = equipo, U_ = usuario (USERNAME, USERID, TICKETCOUNT).",
+  "Category ID to move the ticket to when claimed, or empty.": "ID de la categoría a la que se mueve el ticket al asignarlo; vacío para no moverlo.",
+  "Roles with access to all tickets (fallback when a type has no staffRoles).": "Roles con acceso a todos los tickets cuando un tipo no define roles propios.",
+  "Posts a message in the log channel when a newer release is available on GitHub. Needs the log channel above; the same version is never announced twice, not even after a restart.": "Publica un aviso en el canal de registros cuando haya una nueva versión en GitHub. Requiere el canal anterior y no repite la misma versión.",
+  "How often to ask GitHub. Minimum 0.25 (15 minutes), default 1.": "Frecuencia de consulta a GitHub. Mínimo 0,25 (15 minutos); predeterminado: 1 hora.",
+  "Attach the transcript (link or file) to the close DM. Off = staff only, the transcript goes to the log channel. A missing key counts as on.": "Adjunta la transcripción (enlace o archivo) al DM de cierre. Desactivado = solo equipo, se envía al canal de registros.",
+  "Category ID to move closed tickets to, or empty to not move.": "ID de la categoría para tickets cerrados; vacío para no moverlos.",
+  "0 = unlimited.": "0 = sin límite.",
+  "Use the dynamic template with live ticket counts instead of the static text.": "Utiliza una plantilla dinámica con el número actual de tickets en lugar del texto estático.",
+  "Placeholders: {open}, {total}, {closed}.": "Variables: {open}, {total} y {closed}.",
+  "Only used for the STREAMING type.": "Solo se utiliza con el tipo STREAMING.",
+  "Users opt in to a DM when staff first replies (max 1 DM / 30 min).": "El usuario puede solicitar un DM cuando el equipo responda por primera vez (máximo 1 DM cada 30 minutos).",
+  "Discord bot token from the developer portal.": "Token del bot de Discord desde el portal de desarrolladores.",
+  "Your Discord application ID.": "ID de tu aplicación de Discord.",
+  "The Discord server the commands are registered to.": "Servidor de Discord donde se registran los comandos.",
+  "Enables transcript links. Without it transcripts are sent as file attachments.": "Activa enlaces de transcripción. Sin ella, se envían como archivos adjuntos.",
+  "Base URL of the MSK API. Do not change unless self-hosting the website.": "URL base de la API de MSK. No la cambies salvo que alojes tu propia web.",
+  "Optional. Empty = bundled SQLite. Otherwise mysql:// or postgres:// (append ?ssl=true for TLS).": "Opcional. Vacío = SQLite integrado. También admite mysql:// o postgres:// (añade ?ssl=true para TLS).",
+  "Master switch. Off = plain bot only, no web server.": "Interruptor principal. Desactivado = solo bot, sin servidor web.",
+  "Off = staff-only. On = any member may sign in to manage only their own tickets.": "Desactivado = solo equipo. Activado = cualquier miembro puede iniciar sesión y gestionar sus propios tickets.",
+  "Keep 127.0.0.1 and put a reverse proxy in front. Only change this if you know exactly why.": "Mantén 127.0.0.1 y utiliza un proxy inverso. No cambies este valor sin saber por qué.",
+  "The port the dashboard listens on (default 3010).": "Puerto donde escucha el dashboard (predeterminado: 3010).",
+  "The URL your browser uses. Behind a proxy this is your public https address, not the bind address. Must match the Discord redirect URI.": "URL pública que utilizará el navegador. Debe ser HTTPS y coincidir exactamente con la URL de redirección OAuth2 de Discord.",
+  "Discord OAuth2 client secret (Developer Portal → OAuth2). Required for the dashboard login.": "Secreto OAuth2 de Discord (Portal de desarrolladores → OAuth2). Necesario para iniciar sesión en el dashboard.",
+  "Cookie signing key. Generated automatically on first start — changing it signs everyone out. Never share or reuse it.": "Clave de firma de cookies. Se genera al iniciar por primera vez. Si la cambias, todos cerrarán sesión. No la compartas ni reutilices.",
+  "Advanced. Only if you terminate TLS somewhere the bot cannot see. Otherwise a public bind without https refuses to start.": "Avanzado. Solo si TLS termina en un proxy externo. Sin HTTPS, el servidor rechazará una exposición pública.",
+  "Advanced, hosted setups only. Leave empty for a normal self-hosted dashboard.": "Avanzado, solo para instalaciones alojadas. Déjalo vacío en una instalación propia normal.",
+  "Largest image that can be uploaded, between 1 and 10. Empty = 5.": "Tamaño máximo de imagen, entre 1 y 10 MB. Vacío = 5 MB.",
+  "Path of the clamd socket, e.g. /var/run/clamav/clamd.ctl. When set, every upload is virus scanned and refused if clamd does not answer.": "Ruta del socket clamd. Si se configura, cada archivo se analiza y se rechaza si ClamAV no responde.",
+  "clamd over TCP instead of a socket. Ignored when the socket is set.": "Servidor clamd por TCP en lugar de socket. Se ignora si el socket está configurado.",
+  "Port of clamd over TCP. Empty = 3310.": "Puerto TCP de clamd. Vacío = 3310."
+});
+
 export function localizeSchema(schema, lang) {
   if (lang !== 'es') return schema;
   const tr = value => typeof value === 'string' ? (ES[value] || value) : value;

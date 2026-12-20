@@ -146,7 +146,7 @@ function ticketLogEmbed(client, { ticket, closer, reason, duration, transcriptUr
   const f = client.locale.embeds?.ticketLog?.fields ?? {};
   const embed = new EmbedBuilder()
     .setTitle(configuredText(client, 'ticketLogTitle', client.t('embeds.ticketLog.title', { count: String(ticket.id) }), { count: String(ticket.id) }))
-    .setColor(configuredColor(client, 'ticketLog', '#FEE75C'))
+    .setColor(configuredColor(client, 'ticketLog', '#E67E22'))
     .setTimestamp()
     .addFields(
       { name: f.type    ?? 'Type',       value: ticket.type,               inline: true },
@@ -178,7 +178,7 @@ function ratingRequestEmbed(client, { count }) {
   return new EmbedBuilder()
     .setTitle(configuredText(client, 'ratingRequestTitle', client.t('embeds.ratingRequest.title'), { count: String(count) }))
     .setDescription(configuredText(client, 'ratingRequestDescription', client.t('embeds.ratingRequest.description', { count: String(count) }), { count: String(count) }))
-    .setColor(configuredColor(client, 'ratingRequest', '#FEE75C'))
+    .setColor(configuredColor(client, 'ratingRequest', '#F1C40F'))
     .setTimestamp();
 }
 
@@ -193,7 +193,7 @@ function updateAvailableEmbed(client, { current, latest, url }) {
       { name: client.t('embeds.updateAvailable.howToField'),   value: client.t('embeds.updateAvailable.howToValue'), inline: false },
     )
     .setURL(url || null)
-    .setColor(configuredColor(client, 'updateAvailable', '#FEE75C'))
+    .setColor(configuredColor(client, 'updateAvailable', '#F1C40F'))
     .setTimestamp();
 }
 

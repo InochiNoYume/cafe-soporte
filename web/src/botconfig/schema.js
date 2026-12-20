@@ -77,6 +77,7 @@ export const CONFIG_SCHEMA = [
       { path: ['embedText', 'ticketOpenedTitle'], kind: 'text', label: 'Título de ticket abierto' },
       { path: ['embedText', 'ticketOpenedDescription'], kind: 'textarea', label: 'Descripción de ticket abierto', help: 'Variables: {user}, {type}, {priority}.' },
       { path: ['embedText', 'ticketOpenedFooter'], kind: 'text', label: 'Pie de ticket abierto', help: 'Variables: {count}, {type}.' },
+      ...['ticketClosedTitle','ticketClosedDescription','ticketReopenedTitle','ticketReopenedDescription','ticketClosedDMTitle','ticketClosedDMDescription','ratingRequestTitle','ratingRequestDescription','ticketLogTitle','statsTitle','userStatsTitle','updateAvailableTitle','updateAvailableDescription'].map(key => ({ path: ['embedText', key], kind: key.toLowerCase().includes('description') ? 'textarea' : 'text', label: key })),
     ],
   },
   {
@@ -89,6 +90,10 @@ export const CONFIG_SCHEMA = [
       { path: ['embedColors', 'ticketReopened'], kind: 'color', label: 'Color de ticket reabierto' },
       { path: ['embedColors', 'ticketLog'], kind: 'color', label: 'Color del registro' },
       { path: ['embedColors', 'ratingRequest'], kind: 'color', label: 'Color de valoración' },
+      { path: ['embedColors', 'ticketClosedDM'], kind: 'color', label: 'Color del DM de cierre' },
+      { path: ['embedColors', 'stats'], kind: 'color', label: 'Color de estadísticas' },
+      { path: ['embedColors', 'userStats'], kind: 'color', label: 'Color de estadísticas de usuario' },
+      { path: ['embedColors', 'updateAvailable'], kind: 'color', label: 'Color de aviso de actualización' },
     ],
   },
   {

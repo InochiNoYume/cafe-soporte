@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { panelEmbed, ticketOpenedEmbed } = require('../src/utils/embeds');
+const { panelEmbed, ticketOpenedEmbed, parseColor } = require('../src/utils/embeds');
 
 function client(config = {}) {
   return {
@@ -48,4 +48,8 @@ test('ticket opened embed expands configured variables and uses its custom color
   assert.match(embed.description, /Soporte/);
   assert.equal(embed.footer.text, 'Caso 7 · Soporte');
   assert.equal(embed.color, 0x654321);
+});
+
+test('three-digit hex colors are expanded correctly', () => {
+  assert.equal(parseColor('#abc'), 0xaabbcc);
 });

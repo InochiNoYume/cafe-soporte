@@ -144,7 +144,7 @@ function ticketClosedDMEmbed(client, { count, type, closer, reason, transcriptUr
 function ticketLogEmbed(client, { ticket, closer, reason, duration, transcriptUrl }) {
   const f = client.locale.embeds?.ticketLog?.fields ?? {};
   const embed = new EmbedBuilder()
-    .setTitle(client.t('embeds.ticketLog.title', { count: String(ticket.id) }))
+    .setTitle(configuredText(client, 'ticketLogTitle', client.t('embeds.ticketLog.title', { count: String(ticket.id) }), { count: String(ticket.id) }))
     .setColor(Colors.Orange)
     .setTimestamp()
     .addFields(
@@ -220,7 +220,7 @@ function statsEmbed(client, stats) {
 
 function userStatsEmbed(client, user, stats) {
   const embed = new EmbedBuilder()
-    .setTitle(client.t('embeds.userStats.title', { user: user.displayName ?? user.username }))
+    .setTitle(configuredText(client, 'userStatsTitle', client.t('embeds.userStats.title', { user: user.displayName ?? user.username }), { user: user.displayName ?? user.username }))
     .setThumbnail(user.displayAvatarURL({ extension: 'png', size: 64 }))
     .setColor(parseColor(client.config.mainColor))
     .setTimestamp();

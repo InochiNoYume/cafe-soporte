@@ -171,8 +171,7 @@ npm run dashboard:setup   # guided setup: generates secrets, writes .env
 npm run dashboard         # starts the bot WITH the dashboard
 ```
 
-`npm start` keeps working exactly as before and runs the plain bot with no web
-server at all.
+`npm start` runs the supervised entry point. With `DASHBOARD_ENABLED=false` (the default), it starts the bot and opens no web server. `npm run bot` remains available for the plain bot process without the supervisor.
 
 The setup wizard asks how you want to reach the dashboard and writes the right
 configuration for you. It **refuses** to write an unsafe combination.
@@ -181,7 +180,7 @@ configuration for you. It **refuses** to write an unsafe combination.
 
 ## How it runs
 
-The dashboard is **not** inside the bot process. It is the **parent** process and
+When enabled, the dashboard is **not** inside the bot process. It is the **parent** process and
 runs the bot as a child:
 
 ```

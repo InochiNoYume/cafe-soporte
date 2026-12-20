@@ -35,7 +35,20 @@
     "panelFooter": "",
     "ticketOpenedTitle": "",
     "ticketOpenedDescription": "",
-    "ticketOpenedFooter": ""
+    "ticketOpenedFooter": "",
+    "ticketClosedTitle": "",
+    "ticketClosedDescription": "",
+    "ticketReopenedTitle": "",
+    "ticketReopenedDescription": "",
+    "ticketClosedDMTitle": "",
+    "ticketClosedDMDescription": "",
+    "ratingRequestTitle": "",
+    "ratingRequestDescription": "",
+    "ticketLogTitle": "",
+    "statsTitle": "",
+    "userStatsTitle": "",
+    "updateAvailableTitle": "",
+    "updateAvailableDescription": ""
   },
   "embedColors": {
     "panel": "",
@@ -43,7 +56,11 @@
     "ticketClosed": "#ED4245",
     "ticketReopened": "#57F287",
     "ticketLog": "#FEE75C",
-    "ratingRequest": "#FEE75C"
+    "ratingRequest": "#FEE75C",
+    "ticketClosedDM": "#ED4245",
+    "stats": "",
+    "userStats": "",
+    "updateAvailable": "#FEE75C"
   },
 
   // ─── Ticket Types ────────────────────────────────────────────────────────────

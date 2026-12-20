@@ -68,6 +68,7 @@
         "totalTickets": "Łącznie zgłoszeń",
         "openTickets": "Otwarte",
         "closedTickets": "Zamknięte",
+        "slaBreaches": "Naruszenia SLA",
         "avgRating": "Średnia ocena",
         "avgDuration": "Średni czas",
         "topStaff": "Najlepszy zespół"

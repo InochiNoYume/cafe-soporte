@@ -23,8 +23,14 @@ module.exports = {
         }).catch(() => null);
         client.logger.warn(
           `[Interactions] Refused "${interaction.customId ?? interaction.commandName}" — ` +
-          `${client.configPending.length} configuration field(s) still unset.`,
+          `${client.configPending.length} configuration issue(s) still need attention:`,
         );
+        // Repeat the exact field descriptions beside the refused interaction so
+        // operators do not have to scroll back through the startup console.
+        client.configPending.forEach((issue, index) => {
+          client.logger.warn(`  ${index + 1}. ${issue}`);
+        });
+        client.logger.warn('[Interactions] Fix these entries in config/config.jsonc or the hosting panel environment variables, then restart the bot.');
         return;
       }
 

@@ -6,7 +6,7 @@ function parseColor(hex) {
   return isNaN(num) ? Colors.Blurple : num;
 }
 
-function formatDuration(ms) {
+function configuredText(client, key, fallback, vars = {}) {\n  let value = client.config.embedText?.[key]?.trim() || fallback;\n  for (const [name, replacement] of Object.entries(vars)) {\n    value = value.replaceAll(`{${name}}`, String(replacement));\n  }\n  return value;\n}\n\nfunction configuredColor(client, key, fallback) {\n  const value = client.config.embedColors?.[key];\n  return parseColor(typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : fallback);\n}\n\nfunction formatDuration(ms) {
   if (!ms || ms < 0) return '—';
   const totalSeconds = Math.floor(ms / 1000);
   const days    = Math.floor(totalSeconds / 86400);

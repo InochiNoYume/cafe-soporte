@@ -7,7 +7,8 @@ function parseColor(hex) {
 }
 
 function configuredText(client, key, fallback, vars = {}) {
-  let value = client.config.embedText?.[key]?.trim() || fallback;
+  const raw = client.config.embedText?.[key];
+  let value = typeof raw === 'string' && raw.trim() ? raw.trim() : fallback;
   for (const [name, replacement] of Object.entries(vars)) {
     value = value.replaceAll(`{${name}}`, String(replacement));
   }

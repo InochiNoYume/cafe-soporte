@@ -71,7 +71,7 @@ export function validateBotConfig(model) {
       if (tt.enabled !== undefined && typeof tt.enabled !== 'boolean') {
         issues.push(err(`ticketTypes[${i}].enabled must be a boolean.`, ['ticketTypes', i, 'enabled']));
       }
-      if (!tt.categoryId) issues.push(err(`ticketTypes[${i}] is missing "categoryId".`, ['ticketTypes', i, 'categoryId']));
+      if (tt.enabled !== false && !tt.categoryId) issues.push(err(`ticketTypes[${i}] is missing "categoryId".`, ['ticketTypes', i, 'categoryId']));
       if (tt.staffRoles !== undefined && !Array.isArray(tt.staffRoles)) {
         issues.push(err(`ticketTypes[${i}].staffRoles must be an array.`, ['ticketTypes', i, 'staffRoles']));
       }

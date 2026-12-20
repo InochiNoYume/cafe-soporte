@@ -68,6 +68,7 @@
         "totalTickets": "Tickets totales",
         "openTickets": "Abiertos",
         "closedTickets": "Cerrados",
+        "slaBreaches": "Incumplimientos de SLA",
         "slaBreaches": "SLA vencidos",
         "avgRating": "Valoración media",
         "avgDuration": "Duración media",

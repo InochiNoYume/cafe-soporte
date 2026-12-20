@@ -53,7 +53,7 @@ DASHBOARD_ENABLED="false"
 
 Then edit `config/config.jsonc` (see [Configuration](configuration-en.md)) and run `/setup` on your server to post the ticket panel.
 
-`npm start` runs the plain bot. `npm run dashboard` runs it together with the web dashboard, see [Dashboard](dashboard-en.md).
+`npm start` runs the supervised entry point used by Pterodactyl. With `DASHBOARD_ENABLED=false` (the default), it behaves like the plain bot and opens no web port. `npm run bot` runs the plain bot directly; `npm run dashboard` is the same supervised entry point. See [Dashboard](dashboard-en.md) if you want to enable the web panel.
 
 ## Database
 

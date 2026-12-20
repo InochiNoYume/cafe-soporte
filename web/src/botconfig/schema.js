@@ -80,6 +80,18 @@ export const CONFIG_SCHEMA = [
     ],
   },
   {
+    id: 'embedColors',
+    title: 'Colores de embeds',
+    fields: [
+      { path: ['embedColors', 'panel'], kind: 'color', label: 'Color del panel' },
+      { path: ['embedColors', 'ticketOpened'], kind: 'color', label: 'Color de ticket abierto' },
+      { path: ['embedColors', 'ticketClosed'], kind: 'color', label: 'Color de ticket cerrado' },
+      { path: ['embedColors', 'ticketReopened'], kind: 'color', label: 'Color de ticket reabierto' },
+      { path: ['embedColors', 'ticketLog'], kind: 'color', label: 'Color del registro' },
+      { path: ['embedColors', 'ratingRequest'], kind: 'color', label: 'Color de valoración' },
+    ],
+  },
+  {
     id: 'claim',
     title: 'Claim Options',
     fields: [

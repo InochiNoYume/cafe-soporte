@@ -247,6 +247,34 @@ function inspectConfig(config) {
     }
   }
 
+  if (config.businessHours !== undefined) {
+    const hours = config.businessHours;
+    if (!hours || typeof hours !== 'object' || Array.isArray(hours)) {
+      fatal.push('Field "businessHours" must be an object.');
+    } else {
+      try { new Intl.DateTimeFormat('en-US', { timeZone: hours.timezone || 'America/Santiago' }); }
+      catch { fatal.push('Field "businessHours.timezone" must be a valid IANA timezone.'); }
+      if (!Array.isArray(hours.days) || hours.days.length === 0 ||
+          hours.days.some(day => !Number.isInteger(day) || day < 0 || day > 6) ||
+          new Set(hours.days).size !== hours.days.length) {
+        fatal.push('Field "businessHours.days" must contain unique weekday numbers from 0 (Sunday) to 6 (Saturday).');
+      }
+      const validClock = value => typeof value === 'string' && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+      if (!validClock(hours.start) || !validClock(hours.end) || hours.start >= hours.end) {
+        fatal.push('Fields "businessHours.start" and "businessHours.end" must be valid 24-hour times, with start before end.');
+      }
+    }
+  }
+  if (config.responseSla !== undefined) {
+    const sla = config.responseSla;
+    if (!sla || typeof sla !== 'object' || Array.isArray(sla)) {
+      fatal.push('Field "responseSla" must be an object.');
+    } else if (sla.targetHours !== undefined &&
+      (!Number.isFinite(sla.targetHours) || sla.targetHours <= 0 || sla.targetHours > 720)) {
+      fatal.push('Field "responseSla.targetHours" must be a number greater than 0 and at most 720.');
+    }
+  }
+
   // ── Discord IDs must actually be Discord IDs ────────────────────────────────
   // Without this, the example placeholders ("ROLE_ID_TEAM", "CHANNEL_ID_HERE")
   // sail straight through: the bot starts happily and then dies on the FIRST

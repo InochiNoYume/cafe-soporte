@@ -100,11 +100,11 @@
   "rolesWhoCanNotCreateTickets": [],
 
   // ─── Ping on Open ────────────────────────────────────────────────────────────
-  "pingRoleWhenOpened": true,
+  "pingRoleWhenOpened": false,
   "roleToPingWhenOpenedId": ["ROLE_ID_TEAM"],
 
   // ─── Logging ─────────────────────────────────────────────────────────────────
-  "logs": true,
+  "logs": false,
   "logsChannelId": "LOG_CHANNEL_ID_HERE",
 
   // ─── Update Notice ───────────────────────────────────────────────────────────
@@ -136,7 +136,7 @@
 
   // ─── Rating System ───────────────────────────────────────────────────────────
   "ratingSystem": {
-    "enabled": true,                          // Ask user to rate support after ticket closes
+    "enabled": false,                         // Enable after configuring the ratings channel
     "dmUser": true,                           // Send rating request via DM
     "ratingsChannelId": "RATINGS_CHANNEL_ID_HERE",  // Channel where ratings are posted publicly
     "commentRoles": ["ROLE_ID"]               // Role IDs allowed to use the "Comment Feedback" message

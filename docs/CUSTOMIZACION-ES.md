@@ -44,7 +44,7 @@ Cuando `businessHours.enabled` está activo, los recordatorios al equipo, el cie
 
 ### SLA de primera respuesta
 
-`responseSla.enabled` activa el objetivo de primera respuesta del equipo. `targetHours` define cuántas horas laborales tiene el equipo para enviar su primera respuesta. El bot guarda la hora de esa primera respuesta y, si se supera el objetivo, registra el vencimiento y avisa en el canal del ticket. Las migraciones agregan estos campos a la base de datos existente sin borrar tickets ni crear una base paralela.
+`responseSla.enabled` activa el objetivo de primera respuesta del equipo. `targetHours` define cuántas horas laborales tiene el equipo para enviar su primera respuesta. El bot guarda la hora de esa primera respuesta y, si se supera el objetivo, registra el vencimiento y avisa en el canal del ticket. Las migraciones agregan estos campos a la base de datos existente sin borrar tickets ni crear una base paralela. El comando `/stats` también muestra el total de tickets que incumplieron el SLA.
 
 El SLA mide la primera respuesta del equipo, no el tiempo total hasta cerrar el ticket. Las respuestas posteriores no reinician el contador.
 

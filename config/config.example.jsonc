@@ -30,7 +30,8 @@
   // ─── Ticket Types ────────────────────────────────────────────────────────────
   "ticketTypes": [
     {
-      "codeName": "support",                    // Lowercase, used internally
+      "codeName": "support",
+      "enabled": true,                      // false hides this type without deleting its configuration                    // Lowercase, used internally
       "name": "Soporte general",                        // Displayed in the menu
       "description": "Consultas, ayuda y problemas generales.",
       "emoji": "💡",                            // The emoji of the type (can be blank)
@@ -60,6 +61,7 @@
     },
     {
       "codeName": "custom",
+      "enabled": true,
       "name": "Otra consulta",
       "description": "Otras solicitudes o consultas.",
       "emoji": "⌨️",

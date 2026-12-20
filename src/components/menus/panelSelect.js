@@ -24,7 +24,7 @@ module.exports = {
     const typeCode   = interaction.values[0];
     const ticketType = client.config.ticketTypes.find(t => t.codeName === typeCode);
 
-    if (!ticketType) {
+    if (!ticketType || ticketType.enabled === false) {
       await resetMenu(interaction, client);
       return interaction.followUp({ content: client.t('messages.unknownTicketType'), flags: MessageFlags.Ephemeral });
     }
@@ -98,7 +98,7 @@ async function resetMenuViaWebhook(interaction, client) {
  * Build a fresh select menu row from the current config (no pre-selected value).
  */
 function buildFreshPanelRow(interaction, client) {
-  const types   = client.config.ticketTypes;
+  const types   = client.config.ticketTypes.filter(t => t.enabled !== false);
   const options = types.map(t => typeOption(t));
 
   return new ActionRowBuilder().addComponents(

@@ -23,7 +23,8 @@ const isTruthy = (v) => /^(1|true|yes|on)$/i.test(String(v ?? '').trim());
 
 export default function EnvEditor({ content, onChange }) {
   // Local drafts for secret fields (absence = untouched → keep existing value).
-  const [drafts, setDrafts] = useState({});\n  const { lang } = useI18n();\n  const schema = localizeSchema(ENV_SCHEMA, lang);
+  const [drafts, setDrafts] = useState({});
+  const { lang } = useI18n();\n  const schema = localizeSchema(ENV_SCHEMA, lang);
 
   const env = parseEnv(content);
   const valueMap = new Map([...env].map(([k, v]) => [k, v.value]));

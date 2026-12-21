@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { OverwriteType } = require('discord.js');
 const {
   applyClaimPermissions,
   applyUnclaimPermissions,
@@ -8,9 +9,12 @@ const {
 function setup() {
   const calls = [];
   const deleted = [];
-  const roleIds = ['support-role', 'moderator-role'];
+  const roleIds = ['support-role', 'moderator-role', 'supervisor-role'];
   const channel = {
-    guild: { roles: { cache: new Map(roleIds.map(id => [id, { id }])) } },
+    guild: {
+      roles: { cache: new Map(roleIds.map(id => [id, { id }])) },
+      members: { fetch: async id => ({ id, roles: { cache: new Set(id === 'supervisor-member' ? ['supervisor-role'] : []) } }) },
+    },
     permissionOverwrites: {
       cache: new Map([
         ['staff-member', {
@@ -30,6 +34,9 @@ function setup() {
   };
   const client = {
     config: { rolesWhoHaveAccessToTheTickets: roleIds },
+    supervisorRoleIds: new Set(['supervisor-role']),
+    isSupervisor: member => member.roles.cache.has('supervisor-role'),
+    isStaff: member => member.roles.cache.has('supervisor-role') || member.roles.cache.has('support-role') || member.roles.cache.has('moderator-role'),
     ticketTypeOf: () => null,
   };
   const ticket = { channel_id: 'ticket-channel', type: 'support', claimed_by: 'staff-member' };
@@ -92,4 +99,20 @@ test('release restores staff visibility as read-only and removes the assignee ov
     },
   ]);
   assert.deepEqual(deleted, ['staff-member']);
+});
+
+
+test('supervisors keep access when a ticket is claimed', async () => {
+  const { channel, client, ticket, calls } = setup();
+  channel.permissionOverwrites.cache.set('supervisor-member', {
+    id: 'supervisor-member',
+    type: OverwriteType.Member,
+    allow: { toArray: () => ['ViewChannel', 'SendMessages'] },
+    deny: { toArray: () => [] },
+  });
+
+  await applyClaimPermissions(client, channel, ticket, 'staff-member');
+
+  assert.equal(calls.some(call => call.id === 'supervisor-role'), false);
+  assert.equal(calls.some(call => call.id === 'supervisor-member'), false);
 });

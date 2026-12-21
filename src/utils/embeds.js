@@ -78,6 +78,19 @@ function panelEmbed(client) {
   return embed;
 }
 
+function panelAttributionEmbed(client) {
+  return new EmbedBuilder()
+    .setAuthor({ name: 'CAFÉ SOPORTE  /  ATRIBUCIÓN' })
+    .setTitle('Motor de tickets')
+    .setDescription('Este sistema utiliza **MSK Ticket Bot by MSK Scripts**. Se conserva este aviso de atribución y los enlaces al proyecto original y al sitio oficial.')
+    .setColor(configuredColor(client, 'panel', client.config.mainColor))
+    .addFields(
+      { name: 'Proyecto original', value: '[MSK Ticket Bot by MSK Scripts](https://github.com/MSK-Scripts/discord_ticketbot)', inline: false },
+      { name: 'Sitio oficial', value: '[MSK Scripts](https://www.msk-scripts.de/ticketbot)', inline: false },
+    )
+    .setFooter({ text: 'Aviso de atribución del software' });
+}
+
 function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers }) {
   const priorityLabel = client.t(`priorities.${priority}`);
 
@@ -315,6 +328,7 @@ module.exports = {
   parseColor,
   formatDuration,
   panelEmbed,
+  panelAttributionEmbed,
   ticketOpenedEmbed,
   ticketAnswersEmbed,
   ticketClosedEmbed,

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { panelEmbed, ticketOpenedEmbed, ticketAnswersEmbed, parseColor } = require('../src/utils/embeds');
+const { panelEmbed, panelAttributionEmbed, ticketOpenedEmbed, ticketAnswersEmbed, parseColor } = require('../src/utils/embeds');
 
 function client(config = {}) {
   return {
@@ -28,6 +28,14 @@ test('panel embed uses configured title, description, footer and color', () => {
   assert.ok(embed.footer.text.startsWith('Cafetería Humilde'));
   assert.equal(embed.fields.some(field => field.name === '◇  MOTOR DE TICKETS'), false);
   assert.equal(embed.color, 0x123456);
+});
+
+test('panel attribution is a separate embed and preserves both required MSK links', () => {
+  const embed = panelAttributionEmbed(client()).toJSON();
+  assert.equal(embed.title, 'Motor de tickets');
+  assert.match(embed.description, /MSK Ticket Bot by MSK Scripts/);
+  assert.ok(embed.fields[0].value.includes('https://github.com/MSK-Scripts/discord_ticketbot'));
+  assert.ok(embed.fields[1].value.includes('https://www.msk-scripts.de/ticketbot'));
 });
 
 test('default panel distinguishes the Café Soporte bot from Cafetería Humilde server', () => {

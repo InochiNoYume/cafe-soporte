@@ -7,7 +7,7 @@ const {
 } = require('discord.js');
 const { typeOption } = require('./typeOption');
 const path = require('path');
-const { panelEmbed } = require('./embeds');
+const { panelEmbed, panelAttributionEmbed } = require('./embeds');
 const { ASSETS_DIR, resolvePanelAsset } = require('./assetResolver');
 
 /**
@@ -22,6 +22,7 @@ const { ASSETS_DIR, resolvePanelAsset } = require('./assetResolver');
  */
 function buildTicketPanel(client) {
   const embed = panelEmbed(client);
+  const attribution = panelAttributionEmbed(client);
   const files = [];
 
   // ── Optional logo image ──────────────────────────────────────────────────
@@ -79,7 +80,7 @@ function buildTicketPanel(client) {
     );
   }
 
-  return { embeds: [embed], components: [row], files };
+  return { embeds: [embed, attribution], components: [row], files };
 }
 
 module.exports = { buildTicketPanel, resolvePanelAsset };

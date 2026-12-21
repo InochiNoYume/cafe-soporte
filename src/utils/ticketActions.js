@@ -2279,6 +2279,7 @@ module.exports = {
   closeOrphanedTicket,
   fetchTicketChannel,
   editParticipantAccess,
+  restoreOverwrites,
   buildTicketButtons,
   buildClosedButtons,
   buildTicketBanner,

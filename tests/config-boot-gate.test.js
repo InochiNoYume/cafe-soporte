@@ -231,6 +231,6 @@ test('close and reopen permission modes reject unknown values', () => {
   cfg.closeOption.whoCanCloseTicket = 'STAFF_ONLY';
   cfg.reopenOption = { whoCanReopen: 'ALL' };
   const errors = inspect(cfg).fatal.join(' ');
-  assert.match(errors, /whoCanCloseTicket must be EVERYONE or STAFFONLY/);
-  assert.match(errors, /whoCanReopen must be EVERYONE or STAFFONLY/);
+  assert.match(errors, /closeOption\.whoCanCloseTicket.*must be EVERYONE or STAFFONLY/);
+  assert.match(errors, /reopenOption\.whoCanReopen.*must be EVERYONE or STAFFONLY/);
 });

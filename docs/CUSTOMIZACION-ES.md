@@ -79,3 +79,18 @@ Los banners ya no requieren subir archivos a `assets/`. En X Systems → Environ
 - `CAFE_TICKET_CLOSED_BANNER_URL`: imagen publicada al cerrar el ticket.
 
 Usa enlaces HTTPS públicos y directos a imágenes PNG, JPG, JPEG, GIF o WEBP. No sirven enlaces a páginas de visualización ni archivos que exijan iniciar sesión. Una variable vacía deja ese banner sin personalizar. Los archivos locales en `assets/` siguen disponibles como alternativa heredada.
+
+
+## Acceso de propietario y administradores
+
+Configura estas variables en el panel de entorno de X Systems o en tu archivo .env local y reinicia el bot:
+
+- BOT_OWNER_ID: ID de tu cuenta. El propietario puede probar todas las funciones del bot, incluidas las que normalmente requieren acceso de staff o administrador.
+- ADMIN_USER_IDS: IDs de las cuentas autorizadas para los comandos [ADMIN], separados por comas.
+
+Ejemplo:
+
+    BOT_OWNER_ID="111111111111111111"
+    ADMIN_USER_IDS="222222222222222222,333333333333333333"
+
+Los comandos /creditos y /setup requieren estar en la lista de administradores o ser el propietario configurado. Tener el permiso Administrator de Discord, por sí solo, no autoriza esos comandos. El propietario configurado sí puede ejecutar los comandos [STAFF] para realizar pruebas sin asignarse roles de staff.

@@ -80,9 +80,14 @@ function checkBotPermissions(client) {
     for (const id of type.staffRoles ?? []) managedRoles.add(id);
     for (const id of type.cantAccess ?? []) managedRoles.add(id);
   }
+  for (const id of client.supervisorRoleIds ?? []) managedRoles.add(id);
   for (const roleId of managedRoles) {
     const role = guild.roles.cache.get(roleId);
-    if (role && role.position >= me.roles.highest.position) {
+    if (!role) {
+      client.logger.warn(`[Permissions] Configured role ${roleId} does not exist in this guild; check SUPERVISOR_ROLE_IDS / ticket role configuration.`);
+      continue;
+    }
+    if (role.position >= me.roles.highest.position) {
       client.logger.warn(
         `[Permissions] The bot's role is not above "${role.name}" — Discord may refuse to ` +
         'set permissions for it. Drag the bot\'s role higher in Server Settings → Roles.',

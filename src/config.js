@@ -195,6 +195,30 @@ function applyEnvironmentOverrides(config, env = process.env) {
       }
     }
   }
+  // Café Soporte brand palette: optional per-surface overrides.
+  const embedColors = config.embedColors || (config.embedColors = {});
+  const colorEnv = [
+    ['CAFE_COLOR_MAIN', config, 'mainColor'],
+    ['CAFE_COLOR_PANEL', embedColors, 'panel'],
+    ['CAFE_COLOR_TICKET_OPENED', embedColors, 'ticketOpened'],
+    ['CAFE_COLOR_TICKET_CLOSED', embedColors, 'ticketClosed'],
+    ['CAFE_COLOR_TICKET_REOPENED', embedColors, 'ticketReopened'],
+    ['CAFE_COLOR_TICKET_CLOSED_DM', embedColors, 'ticketClosedDM'],
+    ['CAFE_COLOR_TICKET_LOG', embedColors, 'ticketLog'],
+    ['CAFE_COLOR_RATING_REQUEST', embedColors, 'ratingRequest'],
+    ['CAFE_COLOR_STATS', embedColors, 'stats'],
+    ['CAFE_COLOR_USER_STATS', embedColors, 'userStats'],
+    ['CAFE_COLOR_UPDATE_AVAILABLE', embedColors, 'updateAvailable'],
+  ];
+  for (const [key, target, property] of colorEnv) {
+    if (env[key] === undefined || String(env[key]).trim() === '') continue;
+    const value = String(env[key]).trim();
+    if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) {
+      throw new Error(`${key} debe ser un color hexadecimal válido, por ejemplo #B86B2B.`);
+    }
+    target[property] = value;
+  }
+
   const status = config.status || (config.status = {});
   const booleanEnv = [
     ['BOT_PRESENCE_ENABLED', 'enabled'],

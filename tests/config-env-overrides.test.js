@@ -20,7 +20,8 @@ const base = () => ({
   closeOption: { closeTicketCategoryId: '' },
   ticketTypes: [
     { codeName: 'support', staffRoles: [], cantAccess: [], requiredRoles: [] },
-    { codeName: 'report', staffRoles: [], cantAccess: [], requiredRoles: [] },\n    { codeName: 'request', staffRoles: [], cantAccess: [], requiredRoles: [] },
+    { codeName: 'report', staffRoles: [], cantAccess: [], requiredRoles: [] },
+    { codeName: 'request', staffRoles: [], cantAccess: [], requiredRoles: [] },
   ],
 });
 

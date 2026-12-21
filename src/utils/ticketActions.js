@@ -71,6 +71,28 @@ async function findTicketMainMessage(channel, client) {
   }
 }
 
+async function findTicketAuxiliaryMessages(channel, client, mainMessageId) {
+  const result = [];
+  let before;
+  try {
+    while (true) {
+      const options = { limit: 100 };
+      if (before) options.before = before;
+      const messages = await channel.messages.fetch(options);
+      for (const message of messages.values()) {
+        if (message.author.id === client.user.id &&
+            message.components.length > 0 &&
+            message.id !== mainMessageId) result.push(message);
+      }
+      if (messages.size < 100) break;
+      before = messages.last().id;
+    }
+  } catch (error) {
+    client.logger?.warn?.(`[TicketMessage] Could not scan all auxiliary controls: ${error.message}`);
+  }
+  return result;
+}
+
 // ─── Channel Topic ────────────────────────────────────────────────────────────
 
 async function updateChannelTopic(channel, ticket, overrides = {}, client) {
@@ -680,13 +702,8 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   // 1. Keep the main ticket summary and its state menu; disable auxiliary controls.
   let mainTicketMessage = null;
   try {
-    const recent = await channel.messages.fetch({ limit: 50 });
     mainTicketMessage = await findTicketMainMessage(channel, client);
-    const auxiliary = recent.filter(message =>
-      message.author.id === client.user.id &&
-      message.components.length > 0 &&
-      message.id !== mainTicketMessage?.id
-    );
+    const auxiliary = await findTicketAuxiliaryMessages(channel, client, mainTicketMessage?.id);
     await Promise.all(auxiliary.map(message => message.edit({ components: [] }).catch(() => null)));
   } catch (error) {
     client.logger.warn(`[performClose] Could not refresh auxiliary controls: ${error.message}`);

@@ -36,6 +36,8 @@ function setup() {
     user: { id: 'bot' },
     config: { rolesWhoHaveAccessToTheTickets: roleIds },
     supervisorRoleIds: new Set(['supervisor-role']),
+    ownerUserId: '',
+    adminUserIds: new Set(),
     isSupervisor: member => member.roles.cache.has('supervisor-role'),
     isStaff: member => member.roles.cache.has('supervisor-role') || member.roles.cache.has('support-role') || member.roles.cache.has('moderator-role'),
     ticketTypeOf: () => null,
@@ -71,6 +73,10 @@ test('claim hides the channel from staff roles and grants conversation access to
       },
     },
     {
+      id: 'supervisor-role',
+      permissions: { ViewChannel: true, ReadMessageHistory: true, SendMessages: true, SendMessagesInThreads: true, AttachFiles: true, EmbedLinks: true },
+    },
+    {
       id: 'staff-member',
       permissions: {
         ViewChannel: true,
@@ -98,6 +104,10 @@ test('release restores staff visibility as read-only and removes the assignee ov
       id: 'moderator-role',
       permissions: { ViewChannel: true, SendMessages: false, SendMessagesInThreads: false, ReadMessageHistory: true },
     },
+    {
+      id: 'supervisor-role',
+      permissions: { ViewChannel: true, ReadMessageHistory: true, SendMessages: true, SendMessagesInThreads: true, AttachFiles: true, EmbedLinks: true },
+    },
   ]);
   assert.deepEqual(deleted, ['staff-member']);
 });
@@ -114,6 +124,23 @@ test('supervisors keep access when a ticket is claimed', async () => {
 
   await applyClaimPermissions(client, channel, ticket, 'staff-member');
 
-  assert.equal(calls.some(call => call.id === 'supervisor-role'), false);
-  assert.equal(calls.some(call => call.id === 'supervisor-member'), false);
+  assert.equal(calls.some(call => call.id === 'supervisor-role' && call.permissions.ViewChannel === true), true);
+  assert.equal(calls.some(call => call.id === 'supervisor-member' && call.permissions.ViewChannel === true), true);
+});
+
+
+test('configured ADMIN keeps ticket access while ordinary staff are hidden', async () => {
+  const { channel, client, ticket, calls } = setup();
+  client.adminUserIds = new Set(['admin-member']);
+  channel.guild.members.fetch = async id => ({ id, roles: { cache: new Set() } });
+  channel.permissionOverwrites.cache.set('admin-member', {
+    id: 'admin-member', type: OverwriteType.Member,
+    allow: { toArray: () => [] }, deny: { toArray: () => ['ViewChannel'] },
+  });
+  client.isAdminUser = member => client.adminUserIds.has(member.id);
+
+  await applyClaimPermissions(client, channel, ticket, 'staff-member');
+
+  assert.equal(calls.some(call => call.id === 'admin-member' && call.permissions.ViewChannel === true), true);
+  assert.equal(calls.some(call => call.id === 'admin-member' && call.permissions.ViewChannel === false), false);
 });

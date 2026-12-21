@@ -102,7 +102,7 @@ function buildQuestionsModal(ticketType) {
         .setLabel(q.label.substring(0, 45))
         .setPlaceholder(q.placeholder?.substring(0, 100) ?? '')
         .setStyle(q.style === 'PARAGRAPH' ? TextInputStyle.Paragraph : TextInputStyle.Short)
-        .setMaxLength(q.maxLength ?? 500)
+        .setMaxLength(Math.min(q.maxLength ?? 500, 1024))
         .setRequired(true)
     )
   );

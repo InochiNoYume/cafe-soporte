@@ -1,10 +1,10 @@
 const { StringSelectMenuOptionBuilder } = require('discord.js');
 
-// Visual accents are intentionally limited to ticket-type dropdown options.
+// Minimal, consistent symbols keep ticket-type menus professional.
 const TYPE_EMOJI = {
-  support: String.fromCodePoint(0x1F3A7),
-  report: String.fromCodePoint(0x1F6A8),
-  request: String.fromCodePoint(0x1F4A1),
+  support: String.fromCodePoint(0x2754),
+  report: String.fromCodePoint(0x2755),
+  request: String.fromCodePoint(0x2795),
 };
 
 /**
@@ -18,7 +18,7 @@ function typeOption(ticketType) {
     .setLabel(ticketType.name)
     .setValue(ticketType.codeName);
 
-  const emoji = TYPE_EMOJI[ticketType.codeName] ?? String.fromCodePoint(0x1F4C1);
+  const emoji = TYPE_EMOJI[ticketType.codeName] ?? String.fromCodePoint(0x25C6);
   option.setEmoji(emoji);
 
 

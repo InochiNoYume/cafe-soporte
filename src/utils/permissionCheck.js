@@ -75,11 +75,12 @@ function checkBotPermissions(client) {
   }
 
   // The bot's role must sit ABOVE any staff role it writes an overwrite for.
-  const staffRoles = new Set(client.config.rolesWhoHaveAccessToTheTickets ?? []);
+  const managedRoles = new Set(client.config.rolesWhoHaveAccessToTheTickets ?? []);
   for (const type of client.config.ticketTypes ?? []) {
-    for (const id of type.staffRoles ?? []) staffRoles.add(id);
+    for (const id of type.staffRoles ?? []) managedRoles.add(id);
+    for (const id of type.cantAccess ?? []) managedRoles.add(id);
   }
-  for (const roleId of staffRoles) {
+  for (const roleId of managedRoles) {
     const role = guild.roles.cache.get(roleId);
     if (role && role.position >= me.roles.highest.position) {
       client.logger.warn(

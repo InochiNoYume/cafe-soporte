@@ -23,7 +23,7 @@ module.exports = {
       return interaction.editReply(client.t('messages.panelChannelNotFound', { channel: channelId }));
     }
 
-    const { embeds, components, files } = buildTicketPanel(client);
+    const { embeds, attributionEmbed, components, files } = buildTicketPanel(client);
 
     try {
       const previous = await getPanelMessage(interaction.guildId).catch(error => {
@@ -63,6 +63,23 @@ module.exports = {
       // Persist the replacement first. A database failure must not delete the
       // only panel reference that was working before this setup attempt.
       await savePanelMessage(interaction.guildId, channel.id, sent.id);
+
+      // Keep attribution in its own message, directly after the ticket panel.
+      // Re-running /setup edits the existing attribution message instead of
+      // posting duplicates.
+      const recentMessages = await channel.messages.fetch({ limit: 50 }).catch(error => {
+        client.logger.warn('[Setup] Could not inspect recent messages for attribution: ' + error.message);
+        return null;
+      });
+      const existingAttribution = recentMessages?.find(message =>
+        message.author?.id === client.user.id &&
+        message.embeds?.some(embed => embed.title === 'Motor de tickets')
+      );
+      if (existingAttribution) {
+        await existingAttribution.edit({ embeds: [attributionEmbed], components: [] });
+      } else {
+        await channel.send({ embeds: [attributionEmbed] });
+      }
       if (previousMessageToDelete) {
         await previousMessageToDelete.delete().catch(error =>
           client.logger.warn(`[Setup] Could not remove previous panel: ${error.message}`)

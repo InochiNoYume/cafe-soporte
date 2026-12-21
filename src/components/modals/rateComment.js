@@ -8,7 +8,7 @@ const { getRating, addRating, getTicketById } = require('../../database');
 function formatRatingLabel(client, rating) {
   const score = Number(rating);
   if (!Number.isInteger(score) || score < 1 || score > 5) throw new RangeError('La valoración debe estar entre 1 y 5.');
-  const translated = String(client.t(`ratings.${score}`)).replace(/^[★☆⭐☆\s]+/, '').trim();
+  const translated = String(client.t(`ratings.${score}`)).replace(/^[★☆☆\s]+/, '').trim();
   return `${'★'.repeat(score)}${'☆'.repeat(5 - score)} ${translated}`;
 }
 

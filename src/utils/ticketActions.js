@@ -794,26 +794,17 @@ function scheduleTicketPresentation(client, channelId, label, operations) {
   });
 }
 
-const ticketActionLocks = new Map();
-
+/**
+ * Compatibility wrapper retained for existing action call sites.
+ * It intentionally does not acquire a per-ticket lock or queue: every action
+ * starts immediately instead of being rejected with "acción en curso".
+ *
+ * Ticket state is still re-read and validated by each operation before writes.
+ * Concurrent actions can race, so the operation-level state checks remain
+ * essential; this wrapper must never silently reintroduce a lock.
+ */
 async function withTicketActionLock(channelId, action, operation) {
-  if (!channelId) throw new Error('No se pudo identificar el ticket para esta operación.');
-
-  // No queue and no hand-off wait: a second interaction on the same ticket is
-  // rejected immediately. The active operation always releases its own lock
-  // in finally, even when Discord or the database rejects.
-  const activeLock = ticketActionLocks.get(channelId);
-  if (activeLock) {
-    throw new Error(`Ya hay una acción en curso en este ticket (${activeLock.action}). Espera un momento y vuelve a intentarlo.`);
-  }
-
-  const lock = { action, token: Symbol(action) };
-  ticketActionLocks.set(channelId, lock);
-  try {
-    return await operation();
-  } finally {
-    if (ticketActionLocks.get(channelId) === lock) ticketActionLocks.delete(channelId);
-  }
+  return operation();
 }
 
 const closingChannels = new Set();

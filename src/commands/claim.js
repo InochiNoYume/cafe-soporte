@@ -5,7 +5,7 @@ const { performClaim } = require('../utils/ticketActions');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('claim')
-    .setDescription('[STAFF] Reclama este ticket y asígnatelo.'),
+    .setDescription('[STAFF/SUPERVISOR] Reclama este ticket y asígnatelo.'),
 
   async execute(client, interaction) {
     if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {

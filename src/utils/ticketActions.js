@@ -1828,7 +1828,9 @@ async function applyClaimPermissions(client, channel, ticket, staffId) {
     }));
     // These overwrites target independent role/member IDs. Submit them together
     // to avoid a long serial chain while retaining rollback on any failed edit.
-    await Promise.all(operations.map(operation => operation()));
+    const results = await Promise.allSettled(operations.map(operation => operation()));
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
   } catch (error) {
     await restoreOverwrites(channel, snapshots);
     throw new Error(`No se pudieron aplicar los permisos de reclamación: ${error.message}`);

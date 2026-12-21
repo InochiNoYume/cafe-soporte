@@ -70,7 +70,8 @@
         "closedTickets": "Closed",
         "avgRating": "Avg. Rating",
         "avgDuration": "Avg. Duration",
-        "topStaff": "Top Staff"
+        "topStaff": "Top Staff",
+        "slaBreaches": "SLA Breaches"
       }
     },
     "userStats": {

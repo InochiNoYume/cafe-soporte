@@ -11,14 +11,16 @@ module.exports = {
     ),
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const ticket = await getTicketByChannel(interaction.channelId);
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
+    if (ticket.status !== 'open') return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
     const user = interaction.options.getUser('user');
     const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
-    if (!channel) return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
-
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
     try {
       await withTicketActionLock(channel.id, 'remove participant', async () => {
         const ticket = await getTicketByChannel(interaction.channelId);

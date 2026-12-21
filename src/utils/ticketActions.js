@@ -611,14 +611,16 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     { ViewChannel: false, SendMessages: false },
     { strict: true },
   );
-  let updatedTicket;
   try {
     await db.closeTicket(channel.id, closer.id, reason, transcriptHtml);
-    updatedTicket = await db.getTicketByChannel(channel.id);
   } catch (error) {
     await restoreOverwrites(channel, participantSnapshots);
     throw error;
   }
+  // Do not restore customer access if the DB close succeeded but this read fails:
+  // the ticket is already closed and its access must remain revoked.
+  const updatedTicket = await db.getTicketByChannel(channel.id);
+  if (!updatedTicket) throw new Error('El ticket se cerró en la base de datos, pero no se pudo recuperar su registro.');
 
   // 4. Update the persistent summary in place so questions and answers remain visible.
   const deleteRow = buildClosedButtons(client);

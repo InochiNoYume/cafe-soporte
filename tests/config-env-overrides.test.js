@@ -14,6 +14,8 @@ const base = () => ({
   ratingSystem: { ratingsChannelId: 'old-ratings', commentRoles: [] },
   ticketCategoryId: '',
   status: { enabled: true, dynamic: true, dynamicInterval: 5, text: 'old', dynamicText: 'old {open}', type: 'WATCHING', status: 'online', url: '' },
+  mainColor: '#B86B2B',
+  embedColors: { panel: '#B86B2B', ticketClosed: '#6E473B' },
   claimOption: { categoryWhenClaimed: '' },
   closeOption: { closeTicketCategoryId: '' },
   ticketTypes: [
@@ -124,6 +126,22 @@ test('loadConfig uses repository defaults plus environment without config.jsonc'
   assert.equal(config.status.dynamicInterval, 7);
   assert.equal(config.mainColor, '#123456');
   assert.equal(config.closeOption.dmUser, false);
+});
+
+test('Café Soporte palette ENV overrides main and embed colors', () => {
+  const config = applyEnvironmentOverrides(base(), {
+    CAFE_COLOR_MAIN: '#586E38',
+    CAFE_COLOR_PANEL: '#F2B857',
+    CAFE_COLOR_TICKET_CLOSED: '#3B2216',
+  });
+  assert.equal(config.mainColor, '#586E38');
+  assert.equal(config.embedColors.panel, '#F2B857');
+  assert.equal(config.embedColors.ticketClosed, '#3B2216');
+});
+
+test('Café Soporte palette ENV rejects malformed hex colors', () => {
+  assert.throws(() => applyEnvironmentOverrides(base(), { CAFE_COLOR_MAIN: 'orange' }), /color hexadecimal válido/);
+  assert.throws(() => applyEnvironmentOverrides(base(), { CAFE_COLOR_PANEL: '#12' }), /color hexadecimal válido/);
 });
 
 test('presence ENV rejects invalid boolean and interval values', () => {

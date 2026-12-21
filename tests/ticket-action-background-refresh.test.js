@@ -1,66 +1,114 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, OverwriteType } = require('discord.js');
 const db = require('../src/database');
-const { performUnclaim, withTicketActionLock } = require('../src/utils/ticketActions');
+const { performClaim, performUnclaim, withTicketActionLock } = require('../src/utils/ticketActions');
 
-test('release returns after permissions and database commit without waiting for topic/embed REST updates', async t => {
-  const originalGet = db.getTicketByChannel;
-  const originalUnclaim = db.unclaimTicket;
-  t.after(() => {
-    db.getTicketByChannel = originalGet;
-    db.unclaimTicket = originalUnclaim;
-  });
+function deferred() {
+  let resolve;
+  const promise = new Promise(r => { resolve = r; });
+  return { promise, resolve };
+}
 
-  const ticket = {
-    id: 41,
-    channel_id: 'ticket-41',
-    creator_id: 'creator',
-    type: 'support',
-    status: 'open',
-    claimed_by: 'staff',
-    priority: 'medium',
-    locked: 0,
+function setup({ slowPresentation = false } = {}) {
+  const state = {
+    id: 41, channel_id: 'ticket-41', creator_id: 'creator', type: 'support',
+    status: 'open', claimed_by: 'staff', priority: 'medium', locked: 0,
   };
-  db.getTicketByChannel = async () => ({ ...ticket });
-  db.unclaimTicket = async () => ({ changes: 1 });
+  const original = {
+    get: db.getTicketByChannel, claim: db.claimTicket, unclaim: db.unclaimTicket,
+  };
+  db.getTicketByChannel = async () => ({ ...state });
+  db.claimTicket = async (_id, staffId) => { state.claimed_by = staffId; };
+  db.unclaimTicket = async () => { state.claimed_by = null; };
 
-  const never = new Promise(() => {});
+  const topicGate = deferred();
+  const editGate = deferred();
+  const overwrites = new Map();
   const channel = {
-    id: ticket.channel_id,
+    id: state.channel_id,
     guild: {
       roles: { cache: new Map() },
-      members: { cache: new Map([['staff', { id: 'staff' }]]) },
+      members: { cache: new Map([['staff', { id: 'staff' }]]), fetch: async id => ({ id }) },
     },
-    permissionOverwrites: { cache: new Map() },
-    setTopic: () => never,
-    messages: { cache: new Map(), fetch: () => never },
+    permissionOverwrites: {
+      cache: overwrites,
+      edit: async (id, permissions) => {
+        overwrites.set(id, {
+          id, type: id === 'staff' ? OverwriteType.Member : OverwriteType.Role,
+          allow: { toArray: () => Object.keys(permissions).filter(key => permissions[key]) },
+          deny: { toArray: () => Object.keys(permissions).filter(key => permissions[key] === false) },
+        });
+      },
+      delete: async id => { overwrites.delete(id); },
+    },
+    setTopic: async () => slowPresentation ? topicGate.promise : undefined,
+    messages: { cache: new Map(), fetch: async () => { throw new Error('unexpected history scan'); } },
   };
   const mainMessage = {
-    embeds: [new EmbedBuilder().setDescription('**Prioridad:** Media').addFields({ name: 'Usuario', value: '<@creator>' })],
+    embeds: [new EmbedBuilder().setDescription('**Prioridad:** Media')
+      .addFields({ name: 'Usuario', value: '<@creator>' }).toJSON()],
     components: [],
-    edit: () => never,
+    edit: async payload => {
+      mainMessage.lastPayload = payload;
+      return slowPresentation ? editGate.promise : mainMessage;
+    },
   };
   const client = {
-    user: { id: 'bot' },
-    config: { rolesWhoHaveAccessToTheTickets: [], ticketTypes: [], claimOption: { claimButton: true }, closeOption: { closeButton: true } },
+    user: { id: 'bot' }, ownerUserId: '', adminUserIds: new Set(),
     supervisorRoleIds: new Set(),
-    ownerUserId: '',
-    adminUserIds: new Set(),
+    config: { rolesWhoHaveAccessToTheTickets: [], ticketTypes: [],
+      claimOption: { claimButton: true }, closeOption: { closeButton: true } },
     locale: { embeds: { ticketOpened: { description: '**Prioridad:** {priority}' } } },
     t: key => key === 'priorities.medium' ? 'Media' : key,
-    ticketTypeOf: () => null,
-    isStaffIn: async () => true,
-    isStaff: () => false,
-    isSupervisor: () => false,
-    isAdminUser: () => false,
+    ticketTypeOf: () => ({ codeName: 'support', staffRoles: [] }),
+    isStaffIn: async () => true, isStaff: () => false,
+    isSupervisor: () => false, isAdminUser: () => false,
     logger: { info() {}, warn() {}, error() {} },
   };
+  return {
+    state, channel, mainMessage, client, topicGate, editGate,
+    restore() {
+      db.getTicketByChannel = original.get;
+      db.claimTicket = original.claim;
+      db.unclaimTicket = original.unclaim;
+    },
+  };
+}
 
-  const updated = await performUnclaim(client, channel, ticket, 'staff', mainMessage);
+test('release holds the ticket guard until topic and summary updates settle', async t => {
+  const f = setup({ slowPresentation: true });
+  t.after(f.restore);
+  const release = performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
+  await new Promise(resolve => setImmediate(resolve));
+  await assert.rejects(
+    withTicketActionLock(f.channel.id, 'claim', async () => 'must not run'),
+    /Ya hay una acción en curso/
+  );
+  f.topicGate.resolve();
+  f.editGate.resolve();
+  const updated = await release;
   assert.equal(updated.claimed_by, null);
+  assert.equal(f.state.claimed_by, null);
+  assert.equal(await withTicketActionLock(f.channel.id, 'claim', async () => 'next action can start'), 'next action can start');
+});
 
-  // The presentation REST promises above are intentionally unresolved. The
-  // release must still return and free the ticket guard for the next action.
-  assert.equal(await withTicketActionLock(channel.id, 'claim', async () => 'next action can start'), 'next action can start');
+test('claim → release → claim repeatedly leaves database and summary in claimed state', async t => {
+  const f = setup();
+  t.after(f.restore);
+  for (let i = 0; i < 3; i++) {
+    const claimed = await performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
+    assert.equal(claimed.claimed_by, 'staff');
+    assert.equal(f.state.claimed_by, 'staff');
+    assert.equal(f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');
+
+    const released = await performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
+    assert.equal(released.claimed_by, null);
+    assert.equal(f.state.claimed_by, null);
+    assert.equal(f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value, 'Sin asignar');
+  }
+  const finalClaim = await performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
+  assert.equal(finalClaim.claimed_by, 'staff');
+  assert.equal(f.state.claimed_by, 'staff');
+  assert.equal(f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');
 });

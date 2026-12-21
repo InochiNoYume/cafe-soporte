@@ -451,8 +451,22 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   // Predefined priority per ticket type (falls back to 'medium' on missing/invalid value)
   const priority = VALID_PRIORITIES.has(ticketType.priority) ? ticketType.priority : 'medium';
 
-  await db.createTicket({ channelId: channel.id, guildId: guild.id, creatorId: user.id, type: ticketType.codeName, priority });
-  const ticket = await db.getTicketByChannel(channel.id);
+  // Persist the ticket before publishing its controls. If the database write
+  // fails, remove the channel we just created so it cannot become an untracked
+  // ticket that staff cannot manage through the bot.
+  let ticket;
+  try {
+    await db.createTicket({ channelId: channel.id, guildId: guild.id, creatorId: user.id, type: ticketType.codeName, priority });
+    ticket = await db.getTicketByChannel(channel.id);
+    if (!ticket) throw new Error('La base de datos no devolvió el ticket recién creado.');
+  } catch (error) {
+    client.logger.error('[openTicket] Could not persist the new ticket:', error);
+    await channel.delete('Limpieza: no se pudo guardar el ticket en la base de datos.')
+      .catch(cleanupError => client.logger.error(
+        `[openTicket] Could not remove orphan channel ${channel.id}: ${cleanupError.message}`
+      ));
+    return null;
+  }
 
   updateChannelTopic(channel, ticket, {}, client); // fire-and-forget
 

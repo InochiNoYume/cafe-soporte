@@ -262,17 +262,17 @@
     "orphanedTicketReason": "Ticket-Kanal existiert nicht mehr"
   },
   "priorities": {
-    "low": "◇ Niedrig",
+    "low": "▽ Niedrig",
     "medium": "◇ Mittel",
-    "high": "◇ Hoch",
-    "urgent": "◇ Dringend"
+    "high": "◆ Hoch",
+    "urgent": "‼ Dringend"
   },
   "ratings": {
-    "1": "◇ Sehr schlecht",
-    "2": "◇◇ Schlecht",
-    "3": "◇◇◇ In Ordnung",
-    "4": "◇◇◇◇ Gut",
-    "5": "◇◇◇◇◇ Ausgezeichnet",
+    "1": "★☆☆☆☆ Sehr schlecht",
+    "2": "★★☆☆☆ Schlecht",
+    "3": "★★★☆☆ In Ordnung",
+    "4": "★★★★☆ Gut",
+    "5": "★★★★★ Ausgezeichnet",
     "commentField": "◇ Kommentar",
     "staffCommentField": "◇ Team-Kommentar ({user})"
   },

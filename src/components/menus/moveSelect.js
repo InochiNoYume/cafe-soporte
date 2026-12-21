@@ -10,44 +10,32 @@ module.exports = {
   customId: 'tb_moveSelect',
 
   async execute(client, interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
 
     const newTypeCode = interaction.values[0];
-    const newType     = client.config.ticketTypes.find(t => t.codeName === newTypeCode);
-
+    const newType = client.config.ticketTypes.find(type => type.codeName === newTypeCode);
     if (!newType || newType.enabled === false) {
-      return interaction.reply({ content: client.t('messages.unknownTicketType'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.unknownTicketType'));
     }
 
     const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
-    }
-    if (ticket.status !== 'open') {
-      return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
-    }
-    if (ticket.type === newTypeCode) {
-      return interaction.reply({ content: client.t('messages.alreadyThisType'), flags: MessageFlags.Ephemeral });
-    }
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    if (ticket.status !== 'open') return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
+    if (ticket.type === newTypeCode) return interaction.editReply(client.t('messages.alreadyThisType'));
 
-    // Guarantee non-null channel — interaction.channel can be null for select-menu
-    // submissions if the channel is not in the cache, causing performMove to crash.
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+    if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
-    if (!channel) {
-      return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
-    }
-
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       await performMove(client, channel, ticket, newType, interaction.user);
-      await interaction.editReply({ content: client.t('messages.movedTo', { type: newType.name }) });
+      return interaction.editReply(client.t('messages.movedTo', { type: newType.name }));
     } catch (error) {
       client.logger.error('[Move] ', error);
-      await interaction.editReply(`No se pudo cambiar el tipo: ${error.message}`);
+      return interaction.editReply(`No se pudo cambiar el tipo: ${error.message}`);
     }
   },
 };

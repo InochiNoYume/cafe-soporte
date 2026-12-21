@@ -415,13 +415,14 @@ Al comenzar cada fase, actualizar este documento con:
 - Migraciones realizadas, si las hay.
 - Riesgos y decisiones pendientes.
 
-**Seguimiento actual (20-12-2026):**
+**Seguimiento actualizado (21-12-2026):**
 - Fase 1 — Auditoría técnica: completada a nivel de revisión de código. Se revisaron los handlers principales, el ciclo de vida de tickets, comprobación de staff, configuración, registro de componentes y capa de base de datos.
 - Fase 2 — Permisos: implementación de código completada en la PR #8. Incluye modo de solo lectura antes de reclamar, aislamiento de roles y overwrites individuales al reclamar, liberación, transferencia, protección de hilos y reconciliación de tickets abiertos al iniciar el bot. Pendiente de pruebas de integración en el servidor real.
 - Fase 3 — Menú desplegable unificado: implementación de código completada en la PR #8 para reclamar, liberar, transferir, cambiar tipo, cerrar, reabrir, eliminar, prioridad, bloqueo, notas y participantes.
+- Panel y formularios — avances en la PR #8: el ejemplo usa BUTTON como opción predeterminada para ofrecer selección privada de tipos; se documenta la diferencia de privacidad con SELECT_MENU. Las preguntas admiten `required`, `minLength` y `maxLength`, con validación de configuración y de respuestas. Se añadieron pruebas automatizadas; la nueva ejecución de CI está pendiente.
 - Fase 5 — Embeds y banners: implementación de código completada en la PR #8. El resumen mantiene usuario, encargado, estado, tipo y respuestas; los banners de estado son opcionales y se publican después del menú. Falta incorporar los archivos gráficos aprobados.
 - Fase 6 — Acciones y notificaciones: implementación de código completada en la PR #8. Se incluyen menciones al creador y al equipo del tipo, y respuestas de interacción posteriores a la operación.
-- Fase 8 — Pruebas y despliegue: suite automatizada aprobada en Node.js 24 y 26 (487/487 en cada versión); análisis de secretos aprobado. CodeQL y Docker Image aún pendientes al momento de actualizar este documento. Falta la prueba de integración en un servidor de prueba.
+- Fase 8 — Pruebas y despliegue: suite automatizada aprobada en Node.js 24 y 26 aprobaron previamente 487/487 pruebas en cada versión. Se añadieron pruebas nuevas para formularios y configuración; la nueva ejecución de CI está pendiente. CodeQL, Secret Scanning y Docker Image deben confirmarse para el último commit. Falta la prueba de integración en un servidor de prueba.
 - PR de implementación: https://github.com/InochiNoYume/cafe-soporte/pull/8 (Draft, sin fusionar).
 - Configuración de entorno: reservada para la fase final, como acordó el propietario del proyecto.
 - Datos pendientes: excepciones de supervisores/administradores y archivos gráficos definitivos.

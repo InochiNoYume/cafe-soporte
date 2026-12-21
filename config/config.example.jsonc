@@ -13,7 +13,7 @@
 
   // ─── Panel Settings ───────────────────────────────────────────────────────────
   "panel": {
-    "interactionType": "SELECT_MENU",     // "BUTTON"      → green button → ephemeral select menu
+    "interactionType": "BUTTON",     // "BUTTON"      → green button → ephemeral select menu
                                      // "SELECT_MENU"  → select menu directly in panel (auto-resets after use)
     "autoUpdateOnStart": true,       // true → refresh the existing /setup panel on every bot start
                                      //        (picks up embed/text changes after an update — no need to re-run /setup)
@@ -88,7 +88,7 @@
       "categoryId": "CATEGORY_ID_HERE",         // Category where tickets of this type are created
       "priority": "medium",                     // Predefined priority for new tickets of this type: "low", "medium", "high" or "urgent"
       "ticketNameOption": "",                   // Template: USERNAME, USERID, TICKETCOUNT or "" for default
-      "customDescription": "Gracias por contactar con Cafetería Humilde. Nuestro equipo te atenderá lo antes posible.",
+      "customDescription": "Gracias por contactar con Café Soporte. Nuestro equipo te atenderá lo antes posible.",
       "cantAccess": [],                         // Role IDs that cannot open this ticket type 
       "requiredRoles": [],                      // Role IDs allowed to open this type, at least one is needed. [] = everyone (e.g. ["SPONSOR_ROLE_ID"] for sponsor-only support)
       "staffRoles": [],                         // Type-specific staff roles (overrides global rolesWhoHaveAccessToTheTickets)
@@ -98,13 +98,13 @@
           "label": "Asunto de la consulta",
           "placeholder": "Resume tu consulta en pocas palabras",
           "style": "SHORT",                     // SHORT or PARAGRAPH
-          "maxLength": 50                       // Max length of the answer (for validation, not a Discord limit)
+          "minLength": 3,                       // Optional minimum; 0 means no minimum\n          "maxLength": 50,                      // Maximum answer length (1–1024)\n          "required": true                    // false lets the user leave this question blank
         },
         {
           "label": "Descripción",
           "placeholder": "Cuéntanos qué necesitas y agrega los detalles relevantes",
           "style": "PARAGRAPH",                 // SHORT or PARAGRAPH
-          "maxLength": 500                      // Max length of the answer (for validation, not a Discord limit)
+          "maxLength": 500,                     // Maximum answer length (1–1024)\n          "required": true                    // false lets the user leave this question blank
         }
       ]
     },
@@ -118,7 +118,7 @@
       "categoryId": "CATEGORY_ID_HERE",
       "priority": "high",                       // Predefined priority: "low", "medium", "high" or "urgent"
       "ticketNameOption": "",
-      "customDescription": "Describe tu solicitud para que el equipo pueda orientarte.",
+      "customDescription": "Describe tu solicitud para que el equipo de Café Soporte pueda orientarte.",
       "cantAccess": [],
       "requiredRoles": [],
       "staffRoles": [],

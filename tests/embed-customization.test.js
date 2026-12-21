@@ -24,9 +24,7 @@ test('panel embed uses configured title, description, footer and color', () => {
   assert.equal(embed.title, 'Centro de ayuda');
   assert.ok(embed.description.includes('Abre tu consulta'));
   assert.ok(embed.footer.text.startsWith('Cafetería Humilde'));
-  const attribution = embed.fields.find(field => field.name === 'PLATAFORMA');
-  assert.ok(attribution?.value.includes('MSK Ticket Bot by MSK Scripts'));
-  assert.ok(attribution?.value.includes('github.com/MSK-Scripts/discord_ticketbot'));
+  assert.equal(embed.fields.some(field => field.name === 'PLATAFORMA'), false);
   assert.equal(embed.color, 0x123456);
 });
 

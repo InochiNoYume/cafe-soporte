@@ -1,0 +1,51 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { findTicketMainMessage } = require('../src/utils/ticketActions');
+
+function collection(messages) {
+  return {
+    size: messages.length,
+    find: predicate => messages.find(predicate),
+    last: () => messages[messages.length - 1],
+  };
+}
+
+function filler(id) {
+  return { id: String(id), author: { id: 'bot' }, embeds: [], components: [] };
+}
+
+test('the main ticket message is found beyond the newest 100 messages', async () => {
+  const olderMain = {
+    id: 'old-main',
+    author: { id: 'bot' },
+    embeds: [{ fields: [{ name: 'Usuario', value: 'Test' }] }],
+    components: [],
+  };
+  let calls = 0;
+  const channel = {
+    messages: {
+      fetch: async options => {
+        calls++;
+        if (!options.before) return collection(Array.from({ length: 100 }, (_, i) => filler(1000 - i)));
+        return collection([olderMain]);
+      },
+    },
+  };
+
+  const found = await findTicketMainMessage(channel, {
+    user: { id: 'bot' },
+    logger: { warn() {} },
+  });
+
+  assert.equal(found, olderMain);
+  assert.equal(calls, 2);
+});
+
+test('a history fetch error is handled without crashing ticket actions', async () => {
+  const channel = { messages: { fetch: async () => { throw new Error('rate limited'); } } };
+  const found = await findTicketMainMessage(channel, {
+    user: { id: 'bot' },
+    logger: { warn() {} },
+  });
+  assert.equal(found, null);
+});

@@ -32,9 +32,6 @@ module.exports = {
         if (userId === ticket.creator_id) throw new Error('El creador ya tiene acceso al ticket.');
         const selectedMember = await interaction.guild.members.fetch(userId).catch(() => null);
         if (!selectedMember) throw new Error('No se pudo encontrar a esa persona en el servidor.');
-        if (client.isStaff(selectedMember, client.ticketTypeOf(ticket))) {
-          throw new Error('Para dar acceso a otro miembro del equipo, utiliza la opción «Transferir encargado».');
-        }
         await channel.permissionOverwrites.edit(userId, {
           ViewChannel: true,
           SendMessages: !ticket.locked,

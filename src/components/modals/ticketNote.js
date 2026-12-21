@@ -19,7 +19,15 @@ module.exports = {
       return interaction.reply({ content: 'La nota no puede estar vacía.', flags: MessageFlags.Ephemeral });
     }
 
-    await addNote(ticket.id, interaction.user.id, content);
-    return interaction.reply({ content: 'Nota interna guardada. No se mostrará al usuario.', flags: MessageFlags.Ephemeral });
+    try {
+      await addNote(ticket.id, interaction.user.id, content);
+      return interaction.reply({ content: 'Nota interna guardada. No se mostrará al usuario.', flags: MessageFlags.Ephemeral });
+    } catch (error) {
+      client.logger.error(`[TicketNote] ${error.message}`);
+      return interaction.reply({
+        content: `No se pudo guardar la nota: ${error.message}`,
+        flags: MessageFlags.Ephemeral,
+      });
+    }
   },
 };

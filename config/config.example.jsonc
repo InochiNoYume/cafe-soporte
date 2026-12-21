@@ -27,6 +27,19 @@
     }
   },
 
+  // Optional state banners are sent after the ticket action menu.
+  // Add the image files to assets/ (X Systems file manager) and enable each slot.
+  "ticketBanners": {
+    "open": {
+      "enabled": false,
+      "file": "ticket-open.png"
+    },
+    "closed": {
+      "enabled": false,
+      "file": "ticket-closed.png"
+    }
+  },
+
   // ─── Embed customization ─────────────────────────────────────────────────────
   // Empty text values keep the selected locale's built-in wording.
   "embedText": {

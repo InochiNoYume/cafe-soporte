@@ -36,6 +36,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Install dashboard test dependencies
+        run: npm ci --prefix web
+
       - name: Check bot entry point
         run: node --check index.js
 

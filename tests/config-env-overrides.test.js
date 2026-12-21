@@ -82,3 +82,20 @@ test('blank environment placeholders preserve JSONC values; explicit [] clears a
   assert.equal(config.ticketTypes[0].categoryId, 'old-category');
   assert.deepEqual(config.rolesWhoCanNotCreateTickets, []);
 });
+
+test('example placeholders are sanitized and JSON overrides merge recursively', () => {
+  const { sanitizeExamplePlaceholders, mergeConfig } = require('../src/config');
+  const result = sanitizeExamplePlaceholders({
+    channel: 'CHANNEL_ID_HERE',
+    roles: ['ROLE_ID_TEAM', ID_A],
+    text: 'Este texto permanece',
+    nested: { category: 'CATEGORY_ID_HERE' },
+  });
+  assert.equal(result.channel, '');
+  assert.deepEqual(result.roles, [ID_A]);
+  assert.equal(result.text, 'Este texto permanece');
+  assert.equal(result.nested.category, '');
+  assert.deepEqual(mergeConfig({ nested: { a: 1, b: 2 }, list: [1] }, {
+    nested: { b: 3 }, list: [2],
+  }), { nested: { a: 1, b: 3 }, list: [2] });
+});

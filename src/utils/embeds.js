@@ -101,6 +101,14 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
     .setTimestamp()
     .setFooter({ text: configuredText(client, 'ticketOpenedFooter', `Ticket #${count} • ${ticketType.name}`, { count, type: ticketType.name }) });
 
+  // Keep ticket ownership and state explicit at the top of the embed.
+  embed.addFields(
+    { name: 'Usuario', value: `<@${user.id}>`, inline: true },
+    { name: 'Encargado', value: 'Sin asignar', inline: true },
+    { name: 'Estado', value: 'Abierto', inline: true },
+    { name: 'Tipo', value: ticketType.name, inline: true },
+  );
+
   // Always show answers as fields when questions are defined
   if (hasAnswers) {
     ticketType.questions.forEach((q, i) => {

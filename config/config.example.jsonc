@@ -14,8 +14,7 @@
 
   // ─── Panel Settings ───────────────────────────────────────────────────────────
   "panel": {
-    "interactionType": "BUTTON",     // "BUTTON"      → green button → ephemeral select menu
-                                     // "SELECT_MENU"  → select menu directly in panel (auto-resets after use)
+    "interactionType": "SELECT_MENU", // Multiple ticket types appear in a dropdown directly in the panel.
     "autoUpdateOnStart": true,       // true → refresh the existing /setup panel on every bot start
                                      //        (picks up embed/text changes after an update — no need to re-run /setup)
     "logo": {

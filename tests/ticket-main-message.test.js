@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner, buildTicketSummaryFields, buildClosedTicketFields, buildReopenedTicketFields } = require('../src/utils/ticketActions');
+const { EmbedBuilder } = require('discord.js');
+const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner, buildTicketSummaryFields, buildClosedTicketFields, buildReopenedTicketFields, refreshTicketMessage } = require('../src/utils/ticketActions');
 
 function collection(messages) {
   return {
@@ -217,4 +218,29 @@ test('reopening a closed ticket normalizes status and removes closure metadata',
   assert.equal(fields.find(field => field.name === 'ESTADO').value, 'ABIERTO');
   assert.equal(fields.some(field => ['CERRADO POR', 'MOTIVO DE CIERRE'].includes(field.name)), false);
   assert.equal(fields.filter(field => field.name === 'RESPONSABLE').length, 1);
+});
+
+test('claim/release presentation reuses the originating interaction message without fetching history', async () => {
+  let fetchCalls = 0;
+  let editCalls = 0;
+  const mainMessage = {
+    embeds: [new EmbedBuilder().setDescription('**Prioridad:** Media').addFields({ name: 'Usuario', value: '<@creator>' })],
+    components: [],
+    async edit(payload) { editCalls++; this.lastPayload = payload; return this; },
+  };
+  const channel = { messages: { fetch: async () => { fetchCalls++; throw new Error('history fetch must not run'); } } };
+  const client = {
+    user: { id: 'bot' },
+    config: { claimOption: { claimButton: true }, closeOption: { closeButton: true }, ticketTypes: [] },
+    locale: { embeds: { ticketOpened: { description: '**Prioridad:** {priority}' } } },
+    t: key => key === 'priorities.medium' ? 'Media' : key,
+    ticketTypeOf: () => null,
+    logger: { warn() {} },
+  };
+
+  await refreshTicketMessage(channel, false, { priority: 'medium', claimed_by: null, type: 'support' }, {}, client, mainMessage);
+
+  assert.equal(fetchCalls, 0);
+  assert.equal(editCalls, 1);
+  assert.equal(mainMessage.lastPayload.components.length, 1);
 });

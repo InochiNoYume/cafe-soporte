@@ -23,20 +23,23 @@
       "file": "logo.png"            // Filename inside the assets/ folder
     },
     "banner": {
-      "enabled": false,            // Set to true to show a banner image in the panel
-      "file": "banner.png"         // Filename inside the assets/ folder
+      "enabled": false,
+      "url": "",                    // Public HTTPS image URL; set by CAFE_PANEL_BANNER_URL
+      "file": "banner.png"          // Optional local fallback in assets/
     }
   },
 
   // Optional state banners are sent after the ticket action menu.
-  // Add the image files to assets/ (X Systems file manager) and enable each slot.
+  // HTTPS URLs are configured through X Systems Environment; local files remain a fallback.
   "ticketBanners": {
     "open": {
       "enabled": false,
+      "url": "",                    // CAFE_TICKET_OPEN_BANNER_URL
       "file": "ticket-open.png"
     },
     "closed": {
       "enabled": false,
+      "url": "",                    // CAFE_TICKET_CLOSED_BANNER_URL
       "file": "ticket-closed.png"
     }
   },

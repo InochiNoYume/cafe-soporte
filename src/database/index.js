@@ -230,6 +230,10 @@ async function closeTicket(channelId, closedBy, reason, transcript) {
   );
 }
 
+async function setTicketTranscript(channelId, transcript) {
+  return activeDriver.run('UPDATE tickets SET transcript = ? WHERE channel_id = ?', [transcript, channelId]);
+}
+
 async function reopenTicket(channelId) {
   return activeDriver.run(
     `UPDATE tickets
@@ -633,7 +637,7 @@ async function getDashboardAudit(guildId, limit = 100) {
 module.exports = {
   initDatabase, openDatabase, closeDatabase,
   createTicket, getTotalTicketCount, getTicketByChannel, getTicketById,
-  getOpenTicketsByUser, getAllOpenTickets, closeTicket, reopenTicket, claimTicket, unclaimTicket,
+  getOpenTicketsByUser, getAllOpenTickets, closeTicket, setTicketTranscript, reopenTicket, claimTicket, unclaimTicket,
   setPriority, setType, updateLastActivity, setStaffReminded, setAutoClosePaused,
   lockTicket, unlockTicket, setNotifyOnReply, setLastNotifySent, setFirstStaffResponse, markSlaBreached,
   getInactiveTickets, getTicketsNeedingStaffReminder,

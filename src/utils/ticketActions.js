@@ -154,7 +154,8 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
     const newEmbed   = EmbedBuilder.from(oldEmbed).setDescription(newDescription).setFields(fields);
     const newButtons = buildTicketButtons(client, isClaimed, { ...ticket, ...overrides });
 
-    await openingMsg.edit({ embeds: [newEmbed], components: [newButtons] });
+    const preservedEmbeds = openingMsg.embeds.slice(1).map(embed => EmbedBuilder.from(embed));
+    await openingMsg.edit({ embeds: [newEmbed, ...preservedEmbeds], components: [newButtons] });
   } catch (err) {
     client?.logger?.warn(`[refreshTicketMessage] ${err.message}`);
   }
@@ -454,7 +455,9 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 
   updateChannelTopic(channel, ticket, {}, client); // fire-and-forget
 
-  const embed   = ticketOpenedEmbed(client, { user, ticketType, priority, count: ticket.id, answers });
+  const embed = ticketOpenedEmbed(client, { user, ticketType, priority, count: ticket.id, answers });
+  const answersEmbed = ticketAnswersEmbed(client, { ticketType, answers, count: ticket.id });
+  const ticketEmbeds = [embed, ...(answersEmbed ? [answersEmbed] : [])];
   const buttons = buildTicketButtons(client, false, ticket);
 
   const pingRoles = cfg.pingRoleWhenOpened === false
@@ -468,7 +471,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   await channel.send({
     content: pingContent,
     allowedMentions: { users: [user.id], roles: pingRoles },
-    embeds: [embed],
+    embeds: ticketEmbeds,
     components: [buttons],
   });
   // ── User notification opt-in button ──────────────────────────────────────────
@@ -640,10 +643,11 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
       .setTitle(client.t('embeds.ticketClosed.title'))
        .setColor(parseInt(String(client.config.embedColors?.ticketClosed ?? '#6E473B').replace('#', ''), 16) || 0x6E473B)
       .setFields(fields);
-    await mainTicketMessage.edit({ embeds: [closedEmbed], components: [deleteRow] }).catch(async error => {
+    const preservedEmbeds = mainTicketMessage.embeds.slice(1).map(embed => EmbedBuilder.from(embed));
+    await mainTicketMessage.edit({ embeds: [closedEmbed, ...preservedEmbeds], components: [deleteRow] }).catch(async error => {
       client.logger.error(`[performClose] Could not update the ticket summary: ${error.message}`);
       await channel.send({
-        embeds: [ticketClosedEmbed(client, { closer, reason })],
+        embeds: [ticketClosedEmbed(client, { closer, reason }), ...preservedEmbeds],
         components: [deleteRow],
       });
     });
@@ -786,6 +790,7 @@ async function performReopen(client, channel, ticket, reopener) {
   const mainMessage = await findTicketMainMessage(channel, client);
   if (mainMessage) {
     const previousEmbed = mainMessage.embeds[0];
+    const preservedEmbeds = mainMessage.embeds.slice(1).map(embed => EmbedBuilder.from(embed));
     const fields = (previousEmbed.fields ?? [])
       .filter(field => !['Motivo de cierre', 'Cerrado por'].includes(field.name))
       .map(field => field.name === 'Estado'
@@ -798,10 +803,10 @@ async function performReopen(client, channel, ticket, reopener) {
       .setTitle(client.t('embeds.ticketOpened.title'))
        .setColor(parseInt(String(client.config.embedColors?.ticketReopened ?? client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
       .setFields(fields);
-    await mainMessage.edit({ embeds: [reopenedEmbed], components: [buttons] }).catch(async error => {
+    await mainMessage.edit({ embeds: [reopenedEmbed, ...preservedEmbeds], components: [buttons] }).catch(async error => {
       client.logger.error(`[performReopen] Could not update the ticket summary: ${error.message}`);
       await channel.send({
-        embeds: [ticketReopenedEmbed(client, { reopener })],
+        embeds: [ticketReopenedEmbed(client, { reopener }), ...preservedEmbeds],
         components: [buttons],
       });
     });

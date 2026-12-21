@@ -295,8 +295,10 @@ class TicketClient extends Client {
    * @param {string} channelId
    * @returns {Promise<boolean>}
    */
-  async isStaffIn(member, channelId) {
-    const ticket = channelId ? await getTicketByChannel(channelId) : null;
+  async isStaffIn(member, channelId, knownTicket = null) {
+    // Handlers that already loaded the ticket can pass it here and avoid a
+    // second database round-trip on every button/menu interaction.
+    const ticket = knownTicket ?? (channelId ? await getTicketByChannel(channelId) : null);
     return ticket ? this.isStaff(member, this.ticketTypeOf(ticket)) : this.isAnyStaff(member);
   }
 }

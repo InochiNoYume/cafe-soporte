@@ -3,7 +3,7 @@
  *  - never to the MSK service without a real API key (the .env.example
  *    placeholder counts as no key),
  *  - to the log channel as a file when there is no hosted link,
- *  - to the creator only when closeOption.dmUser AND transcriptToUser allow it.
+ *  - never to a creator DM, even when legacy transcriptToUser is enabled.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -110,18 +110,20 @@ test('dmUser: false sends no DM at all', async () => {
   assert.equal(sent.dm.length, 0);
 });
 
-test('transcriptToUser: false sends the close DM without the transcript', async () => {
+test('close notification DM never includes a transcript, even with legacy transcriptToUser enabled', async () => {
   const sent = await closeWith({ dmUser: true, transcriptToUser: false });
 
   assert.equal(sent.dm.length, 1);
   assert.equal(sent.dm[0].files, undefined);
+  assert.equal(sent.dm[0].embeds?.[0]?.data?.url, undefined);
 });
 
-test('by default the close DM carries the transcript file', async () => {
+test('by default the close DM carries no transcript file or hosted URL', async () => {
   const sent = await closeWith({ dmUser: true });
 
   assert.equal(sent.dm.length, 1);
-  assert.equal(sent.dm[0].files?.length, 1);
+  assert.equal(sent.dm[0].files, undefined);
+  assert.equal(sent.dm[0].embeds?.[0]?.data?.url, undefined);
 });
 
 test('transcript file fallback is attached below Discord upload size limit', () => {

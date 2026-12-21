@@ -66,9 +66,11 @@ test('claimed ticket menu offers release and transfer instead of claim', () => {
   assert.ok(menu.length <= 25);
 });
 
-test('closed ticket menu only offers configured reopen and delete actions', () => {
-  const menu = values(buildClosedButtons(client()));
-  assert.deepEqual(menu, ['reopen', 'delete']);
+test('closed ticket menu only offers configured reopen and delete actions with valid emoji', () => {
+  const options = buildClosedButtons(client()).toJSON().components[0].options;
+  assert.deepEqual(options.map(option => option.value), ['reopen', 'delete']);
+  assert.equal(options[0].emoji.name, String.fromCodePoint(0x1F501));
+  assert.equal(options[1].emoji.name, String.fromCodePoint(0x1F5D1, 0xFE0F));
 });
 
 test('non-staff users can only use close/reopen when explicitly configured', () => {

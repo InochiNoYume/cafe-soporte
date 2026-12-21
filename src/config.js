@@ -161,6 +161,24 @@ function applyEnvironmentOverrides(config, env = process.env) {
     }
   }
 
+  const imageUrls = [
+    ['CAFE_PANEL_BANNER_URL', config.panel?.banner || (config.panel = { ...(config.panel || {}), banner: {} }).banner, 'url'],
+    ['CAFE_TICKET_OPEN_BANNER_URL', config.ticketBanners?.open || (config.ticketBanners = { ...(config.ticketBanners || {}), open: {} }).open, 'url'],
+    ['CAFE_TICKET_CLOSED_BANNER_URL', config.ticketBanners?.closed || (config.ticketBanners = { ...(config.ticketBanners || {}), closed: {} }).closed, 'url'],
+  ];
+  for (const [key, target, property] of imageUrls) {
+    const raw = env[key];
+    if (raw === undefined || String(raw).trim() === '') continue;
+    const value = String(raw).trim();
+    let parsed;
+    try { parsed = new URL(value); } catch { throw new Error(`${key} debe ser un enlace HTTPS válido a una imagen pública.`); }
+    if (parsed.protocol !== 'https:' || !/\.(?:png|jpe?g|gif|webp)(?:$|[?#])/i.test(parsed.pathname + parsed.search + parsed.hash)) {
+      throw new Error(`${key} debe ser un enlace HTTPS directo a una imagen PNG, JPG, GIF o WEBP.`);
+    }
+    target[property] = value;
+    target.enabled = true;
+  }
+
   const ratingSystem = config.ratingSystem || (config.ratingSystem = {});
   const ratingBooleanEnv = [
     ['RATING_ENABLED', 'enabled'],

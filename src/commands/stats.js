@@ -5,10 +5,10 @@ const { statsEmbed, userStatsEmbed } = require('../utils/embeds');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('stats')
-    .setDescription('Show ticket statistics.')
+    .setDescription('[STAFF] Muestra estadísticas de tickets.')
     .addUserOption(opt =>
       opt.setName('user')
-         .setDescription('Show statistics for a specific user')
+         .setDescription('Consulta las estadísticas de una persona.')
          .setRequired(false)
     ),
 

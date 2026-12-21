@@ -44,23 +44,35 @@ function claimedByLabel(client) {
 
 /** Locate the persistent ticket summary message, including messages from older versions. */
 async function findTicketMainMessage(channel, client) {
-  let before;
+  const isMainMessage = message => {
+    if (message.author.id !== client.user.id || message.embeds.length === 0) return false;
+    const fields = message.embeds[0].fields ?? [];
+    const hasSummaryFields = fields.some(field => ['Usuario', 'Encargado'].includes(field.name));
+    const hasTicketControls = message.components.some(row =>
+      row.components.some(component =>
+        ['tb_ticketActions', 'tb_close', 'tb_claim', 'tb_unclaim'].includes(component.customId)
+      )
+    );
+    return hasSummaryFields || hasTicketControls;
+  };
+
   try {
+    // Fast path: the main summary is normally among the latest messages.
+    // Check the in-memory cache first, then fetch only the newest page.
+    const cached = channel.messages.cache.find(isMainMessage);
+    if (cached) return cached;
+
+    const latest = await channel.messages.fetch({ limit: 100 });
+    const recent = latest.find(isMainMessage);
+    if (recent) return recent;
+    if (latest.size < 100) return null;
+
+    // Preserve compatibility with older tickets where the summary may be
+    // buried deeper in the history.
+    let before = latest.last().id;
     while (true) {
-      const options = { limit: 100 };
-      if (before) options.before = before;
-      const messages = await channel.messages.fetch(options);
-      const found = messages.find(message => {
-        if (message.author.id !== client.user.id || message.embeds.length === 0) return false;
-        const fields = message.embeds[0].fields ?? [];
-        const hasSummaryFields = fields.some(field => ['Usuario', 'Encargado'].includes(field.name));
-        const hasTicketControls = message.components.some(row =>
-          row.components.some(component =>
-            ['tb_ticketActions', 'tb_close', 'tb_claim', 'tb_unclaim'].includes(component.customId)
-          )
-        );
-        return hasSummaryFields || hasTicketControls;
-      });
+      const messages = await channel.messages.fetch({ limit: 100, before });
+      const found = messages.find(isMainMessage);
       if (found) return found;
       if (messages.size < 100) return null;
       before = messages.last().id;
@@ -1675,40 +1687,44 @@ function captureOverwrite(channel, id) {
 /** Find staff members with explicit member overwrites that could bypass role denies. */
 async function getStaffMemberOverwriteIds(client, channel, ticket) {
   const type = client.ticketTypeOf(ticket);
-  const ids = [];
-  for (const overwrite of channel.permissionOverwrites.cache.values()) {
-    if (overwrite.type !== OverwriteType.Member) continue;
-    if ([ticket.creator_id, client.user.id, client.ownerUserId].includes(overwrite.id)) continue;
+  const candidates = [...channel.permissionOverwrites.cache.values()].filter(overwrite =>
+    overwrite.type === OverwriteType.Member &&
+    ![ticket.creator_id, client.user.id, client.ownerUserId].includes(overwrite.id) &&
     // A staff member explicitly added with /add has a direct ViewChannel
-    // allow overwrite. Preserve that participant exception when the ticket is
-    // claimed; only ordinary staff access inherited from their role is revoked.
-    if (overwrite.allow?.toArray?.().includes('ViewChannel')) continue;
-    const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
-    if (member && !client.isSupervisor?.(member) && !client.isAdminUser?.(member) && client.isStaff(member, type)) ids.push(overwrite.id);
-  }
-  return ids;
+    // allow overwrite. Preserve that participant exception when the ticket is claimed.
+    !overwrite.allow?.toArray?.().includes('ViewChannel')
+  );
+  const members = await Promise.all(candidates.map(overwrite =>
+    Promise.resolve(channel.guild.members.cache.get(overwrite.id)
+      ?? channel.guild.members.fetch(overwrite.id).catch(() => null))
+  ));
+  return candidates.filter((overwrite, index) => {
+    const member = members[index];
+    return member && !client.isSupervisor?.(member) &&
+      !client.isAdminUser?.(member) && client.isStaff(member, type);
+  }).map(overwrite => overwrite.id);
 }
 
 async function getPrivilegedMemberIds(client, guild, excludedIds = []) {
   const excluded = new Set(excludedIds.filter(Boolean));
-  const configured = new Set([client.ownerUserId, ...(client.adminUserIds ?? [])].filter(Boolean));
-  const result = [];
-  for (const id of configured) {
-    if (excluded.has(id)) continue;
-    const member = await guild.members.fetch(id).catch(() => null);
-    if (member) result.push(id);
-  }
-  return result;
+  const configured = [...new Set([client.ownerUserId, ...(client.adminUserIds ?? [])]
+    .filter(id => id && !excluded.has(id)))];
+  const members = await Promise.all(configured.map(id =>
+    Promise.resolve(guild.members.cache.get(id) ?? guild.members.fetch(id).catch(() => null))
+  ));
+  return configured.filter((id, index) => Boolean(members[index]));
 }
 
 async function getSupervisorMemberIds(client, channel) {
-  const result = [];
-  for (const overwrite of channel.permissionOverwrites.cache.values()) {
-    if (overwrite.type !== OverwriteType.Member || overwrite.id === client.user.id) continue;
-    const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
-    if (member && client.isSupervisor?.(member)) result.push(overwrite.id);
-  }
-  return result;
+  const candidates = [...channel.permissionOverwrites.cache.values()]
+    .filter(overwrite => overwrite.type === OverwriteType.Member && overwrite.id !== client.user.id);
+  const members = await Promise.all(candidates.map(overwrite =>
+    Promise.resolve(channel.guild.members.cache.get(overwrite.id)
+      ?? channel.guild.members.fetch(overwrite.id).catch(() => null))
+  ));
+  return candidates.filter((overwrite, index) =>
+    members[index] && client.isSupervisor?.(members[index])
+  ).map(overwrite => overwrite.id);
 }
 
 async function grantSupervisorRoleAccess(client, channel) {

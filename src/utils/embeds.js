@@ -73,6 +73,11 @@ function panelEmbed(client) {
       value: 'Tu solicitud y tus respuestas solo estarán disponibles para ti y el personal autorizado. Evita compartir contraseñas o datos sensibles.',
       inline: false,
     },
+    {
+      name: 'PLATAFORMA',
+      value: '[MSK Ticket Bot by MSK Scripts](https://github.com/MSK-Scripts/discord_ticketbot) · [Sitio oficial](https://www.msk-scripts.de/ticketbot)',
+      inline: false,
+    },
   );
 
   return embed;

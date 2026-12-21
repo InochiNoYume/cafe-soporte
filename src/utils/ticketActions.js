@@ -697,6 +697,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   let transcriptUrl         = null;
   let transcriptFile        = null; // attached to the log (and DM, if allowed) when there is no URL
   let transcriptUploadError = null;
+  let transcriptFallbackHtml = null;
   let attachmentsForUpload = [];
   let fallbackAttachmentUrls = new Map();
 
@@ -718,6 +719,14 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
 
     try {
       transcriptHtml = await generateTranscript(channel, ticket, channel.guild.name, client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang, client.config.mainColor);
+      if (transcriptHtml && isMskConfigured()) {
+        transcriptFallbackHtml = await generateTranscript(
+          channel, ticket, channel.guild.name, client.config.transcriptDesign,
+          fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
+        );
+      } else {
+        transcriptFallbackHtml = transcriptHtml;
+      }
     } catch (err) {
       client.logger.error('[performClose] Transcript generation error:', err);
     }
@@ -733,7 +742,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     { strict: true },
   );
   try {
-    await db.closeTicket(channel.id, closer.id, reason, transcriptHtml);
+    await db.closeTicket(channel.id, closer.id, reason, transcriptFallbackHtml ?? transcriptHtml);
   } catch (error) {
     await restoreOverwrites(channel, participantSnapshots);
     throw error;
@@ -767,14 +776,18 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
 
   if (transcriptHtml && !transcriptUrl) {
     if (isMskConfigured()) {
-      try {
-        transcriptHtml = await generateTranscript(
-          channel, ticket, channel.guild.name, client.config.transcriptDesign,
-          fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
-        );
-        await db.setTicketTranscript(channel.id, transcriptHtml);
-      } catch (err) {
-        client.logger.error('[performClose] Could not build standalone transcript fallback:', err);
+      if (transcriptFallbackHtml) {
+        transcriptHtml = transcriptFallbackHtml;
+      } else {
+        try {
+          transcriptHtml = await generateTranscript(
+            channel, ticket, channel.guild.name, client.config.transcriptDesign,
+            fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
+          );
+          await db.setTicketTranscript(channel.id, transcriptHtml);
+        } catch (err) {
+          client.logger.error('[performClose] Could not build standalone transcript fallback:', err);
+        }
       }
     }
     transcriptFile = buildTranscriptFile(client, ticket, transcriptHtml);
@@ -1428,6 +1441,7 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
   let transcriptHtml = null;
   let transcriptUrl  = null;
   let transcriptFile = null;
+  let transcriptFallbackHtml = null;
   let attachmentsForUpload = [];
   let fallbackAttachmentUrls = new Map();
   try {
@@ -1439,12 +1453,18 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
       client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang,
       client.config.mainColor,
     );
+    transcriptFallbackHtml = isMskConfigured()
+      ? await generateTranscript(
+          channel, ticket, channel.guild.name, client.config.transcriptDesign,
+          fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
+        )
+      : transcriptHtml;
   } catch (err) {
     client.logger.error('[Delete] Final transcript generation error:', err);
   }
 
   // Record the close before attempting the external upload.
-  await db.closeTicket(channel.id, deleter?.id ?? client.user.id, ticket.close_reason, transcriptHtml);
+  await db.closeTicket(channel.id, deleter?.id ?? client.user.id, ticket.close_reason, transcriptFallbackHtml ?? transcriptHtml);
 
   if (transcriptHtml && isMskConfigured()) {
     try {
@@ -1461,16 +1481,20 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
   }
   if (transcriptHtml && !transcriptUrl) {
     if (isMskConfigured()) {
-      transcriptHtml = await generateTranscript(
-        channel, ticket, channel.guild.name, client.config.transcriptDesign,
-        fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
-      ).catch(err => {
-        client.logger.error('[Delete] Could not build standalone transcript fallback:', err);
-        return transcriptHtml;
-      });
-      await db.setTicketTranscript(channel.id, transcriptHtml).catch(err =>
-        client.logger.error('[Delete] Could not persist standalone transcript fallback:', err)
-      );
+      if (transcriptFallbackHtml) {
+        transcriptHtml = transcriptFallbackHtml;
+      } else {
+        transcriptHtml = await generateTranscript(
+          channel, ticket, channel.guild.name, client.config.transcriptDesign,
+          fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
+        ).catch(err => {
+          client.logger.error('[Delete] Could not build standalone transcript fallback:', err);
+          return transcriptHtml;
+        });
+        await db.setTicketTranscript(channel.id, transcriptHtml).catch(err =>
+          client.logger.error('[Delete] Could not persist standalone transcript fallback:', err)
+        );
+      }
     }
     transcriptFile = buildTranscriptFile(client, ticket, transcriptHtml);
   }

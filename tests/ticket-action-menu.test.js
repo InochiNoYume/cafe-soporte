@@ -37,7 +37,24 @@ test('unclaimed ticket menu offers claim and operational actions with restrained
   assert.equal(icons.claim, String.fromCodePoint(0x2795));
   assert.equal(icons['participant:remove'], String.fromCodePoint(0x2796));
   assert.equal(icons['priority:urgent'], String.fromCodePoint(0x2757));
-  assert.equal(icons.close, String.fromCodePoint(0x2715));
+  assert.equal(icons.close, String.fromCodePoint(0x1F6AA));
+  assert.equal(icons.move, String.fromCodePoint(0x1F500));
+  assert.equal(icons.note, String.fromCodePoint(0x1F4DD));
+  // Every option sent to Discord must use an emoji-presentation code point
+  // from the explicitly reviewed allowlist; text-only symbols are not valid
+  // emoji names for Discord select-menu options.
+  const approvedEmoji = new Set([
+    String.fromCodePoint(0x2795), String.fromCodePoint(0x2796),
+    String.fromCodePoint(0x1F500), String.fromCodePoint(0x1F512),
+    String.fromCodePoint(0x1F513), String.fromCodePoint(0x2B07, 0xFE0F),
+    String.fromCodePoint(0x2B06, 0xFE0F), String.fromCodePoint(0x2757),
+    String.fromCodePoint(0x1F4DD), String.fromCodePoint(0x1F6AA),
+    String.fromCodePoint(0x1F501), String.fromCodePoint(0x1F5D1, 0xFE0F),
+  ]);
+  for (const option of menu) {
+    assert.ok(option.emoji?.name, `missing emoji for ${option.value}`);
+    assert.ok(approvedEmoji.has(option.emoji.name), `unapproved emoji for ${option.value}: ${option.emoji.name}`);
+  }
 });
 
 test('claimed ticket menu offers release and transfer instead of claim', () => {

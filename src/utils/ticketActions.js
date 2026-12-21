@@ -610,6 +610,14 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   const answersEmbed = ticketAnswersEmbed(client, { ticketType, answers, count: ticket.id });
   const ticketEmbeds = [embed, ...(answersEmbed ? [answersEmbed] : [])];
   const buttons = buildTicketButtons(client, false, ticket);
+  const messageComponents = [buttons];
+
+  // Keep the notification preference directly below the ticket controls,
+  // instead of creating a separate explanatory message for every ticket.
+  if (cfg.userNotifications?.enabled) {
+    const { buildNotifyButton } = require('../components/buttons/notifyToggle');
+    messageComponents.push(new ActionRowBuilder().addComponents(buildNotifyButton(false, client)));
+  }
 
   const configuredPingRoles = Array.isArray(cfg.roleToPingWhenOpenedId)
     ? cfg.roleToPingWhenOpenedId
@@ -627,7 +635,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
       content: pingContent,
       allowedMentions: { users: [user.id], roles: pingRoles, parse: [], repliedUser: false },
       embeds: ticketEmbeds,
-      components: [buttons],
+      components: messageComponents,
     });
   } catch (error) {
     client.logger.error(`[openTicket] Could not publish the ticket's main message: ${error.message}`);
@@ -639,19 +647,6 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     );
     return null;
   }
-  // ── User notification opt-in button ──────────────────────────────────────────
-  if (cfg.userNotifications?.enabled) {
-    const { buildNotifyButton } = require('../components/buttons/notifyToggle');
-    const notifyRow = new ActionRowBuilder().addComponents(buildNotifyButton(false, client));
-    void channel.send({
-      embeds: [{
-        description: client.t('embeds.notifyOptIn.description'),
-        color: parseInt(String(client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B,
-      }],
-      components: [notifyRow],
-    }).catch(error => client.logger.warn(`[TicketNotify] Could not send opt-in control: ${error.message}`));
-  }
-
   // Banner is decorative and must not delay the ticket-created acknowledgement.
   void sendTicketBanner(channel, client, 'open').catch(error =>
     client.logger.warn(`[TicketBanner] Could not send open banner: ${error.message}`)

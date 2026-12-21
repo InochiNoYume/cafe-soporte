@@ -44,7 +44,7 @@ function panelEmbed(client) {
   const footer = configuredText(
     client,
     'panelFooter',
-    'CAFÉ SOPORTE  •  Atención organizada, privada y personalizada'
+    'CAFETERÍA HUMILDE  •  Atención privada de Café Soporte'
   );
   const embed = new EmbedBuilder()
     .setAuthor({ name: 'CAFÉ SOPORTE  /  CENTRO DE ATENCIÓN' })

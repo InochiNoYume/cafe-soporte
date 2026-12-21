@@ -16,7 +16,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const { typeOption } = require('../../utils/typeOption');
-const { openTicket, getOpenRefusal, refusalText } = require('../../utils/ticketActions');
+const { openTicket, refusalText } = require('../../utils/ticketActions');
 const { buildQuestionsModal } = require('../buttons/openTicket');
 
 module.exports = {
@@ -33,13 +33,7 @@ module.exports = {
 
     const user = interaction.user;
 
-    // ── Guard checks — reset menu first so the panel is always usable ─────────
-    const refusal = await getOpenRefusal(client, interaction.member, ticketType);
-    if (refusal) {
-      await resetMenu(interaction, client);
-      return interaction.followUp({ content: refusalText(client, refusal), flags: MessageFlags.Ephemeral });
-    }
-
+    // ── Has questions → show the modal immediately ───────────────────────────
     // ── Has questions → reset menu, then show modal ───────────────────────────
     // We must acknowledge the interaction before showing the modal.
     // deferUpdate keeps the panel message intact; after the defer we show the modal.
@@ -56,8 +50,7 @@ module.exports = {
       return;
     }
 
-    // ── No questions → reset menu + open ticket ───────────────────────────────
-    // Use update() to reset the select menu and acknowledge the interaction.
+    // ── No questions → acknowledge/reset first, then validate and create ──────
     await resetMenu(interaction, client);
 
     const { channel, refusal: openRefusal } = await openTicket(client, interaction.guild, user, ticketType, []);

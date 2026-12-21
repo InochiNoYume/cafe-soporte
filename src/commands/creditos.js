@@ -8,7 +8,7 @@ module.exports = {
   async execute(client, interaction) {
     if (!client.isOwner(interaction.user)) {
       return interaction.reply({
-        content: '◇ Este comando está reservado exclusivamente para OWNERBOT.',
+        content: '◇ Este comando es exclusivo de OWNERBOT.',
         flags: MessageFlags.Ephemeral,
       });
     }

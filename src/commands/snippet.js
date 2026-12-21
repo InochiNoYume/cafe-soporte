@@ -88,7 +88,7 @@ module.exports = {
         snippets = getAllSnippets();
       } catch (err) {
         return interaction.reply({
-          content: `❌ ${err.message}`,
+          content: `◇ ${err.message}`,
           flags: MessageFlags.Ephemeral,
         });
       }
@@ -126,7 +126,7 @@ module.exports = {
         snippet = getSnippet(name);
       } catch (err) {
         return interaction.reply({
-          content: `❌ ${err.message}`,
+          content: `◇ ${err.message}`,
           flags: MessageFlags.Ephemeral,
         });
       }

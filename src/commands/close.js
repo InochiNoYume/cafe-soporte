@@ -11,6 +11,7 @@ module.exports = {
     ),
 
   async execute(client, interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
     if (!ticket) {
       return interaction.editReply(client.t('messages.notATicket'));

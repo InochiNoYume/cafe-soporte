@@ -1,10 +1,10 @@
 const { ActivityType } = require('discord.js');
-const { setStaffReminded, markSlaBreached, getStats, getPanelMessage, deletePanelMessage, getAllOpenTickets } = require('../database');
+const { setStaffReminded, markSlaBreached, getStats, getPanelMessage, deletePanelMessage, getAllOpenTickets, listTickets } = require('../database');
 const { businessMinutesBetween } = require('../utils/businessHours');
 const { buildTicketPanel } = require('../utils/panel');
 const {
   performClose, fetchTicketChannel, getEffectiveStaffRoles,
-  applyClaimPermissions, applyUnclaimPermissions,
+  applyClaimPermissions, applyUnclaimPermissions, reconcileClosedTicketAccess,
 } = require('../utils/ticketActions');
 const { registerBotBridge } = require('../dashboard/botBridge');
 const { checkBotPermissions } = require('../utils/permissionCheck');
@@ -65,6 +65,7 @@ module.exports = {
     // Channels deleted while the bot was offline never fired channelDelete.
     await reconcileOpenTickets(client);
     await reconcileOpenTicketAccess(client);
+    await reconcileClosedTicketAccessOnStartup(client);
 
     // ── Auto-close loop ───────────────────────────────────────────────────────
     const autoCfg = client.config.autoClose;
@@ -200,6 +201,39 @@ async function reconcileOpenTicketAccess(client) {
     client.logger.info(`[Tickets] Access policy reconciled for ${tickets.length} open ticket(s).`);
   } catch (error) {
     client.logger.error('[Tickets] Access-policy reconciliation failed:', error);
+  }
+}
+
+/**
+ * Older closed tickets predate direct OWNERBOT/ADMIN and supervisor overwrites.
+ * Restore those privileged views on startup as well, so closed tickets remain
+ * manageable after an upgrade.
+ */
+async function reconcileClosedTicketAccessOnStartup(client) {
+  const guildId = process.env.GUILD_ID;
+  if (!guildId || client.configPending?.length > 0) return;
+
+  let offset = 0;
+  let processed = 0;
+  try {
+    while (true) {
+      const tickets = await listTickets(guildId, { status: 'closed', limit: 100, offset });
+      for (const ticket of tickets) {
+        try {
+          const channel = await client.channels.fetch(ticket.channel_id).catch(() => null);
+          if (!channel) continue;
+          await reconcileClosedTicketAccess(client, channel, ticket);
+          processed++;
+        } catch (error) {
+          client.logger.error(`[Tickets] Closed-ticket access reconciliation failed for #${ticket.id}: ${error.message}`);
+        }
+      }
+      if (tickets.length < 100) break;
+      offset += tickets.length;
+    }
+    client.logger.info(`[Tickets] Privileged access reconciled for ${processed} closed ticket(s).`);
+  } catch (error) {
+    client.logger.error('[Tickets] Closed-ticket access reconciliation failed:', error);
   }
 }
 

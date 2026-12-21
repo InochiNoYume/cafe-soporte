@@ -6,11 +6,8 @@ module.exports = {
   async execute(client, interaction) {
     try {
       // ── Unfinished configuration ────────────────────────────────────────────
-      // The bot boots with placeholders in config.jsonc so that its dashboard —
-      // and with it the editor to fix them — is reachable at all. Everything it
-      // could DO with those placeholders would end in a cryptic discord.js error
-      // ("Supplied parameter is not a cached User or Role"), so it does nothing
-      // and says why instead.
+      // The bot starts with safe defaults and environment overrides. Until required
+      // Discord IDs are configured, ticket interactions stay closed.
       //
       // The gate sits here, on the one dispatcher every command, button, menu and
       // modal passes through, and not in the handful of files that open tickets.
@@ -30,7 +27,7 @@ module.exports = {
         client.configPending.forEach((issue, index) => {
           client.logger.warn(`  ${index + 1}. ${issue}`);
         });
-        client.logger.warn('[Interactions] Fix these entries in config/config.jsonc or the hosting panel environment variables, then restart the bot.');
+        client.logger.warn('[Interactions] Corrige las variables de entorno correspondientes y reinicia el bot.');
         return;
       }
 

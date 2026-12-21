@@ -454,7 +454,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 
   // Supervisors retain visibility and can intervene in every ticket type,
   // including tickets already claimed by a staff member.
-  for (const roleId of existingRoles([...client.supervisorRoleIds], 'SUPERVISOR_ROLE_IDS')) {
+  for (const roleId of existingRoles([...(client.supervisorRoleIds ?? [])], 'SUPERVISOR_ROLE_IDS')) {
     overwrites.push({
       id: roleId,
       allow: [

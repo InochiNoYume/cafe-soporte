@@ -871,6 +871,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   let transcriptUploadError = null;
   let transcriptFallbackHtml = null;
   let transcriptMessages = null;
+  const transcriptSharedData = {};
   let attachmentsForUpload = [];
   let fallbackAttachmentUrls = new Map();
 
@@ -896,12 +897,12 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     fallbackAttachmentUrls = transcriptData.fallbackAttachmentUrls;
 
     try {
-      transcriptHtml = await generateTranscript(channel, ticket, channel.guild.name, client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang, client.config.mainColor, transcriptMessages);
+      transcriptHtml = await generateTranscript(channel, ticket, channel.guild.name, client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang, client.config.mainColor, transcriptMessages, transcriptSharedData);
       if (transcriptHtml && isMskConfigured()) {
         transcriptFallbackHtml = await generateTranscript(
           channel, ticket, channel.guild.name, client.config.transcriptDesign,
           fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
-          transcriptMessages,
+          transcriptMessages, transcriptSharedData,
         );
       } else {
         transcriptFallbackHtml = transcriptHtml;
@@ -962,7 +963,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
           transcriptHtml = await generateTranscript(
             channel, ticket, channel.guild.name, client.config.transcriptDesign,
             fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
-            transcriptMessages,
+            transcriptMessages, transcriptSharedData,
           );
           await db.setTicketTranscript(channel.id, transcriptHtml);
         } catch (err) {
@@ -1655,6 +1656,7 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
   let transcriptFile = null;
   let transcriptFallbackHtml = null;
   let transcriptMessages = null;
+  const transcriptSharedData = {};
   let attachmentsForUpload = [];
   let fallbackAttachmentUrls = new Map();
   try {
@@ -1669,13 +1671,13 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
     transcriptHtml = await generateTranscript(
       channel, ticket, channel.guild.name,
       client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang,
-      client.config.mainColor, transcriptMessages,
+      client.config.mainColor, transcriptMessages, transcriptSharedData,
     );
     transcriptFallbackHtml = isMskConfigured()
       ? await generateTranscript(
           channel, ticket, channel.guild.name, client.config.transcriptDesign,
           fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
-          transcriptMessages,
+          transcriptMessages, transcriptSharedData,
         )
       : transcriptHtml;
   } catch (err) {

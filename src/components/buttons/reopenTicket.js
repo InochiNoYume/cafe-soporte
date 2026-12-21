@@ -24,7 +24,7 @@ module.exports = {
     }
 
     // Permission check — STAFFONLY (default) requires staff, EVERYONE allows anyone who can see the channel
-    if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' && !(await client.isStaffIn(interaction.member, interaction.channelId))) {
+    if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' && !(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
       return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
     }
 

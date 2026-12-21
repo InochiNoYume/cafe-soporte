@@ -518,18 +518,23 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 // two rating requests).
 // Serialize every state-changing operation per ticket. Separate guards for
 // claim/close used to allow cross-action races (for example claim vs close).
-const ticketActionLocks = new Set();
+// Per-ticket promise queue. A second action waits for the current one instead
+// of failing with an unhandled "operation in progress" error. This matters when
+// staff releases a ticket and immediately submits the close-reason modal.
+const ticketActionLocks = new Map();
 
 async function withTicketActionLock(channelId, action, operation) {
   if (!channelId) throw new Error('No se pudo identificar el ticket para esta operación.');
-  if (ticketActionLocks.has(channelId)) {
-    throw new Error(`Ya hay otra operación en curso para este ticket. Espera antes de intentar ${action}.`);
-  }
-  ticketActionLocks.add(channelId);
+
+  const previous = ticketActionLocks.get(channelId);
+  const current = (previous ? previous.catch(() => undefined) : Promise.resolve())
+    .then(operation);
+  ticketActionLocks.set(channelId, current);
+
   try {
-    return await operation();
+    return await current;
   } finally {
-    ticketActionLocks.delete(channelId);
+    if (ticketActionLocks.get(channelId) === current) ticketActionLocks.delete(channelId);
   }
 }
 
@@ -561,14 +566,14 @@ async function performCloseUnlocked(client, channel, ticket, closer, reason) {
   }
 
   try {
-    // Re-read the status right before doing the work: closes the small window
-    // between a caller's own open-check and this call (e.g. staff clicks Close in
-    // Discord a beat before the auto-close loop reaches the same ticket).
-    if (ticket?.id != null) {
-      const fresh = await db.getTicketById(ticket.id);
-      if (fresh && fresh.status !== 'open') return null;
-    }
-    return await performCloseInner(client, channel, ticket, closer, reason);
+    // Re-read the complete row after this action reaches the front of the queue.
+    // A preceding unclaim/transfer may have changed claimed_by while this close
+    // was waiting; use the fresh state for permission cleanup and transcript data.
+    const fresh = ticket?.id != null
+      ? await db.getTicketById(ticket.id)
+      : await db.getTicketByChannel(channelId);
+    if (!fresh || fresh.status !== 'open') return null;
+    return await performCloseInner(client, channel, fresh, closer, reason);
   } finally {
     if (channelId) closingChannels.delete(channelId);
   }

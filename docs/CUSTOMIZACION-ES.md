@@ -68,3 +68,14 @@ Reinicia el bot después de modificar variables de entorno.
 `CONFIG_JSON` permite cambiar ajustes adicionales con un objeto JSON válido. Los objetos se combinan con los valores predeterminados y las listas reemplazan las listas completas. Las variables ENV dedicadas tienen prioridad.
 
 No compartas el valor de `TOKEN` ni claves privadas para recibir ayuda.
+
+
+## Banners mediante enlaces HTTPS
+
+Los banners ya no requieren subir archivos a `assets/`. En X Systems → Environment puedes configurar:
+
+- `CAFE_PANEL_BANNER_URL`: imagen del panel de apertura.
+- `CAFE_TICKET_OPEN_BANNER_URL`: imagen publicada al abrir el ticket.
+- `CAFE_TICKET_CLOSED_BANNER_URL`: imagen publicada al cerrar el ticket.
+
+Usa enlaces HTTPS públicos y directos a imágenes PNG, JPG, JPEG, GIF o WEBP. No sirven enlaces a páginas de visualización ni archivos que exijan iniciar sesión. Una variable vacía deja ese banner sin personalizar. Los archivos locales en `assets/` siguen disponibles como alternativa heredada.

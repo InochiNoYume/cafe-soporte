@@ -16,7 +16,7 @@ No elimines un tipo solo para pausarlo. Desactívalo desde el editor de configur
 
 Se recomienda `panel.interactionType: "BUTTON"` para que cada persona vea un selector privado con los tipos que realmente puede abrir. La comprobación de acceso se vuelve a ejecutar al seleccionar el tipo y al crear el ticket. El modo `SELECT_MENU` publica los nombres de todos los tipos habilitados directamente en el panel; aunque el bot rechaza una selección no autorizada, no oculta esos nombres por usuario.
 
-El comando `/setup` publica el panel en `openTicketChannelId`. Si `panel.autoUpdateOnStart` está activo, el bot actualiza ese mismo mensaje después de reiniciar; no crea uno nuevo.
+El comando `/setup` publica el panel en `openTicketChannelId`. Si ya existe un panel guardado en ese canal, lo actualiza en lugar de duplicarlo. Si cambias el canal configurado, publica primero el nuevo panel, guarda su referencia y luego intenta retirar el anterior. Si `panel.autoUpdateOnStart` está activo, el bot actualiza ese mismo mensaje después de reiniciar.
 
 ### Preguntas y formularios
 

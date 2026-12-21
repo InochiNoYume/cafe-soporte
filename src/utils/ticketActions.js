@@ -58,6 +58,31 @@ function claimedByLabel(client) {
   return client?.locale?.embeds?.ticketLog?.fields?.claimed ?? 'Claimed by';
 }
 
+/**
+ * Normalize legacy/current assignee metadata into exactly one RESPONSABLE field.
+ * Older summaries used Encargado (and some locales used Claimed by); keeping
+ * both labels caused the same staff member to appear twice after a claim.
+ */
+function buildTicketSummaryFields(existingFields, claimedBy, client) {
+  const claimField = `◇ ${claimedByLabel(client)}`;
+  const legacyLocalizedClaim = `${LEGACY_CLAIM_SYMBOL} ${claimedByLabel(client)}`;
+  const assigneeAliases = new Set(['RESPONSABLE', 'Responsable', 'ENCARGADO', 'Encargado', 'ASSIGNEE']);
+  const typeField = 'Tipo';
+  const fields = (existingFields ?? []).filter(field =>
+    !assigneeAliases.has(field.name) &&
+    field.name !== claimField &&
+    field.name !== LEGACY_CLAIM_FIELD &&
+    field.name !== legacyLocalizedClaim &&
+    field.name !== typeField
+  );
+  fields.push({
+    name: 'RESPONSABLE',
+    value: claimedBy ? `<@${claimedBy}>` : 'Sin asignar',
+    inline: true,
+  });
+  return fields;
+}
+
 /** Locate the persistent ticket summary message, including messages from older versions. */
 async function findTicketMainMessage(channel, client) {
   const isMainMessage = message => {
@@ -230,19 +255,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
       `**${priorityKey}:** ${priorityLabel}`
     );
 
-    const CLAIM_FIELD = `◇ ${claimedByLabel(client)}`;
-    const ASSIGNEE_FIELD = 'Encargado';
-    const TYPE_FIELD = 'Tipo';
-    const fields = (oldEmbed?.fields ?? []).filter(f =>
-      f.name !== CLAIM_FIELD && f.name !== LEGACY_CLAIM_FIELD &&
-      f.name !== `${LEGACY_CLAIM_SYMBOL} ${claimedByLabel(client)}` &&
-      f.name !== ASSIGNEE_FIELD && f.name !== TYPE_FIELD
-    );
-    fields.push({
-      name: ASSIGNEE_FIELD,
-      value: claimedBy ? `<@${claimedBy}>` : 'Sin asignar',
-      inline: true,
-    });
+    const fields = buildTicketSummaryFields(oldEmbed?.fields ?? [], claimedBy, client);
     const activeType = typeof client.ticketTypeOf === 'function'
       ? client.ticketTypeOf({ ...ticket, type: overrides.type ?? ticket.type })
       : null;
@@ -2085,6 +2098,7 @@ module.exports = {
   buildTicketButtons,
   buildClosedButtons,
   buildTicketBanner,
+  buildTicketSummaryFields,
   refreshTicketMessage,
   findTicketMainMessage,
   findTicketAuxiliaryMessages,

@@ -134,3 +134,35 @@ test('ticket types inherit the single shared ticket category', () => {
   assert.equal(Object.hasOwn(cfg.ticketTypes[0], 'categoryId'), false);
   assert.deepEqual(errorsOf(cfg), []);
 });
+
+
+test('CLIENT_ID and GUILD_ID accept 17–20 digit Discord snowflakes', () => {
+  const previousClientId = process.env.CLIENT_ID;
+  const previousGuildId = process.env.GUILD_ID;
+  try {
+    process.env.CLIENT_ID = '123456789012345678';
+    process.env.GUILD_ID = '234567890123456789';
+    let errors = validateConfig(base()).filter(error =>
+      error.includes('CLIENT_ID') || error.includes('GUILD_ID'));
+    assert.deepEqual(errors, []);
+
+    process.env.CLIENT_ID = '12345';
+    process.env.GUILD_ID = 'not-a-snowflake';
+    errors = validateConfig(base()).filter(error =>
+      error.includes('CLIENT_ID') || error.includes('GUILD_ID'));
+    assert.equal(errors.length, 2);
+    assert.match(errors[0], /CLIENT_ID.*17–20 dígitos/);
+    assert.match(errors[1], /GUILD_ID.*17–20 dígitos/);
+
+    process.env.CLIENT_ID = '12345678901234567';
+    process.env.GUILD_ID = '12345678901234567890';
+    errors = validateConfig(base()).filter(error =>
+      error.includes('CLIENT_ID') || error.includes('GUILD_ID'));
+    assert.deepEqual(errors, []);
+  } finally {
+    if (previousClientId === undefined) delete process.env.CLIENT_ID;
+    else process.env.CLIENT_ID = previousClientId;
+    if (previousGuildId === undefined) delete process.env.GUILD_ID;
+    else process.env.GUILD_ID = previousGuildId;
+  }
+});

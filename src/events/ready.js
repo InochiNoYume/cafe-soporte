@@ -2,7 +2,10 @@ const { ActivityType } = require('discord.js');
 const { setStaffReminded, markSlaBreached, getStats, getPanelMessage, deletePanelMessage, getAllOpenTickets } = require('../database');
 const { businessMinutesBetween } = require('../utils/businessHours');
 const { buildTicketPanel } = require('../utils/panel');
-const { performClose, fetchTicketChannel, getEffectiveStaffRoles } = require('../utils/ticketActions');
+const {
+  performClose, fetchTicketChannel, getEffectiveStaffRoles,
+  applyClaimPermissions, applyUnclaimPermissions,
+} = require('../utils/ticketActions');
 const { registerBotBridge } = require('../dashboard/botBridge');
 const { checkBotPermissions } = require('../utils/permissionCheck');
 const { startUpdateNotifier } = require('../utils/updateNotice');
@@ -58,9 +61,10 @@ module.exports = {
       }
     }
 
-    // ── Orphaned tickets ──────────────────────────────────────────────────────
+    // ── Orphaned tickets and access-policy reconciliation ──────────────────────
     // Channels deleted while the bot was offline never fired channelDelete.
-    reconcileOpenTickets(client);
+    await reconcileOpenTickets(client);
+    await reconcileOpenTicketAccess(client);
 
     // ── Auto-close loop ───────────────────────────────────────────────────────
     const autoCfg = client.config.autoClose;
@@ -162,6 +166,40 @@ async function reconcileOpenTickets(client) {
     for (const ticket of tickets) await fetchTicketChannel(client, ticket.channel_id);
   } catch (err) {
     client.logger.error('[Tickets] Open-ticket reconciliation failed:', err);
+  }
+}
+
+/**
+ * Re-apply the current access policy to open tickets created by older bot
+ * versions. This closes the gap for tickets that were already claimed or open
+ * before the new role/member overwrites were introduced.
+ */
+async function reconcileOpenTicketAccess(client) {
+  const guildId = process.env.GUILD_ID;
+  if (!guildId) return;
+  if (client.configPending?.length > 0) {
+    client.logger.warn('[Tickets] Access reconciliation skipped: configuration is incomplete.');
+    return;
+  }
+
+  try {
+    const tickets = await getAllOpenTickets(guildId);
+    for (const ticket of tickets) {
+      try {
+        const channel = await client.channels.fetch(ticket.channel_id).catch(() => null);
+        if (!channel) continue;
+        if (ticket.claimed_by) {
+          await applyClaimPermissions(client, channel, ticket, ticket.claimed_by);
+        } else {
+          await applyUnclaimPermissions(client, channel, ticket);
+        }
+      } catch (error) {
+        client.logger.error(`[Tickets] Access reconciliation failed for ticket #${ticket.id}: ${error.message}`);
+      }
+    }
+    client.logger.info(`[Tickets] Access policy reconciled for ${tickets.length} open ticket(s).`);
+  } catch (error) {
+    client.logger.error('[Tickets] Access-policy reconciliation failed:', error);
   }
 }
 

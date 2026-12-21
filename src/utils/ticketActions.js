@@ -1223,6 +1223,19 @@ function captureOverwrite(channel, id) {
     : { id, allow: null, deny: null };
 }
 
+/** Find staff members with explicit member overwrites that could bypass role denies. */
+async function getStaffMemberOverwriteIds(client, channel, ticket) {
+  const type = client.ticketTypeOf(ticket);
+  const ids = [];
+  for (const overwrite of channel.permissionOverwrites.cache.values()) {
+    if (overwrite.type !== OverwriteType.Member) continue;
+    if ([ticket.creator_id, client.user.id].includes(overwrite.id)) continue;
+    const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
+    if (member && client.isStaff(member, type)) ids.push(overwrite.id);
+  }
+  return ids;
+}
+
 async function restoreOverwrites(channel, snapshots) {
   for (const snapshot of snapshots.reverse()) {
     if (snapshot.allow === null) {
@@ -1245,7 +1258,8 @@ async function restoreOverwrites(channel, snapshots) {
 async function applyClaimPermissions(client, channel, ticket, staffId) {
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(ticket), client.config)
     .filter(id => channel.guild.roles.cache.has(id));
-  const ids = [...roleIds, staffId];
+  const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, ticket);
+  const ids = [...new Set([...roleIds, ...staffMemberIds, staffId])];
   const snapshots = ids.map(id => captureOverwrite(channel, id));
 
   try {
@@ -1256,6 +1270,14 @@ async function applyClaimPermissions(client, channel, ticket, staffId) {
         SendMessagesInThreads: false,
         CreatePublicThreads: false,
         CreatePrivateThreads: false,
+      });
+    }
+    for (const memberId of staffMemberIds) {
+      if (memberId === staffId) continue;
+      await channel.permissionOverwrites.edit(memberId, {
+        ViewChannel: false,
+        SendMessages: false,
+        SendMessagesInThreads: false,
       });
     }
     await channel.permissionOverwrites.edit(staffId, {
@@ -1278,7 +1300,8 @@ async function applyClaimPermissions(client, channel, ticket, staffId) {
 async function applyUnclaimPermissions(client, channel, ticket) {
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(ticket), client.config)
     .filter(id => channel.guild.roles.cache.has(id));
-  const ids = [...roleIds, ticket.claimed_by].filter(Boolean);
+  const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, ticket);
+  const ids = [...new Set([...roleIds, ...staffMemberIds, ticket.claimed_by].filter(Boolean))];
   const snapshots = ids.map(id => captureOverwrite(channel, id));
 
   try {
@@ -1289,6 +1312,11 @@ async function applyUnclaimPermissions(client, channel, ticket) {
         SendMessagesInThreads: false,
         ReadMessageHistory: true,
       });
+    }
+    for (const memberId of staffMemberIds) {
+      if (channel.permissionOverwrites.cache.has(memberId)) {
+        await channel.permissionOverwrites.delete(memberId);
+      }
     }
     if (ticket.claimed_by && channel.permissionOverwrites.cache.has(ticket.claimed_by)) {
       await channel.permissionOverwrites.delete(ticket.claimed_by);
@@ -1316,7 +1344,8 @@ async function performTransfer(client, channel, ticket, newStaffId) {
 
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(fresh), client.config)
     .filter(id => channel.guild.roles.cache.has(id));
-  const touchedIds = [...new Set([...roleIds, fresh.claimed_by, newStaffId])];
+  const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, fresh);
+  const touchedIds = [...new Set([...roleIds, ...staffMemberIds, fresh.claimed_by, newStaffId])];
   const snapshots = touchedIds.map(id => captureOverwrite(channel, id));
 
   try {
@@ -1325,6 +1354,11 @@ async function performTransfer(client, channel, ticket, newStaffId) {
         ViewChannel: false,
         SendMessages: false,
       });
+    }
+    for (const memberId of staffMemberIds) {
+      if (channel.permissionOverwrites.cache.has(memberId)) {
+        await channel.permissionOverwrites.delete(memberId);
+      }
     }
     if (channel.permissionOverwrites.cache.has(fresh.claimed_by)) {
       await channel.permissionOverwrites.delete(fresh.claimed_by);

@@ -909,17 +909,20 @@ function renderModern({ ticketInfo, channel, guildName, t, locale, lang, message
  *        modern design's accent. Invalid/missing → MSK green default.
  * @returns {Promise<string>} Full HTML string
  */
-async function generateTranscript(channel, ticketInfo, guildName, design = 'modern', attachmentUrls = null, lang = 'en', accentColor = null, providedMessages = null) {
+async function generateTranscript(channel, ticketInfo, guildName, design = 'modern', attachmentUrls = null, lang = 'en', accentColor = null, providedMessages = null, sharedData = null) {
   const t      = getTranscriptStrings(lang);
   const locale = t.dateLocale || 'en-GB';
 
-  const messages  = providedMessages ?? await fetchAllMessages(channel);
-  const avatarMap = await buildAvatarMap(messages);
-  const emojiMap  = await buildEmojiMap(messages);
-  const nameMap   = await buildNameMap(channel, messages,
-    [ticketInfo.creator_id, ticketInfo.claimed_by, ticketInfo.closed_by]);
-  const roleMap    = await buildRoleMap(channel, messages);
-  const channelMap = await buildChannelMap(channel, messages);
+  const messages = providedMessages ?? await fetchAllMessages(channel);
+  // A hosted transcript and its standalone fallback differ only in attachment
+  // URLs. Reuse the expensive avatar, emoji, member, role and channel lookups.
+  const shared = sharedData ?? {};
+  const avatarMap = shared.avatarMap ?? (shared.avatarMap = await buildAvatarMap(messages));
+  const emojiMap = shared.emojiMap ?? (shared.emojiMap = await buildEmojiMap(messages));
+  const nameMap = shared.nameMap ?? (shared.nameMap = await buildNameMap(channel, messages,
+    [ticketInfo.creator_id, ticketInfo.claimed_by, ticketInfo.closed_by]));
+  const roleMap = shared.roleMap ?? (shared.roleMap = await buildRoleMap(channel, messages));
+  const channelMap = shared.channelMap ?? (shared.channelMap = await buildChannelMap(channel, messages));
 
   const messageRows = buildMessageRows(messages, avatarMap, emojiMap, nameMap, roleMap, channelMap, attachmentUrls, locale);
   const openedAt    = formatDate(new Date(ticketInfo.created_at), locale);

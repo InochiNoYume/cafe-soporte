@@ -26,6 +26,16 @@ module.exports = {
       try { return interaction.fields.getTextInputValue(`q_${i}`) ?? ''; } catch { return ''; }
     });
 
+    const invalidRequired = (ticketType.questions ?? []).slice(0, 5).find((question, index) =>
+      question.required !== false && !String(answers[index] ?? '').trim()
+    );
+    if (invalidRequired) {
+      return interaction.reply({
+        content: `La pregunta «${invalidRequired.label}» es obligatoria. Completa ese campo e inténtalo nuevamente.`,
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     // openTicket re-runs every eligibility check (blacklist, blocked roles, type

@@ -107,16 +107,26 @@ async function findTicketAuxiliaryMessages(channel, client, mainMessageId) {
       const options = { limit: 100 };
       if (before) options.before = before;
       const messages = await channel.messages.fetch(options);
+      let reachedMainMessage = false;
+
+      // Ticket controls are posted after the persistent summary. Once that
+      // message is reached, older conversation history cannot contain newer
+      // auxiliary controls, so stop instead of scanning the whole transcript.
       for (const message of messages.values()) {
-        if (message.author.id === client.user.id &&
-            message.components.length > 0 &&
-            message.id !== mainMessageId) result.push(message);
+        if (mainMessageId && message.id === mainMessageId) {
+          reachedMainMessage = true;
+          break;
+        }
+        if (message.author.id === client.user.id && message.components.length > 0) {
+          result.push(message);
+        }
       }
-      if (messages.size < 100) break;
+
+      if (reachedMainMessage || messages.size < 100) break;
       before = messages.last().id;
     }
   } catch (error) {
-    client.logger?.warn?.(`[TicketMessage] Could not scan all auxiliary controls: ${error.message}`);
+    client.logger?.warn?.(`[TicketMessage] Could not scan auxiliary controls: ${error.message}`);
   }
   return result;
 }

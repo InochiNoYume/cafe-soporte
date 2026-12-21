@@ -45,5 +45,18 @@ jobs:
       - name: Check bot entry point
         run: node --check index.js
 
+      - name: Package PR source ZIP
+        if: matrix.node-version == 24
+        run: git archive --format=zip --output /tmp/cafe-soporte-pr8.zip HEAD
+
+      - name: Upload PR source ZIP
+        if: matrix.node-version == 24
+        uses: actions/upload-artifact@v6
+        with:
+          name: cafe-soporte-pr8-source
+          path: /tmp/cafe-soporte-pr8.zip
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Run automated test suite
         run: npm test

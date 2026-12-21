@@ -1067,6 +1067,35 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   return updatedTicket;
 }
 
+/**
+ * Normalize the closed summary into one clean open-state field set.
+ * Older tickets may use mixed-case labels while the current close flow writes
+ * uppercase labels; compare case-insensitively to avoid duplicate state fields.
+ */
+function buildReopenedTicketFields(existingFields) {
+  const fields = [];
+  let hasState = false;
+  for (const field of existingFields ?? []) {
+    const name = String(field.name ?? '');
+    const normalized = name.trim().toLocaleLowerCase();
+    if (['motivo de cierre', 'cerrado por'].includes(normalized)) continue;
+    if (normalized === 'estado' || normalized === 'status') {
+      if (!hasState) fields.push({ ...field, name: 'ESTADO', value: 'ABIERTO', inline: true });
+      hasState = true;
+      continue;
+    }
+    if (['responsable', 'encargado', 'assignee'].includes(normalized)) {
+      if (!fields.some(item => item.name === 'RESPONSABLE')) {
+        fields.push({ ...field, name: 'RESPONSABLE' });
+      }
+      continue;
+    }
+    fields.push(field);
+  }
+  if (!hasState) fields.push({ name: 'ESTADO', value: 'ABIERTO', inline: true });
+  return fields;
+}
+
 // ─── Reopen ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -1127,23 +1156,28 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
   if (mainMessage) {
     const previousEmbed = mainMessage.embeds[0];
     const preservedEmbeds = mainMessage.embeds.slice(1).map(embed => EmbedBuilder.from(embed));
-    const fields = (previousEmbed.fields ?? [])
-      .filter(field => !['Motivo de cierre', 'Cerrado por'].includes(field.name))
-      .map(field => field.name === 'Estado'
-        ? { name: field.name, value: 'Abierto', inline: field.inline }
-        : field);
-    if (!fields.some(field => field.name === 'Estado')) {
-      fields.push({ name: 'Estado', value: 'Abierto', inline: true });
-    }
+    const fields = buildReopenedTicketFields(previousEmbed.fields ?? []);
+    const openBanner = buildTicketBanner(client, 'open');
+    const preservedEmbeds = mainMessage.embeds.slice(1)
+      .filter(embed => !embed.footer?.text?.startsWith('Café Soporte • Banner ticket:'))
+      .map(embed => EmbedBuilder.from(embed));
+    if (openBanner) preservedEmbeds.push(openBanner.embed);
     const reopenedEmbed = EmbedBuilder.from(previousEmbed)
       .setTitle(client.t('embeds.ticketOpened.title'))
-       .setColor(parseInt(String(client.config.embedColors?.ticketReopened ?? client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
+      .setColor(parseInt(String(client.config.embedColors?.ticketReopened ?? client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
       .setFields(fields);
-    await mainMessage.edit({ embeds: [reopenedEmbed, ...preservedEmbeds], components: [buttons] }).catch(async error => {
+    const reopenPayload = {
+      embeds: [reopenedEmbed, ...preservedEmbeds],
+      components: [buttons],
+      attachments: [],
+      ...(openBanner?.files.length ? { files: openBanner.files } : {}),
+    };
+    await mainMessage.edit(reopenPayload).catch(async error => {
       client.logger.error(`[performReopen] Could not update the ticket summary: ${error.message}`);
       await channel.send({
         embeds: [ticketReopenedEmbed(client, { reopener }), ...preservedEmbeds],
         components: [buttons],
+        ...(openBanner?.files.length ? { files: openBanner.files } : {}),
       });
     });
   } else {
@@ -1152,9 +1186,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
       components: [buttons],
     });
   }
-  await sendTicketBanner(channel, client, 'open').catch(error =>
-    client.logger.warn(`[TicketBanner] Could not send reopened banner: ${error.message}`)
-  );
+
 
   // 5. Restore channel topic (priority/claim)
   updateChannelTopic(channel, updated, {}, client); // fire-and-forget
@@ -2132,6 +2164,7 @@ module.exports = {
   buildTicketBanner,
   buildTicketSummaryFields,
   buildClosedTicketFields,
+  buildReopenedTicketFields,
   refreshTicketMessage,
   findTicketMainMessage,
   findTicketAuxiliaryMessages,

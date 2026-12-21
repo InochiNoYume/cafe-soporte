@@ -155,12 +155,32 @@ async function refreshTicketPanel(client) {
     return;
   }
 
-  const { embeds, components, files } = buildTicketPanel(client);
+  const { embeds, attributionEmbed, components, files } = buildTicketPanel(client);
 
   // attachments: [] clears the old logo/banner so re-attached files don't pile up.
   await message.edit({ embeds, components, files, attachments: [] })
     .then(() => client.logger.info('[Panel] Ticket panel refreshed on startup.'))
     .catch(err => client.logger.warn(`[Panel] Failed to refresh panel: ${err.message}`));
+
+  // Refresh the separate attribution notice in its configured destination.
+  // Startup never creates a missing notice; /setup remains the publishing path.
+  const attributionChannelId = client.config.attributionChannelId || channel.id;
+  const attributionChannel = attributionChannelId === channel.id
+    ? channel
+    : await client.channels.fetch(attributionChannelId).catch(() => null);
+  if (!attributionChannel?.messages) {
+    client.logger.warn(`[Panel] Attribution channel ${attributionChannelId} is unavailable.`);
+    return;
+  }
+  const recent = await attributionChannel.messages.fetch({ limit: 50 }).catch(() => null);
+  const attributionMessage = recent?.find(item =>
+    item.author?.id === client.user.id &&
+    item.embeds?.some(embed => embed.title === 'Motor de tickets')
+  );
+  if (attributionMessage) {
+    await attributionMessage.edit({ embeds: [attributionEmbed], components: [] })
+      .catch(err => client.logger.warn(`[Panel] Attribution refresh failed: ${err.message}`));
+  }
 }
 
 // ─── Orphaned tickets ─────────────────────────────────────────────────────────

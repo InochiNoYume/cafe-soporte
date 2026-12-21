@@ -17,8 +17,8 @@ const base = () => ({
   claimOption: { categoryWhenClaimed: '' },
   closeOption: { closeTicketCategoryId: '' },
   ticketTypes: [
-    { codeName: 'support', categoryId: 'old-category', staffRoles: [], cantAccess: [], requiredRoles: [] },
-    { codeName: 'custom', categoryId: '', staffRoles: [], cantAccess: [], requiredRoles: [] },
+    { codeName: 'support', staffRoles: [], cantAccess: [], requiredRoles: [] },
+    { codeName: 'custom', staffRoles: [], cantAccess: [], requiredRoles: [] },
   ],
 });
 
@@ -67,7 +67,6 @@ test('unset environment variables preserve config.jsonc values', () => {
   const config = applyEnvironmentOverrides(original, {});
   assert.equal(config.openTicketChannelId, 'old-channel');
   assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, ['old-role']);
-  assert.equal(config.ticketTypes[0].categoryId, 'old-category');
 });
 
 test('blank environment placeholders preserve JSONC values; explicit [] clears a role list', () => {
@@ -104,6 +103,7 @@ test('loadConfig uses repository defaults plus environment without config.jsonc'
   const { loadConfig } = require('../src/config');
   const config = loadConfig({
     OPEN_TICKET_CHANNEL_ID: ID_A,
+    TICKETS_CATEGORY_ID: ID_B,
     STAFF_ROLE_IDS: ID_B,
     BOT_PRESENCE_ENABLED: 'false',
     BOT_PRESENCE_DYNAMIC: 'true',
@@ -114,6 +114,7 @@ test('loadConfig uses repository defaults plus environment without config.jsonc'
     CONFIG_JSON: JSON.stringify({ mainColor: '#123456', closeOption: { dmUser: false } }),
   });
   assert.equal(config.openTicketChannelId, ID_A);
+  assert.equal(config.ticketCategoryId, ID_B);
   assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, [ID_B]);
   assert.equal(config.status.enabled, false);
   assert.equal(config.status.dynamic, true);

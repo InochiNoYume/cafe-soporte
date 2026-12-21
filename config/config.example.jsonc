@@ -167,7 +167,7 @@
   "roleToPingWhenOpenedId": ["ROLE_ID_TEAM"],
 
   // ─── Logging ─────────────────────────────────────────────────────────────────
-  "logs": false,
+  "logs": true,
   "logsChannelId": "LOG_CHANNEL_ID_HERE",
 
   // ─── Update Notice ───────────────────────────────────────────────────────────

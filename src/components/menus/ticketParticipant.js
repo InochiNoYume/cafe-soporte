@@ -23,6 +23,16 @@ module.exports = {
     if (userId === ticket.creator_id) {
       return interaction.reply({ content: 'El creador ya tiene acceso al ticket.', flags: MessageFlags.Ephemeral });
     }
+    const selectedMember = await interaction.guild.members.fetch(userId).catch(() => null);
+    if (!selectedMember) {
+      return interaction.reply({ content: 'No se pudo encontrar a esa persona en el servidor.', flags: MessageFlags.Ephemeral });
+    }
+    if (client.isStaff(selectedMember, client.ticketTypeOf(ticket))) {
+      return interaction.reply({
+        content: 'Para dar acceso a otro miembro del equipo, utiliza la opción «Transferir encargado».',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
     try {
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });

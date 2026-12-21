@@ -734,14 +734,10 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 
 // ─── Close ────────────────────────────────────────────────────────────────────
 
-// Channels whose close is in progress. The Discord button, /close, the dashboard
-// IPC bridge and the 30-min auto-close loop can all target the same ticket, and
-// they all run in this single bot process — so an in-memory guard is enough to
-// stop a double close (which would otherwise produce two transcripts, two DMs and
-// two rating requests).
-// Immediate per-ticket guard: actions never wait in a promise queue.
-// If another operation is still changing Discord permissions or ticket state,
-// reject the new interaction immediately so it can be retried without hanging.
+// Narrow duplicate-close guard only. Other ticket actions do not acquire a
+// shared per-ticket lock and are never queued or rejected by withTicketActionLock.
+// A duplicate close is ignored while the first close is already processing, to
+// avoid generating duplicate transcripts, DMs and rating requests.
 /** Serialize only visual updates; ticket actions never wait for this chain. */
 const ticketPresentationChains = new Map();
 function scheduleTicketPresentation(client, channelId, label, operations) {
@@ -811,8 +807,8 @@ async function performCloseUnlocked(client, channel, ticket, closer, reason) {
   }
 
   try {
-    // Re-read the complete row after acquiring the per-ticket guard. This
-    // protects against state changes made just before this action started.
+    // Re-read the complete row immediately before closing. This protects
+    // against state changes made just before this action started.
     const fresh = ticket?.id != null
       ? await db.getTicketById(ticket.id)
       : await db.getTicketByChannel(channelId);
@@ -1920,8 +1916,8 @@ async function grantPrivilegedMemberAccess(channel, ids) {
 
 async function restoreOverwrites(channel, snapshots) {
   // Roll back independent overwrites concurrently. A sequential rollback could
-  // hold the ticket action guard for N × the Discord REST timeout when one
-  // permission edit fails, making every subsequent action appear stuck.
+  // take N × the Discord REST timeout when one permission edit fails and leave
+  // the interaction waiting much longer than necessary.
   const operations = [...snapshots].reverse().map(snapshot => () => {
     if (snapshot.allow === null) {
       return channel.permissionOverwrites.delete(snapshot.id);

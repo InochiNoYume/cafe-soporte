@@ -15,15 +15,15 @@ const { getAllSnippets, getSnippet, applyPlaceholders } = require('../utils/snip
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('snippet')
-    .setDescription('Send a pre-defined canned response (staff only)')
+    .setDescription('[STAFF] Envía una respuesta predefinida.')
     .addSubcommand(sub =>
       sub
         .setName('send')
-        .setDescription('Send a snippet into this ticket')
+        .setDescription('[STAFF] Envía una respuesta en este ticket.')
         .addStringOption(opt =>
           opt
             .setName('name')
-            .setDescription('Name of the snippet to send')
+            .setDescription('Nombre de la respuesta')
             .setRequired(true)
             .setAutocomplete(true)
         )
@@ -31,7 +31,7 @@ module.exports = {
     .addSubcommand(sub =>
       sub
         .setName('list')
-        .setDescription('Show all available snippets')
+        .setDescription('[STAFF] Muestra las respuestas disponibles.')
     ),
 
   // ── Autocomplete ────────────────────────────────────────────────────────────
@@ -165,7 +165,7 @@ module.exports = {
 
       // Defer ephemerally, send snippet publicly, confirm back
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      await channel.send(payload);
+      await channel.send({ ...payload, allowedMentions: { parse: [], users: [], roles: [], repliedUser: false } });
 
       return interaction.editReply({
         content: client.t('messages.snippet_sent', { name: snippet.name }),

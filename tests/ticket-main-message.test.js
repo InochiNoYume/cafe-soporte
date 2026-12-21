@@ -1,12 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { findTicketMainMessage } = require('../src/utils/ticketActions');
+const { findTicketMainMessage, findTicketAuxiliaryMessages } = require('../src/utils/ticketActions');
 
 function collection(messages) {
   return {
     size: messages.length,
     find: predicate => messages.find(predicate),
     last: () => messages[messages.length - 1],
+    values: () => messages.values(),
   };
 }
 
@@ -99,4 +100,28 @@ test('the cached main ticket message is reused without a REST history request', 
 
   assert.equal(found, cachedMain);
   assert.equal(calls, 0);
+});
+
+
+test('auxiliary controls scan stops once the persistent summary is reached', async () => {
+  const auxiliary = { id: 'aux', author: { id: 'bot' }, components: [{ components: [{ customId: 'notify' }] }] };
+  const main = { id: 'main', author: { id: 'bot' }, components: [{ components: [{ customId: 'tb_ticketActions' }] }] };
+  const olderAuxiliary = { id: 'older-aux', author: { id: 'bot' }, components: [{ components: [{ customId: 'old-control' }] }] };
+  let calls = 0;
+  const channel = {
+    messages: {
+      fetch: async () => {
+        calls++;
+        return collection([auxiliary, main, olderAuxiliary]);
+      },
+    },
+  };
+
+  const found = await findTicketAuxiliaryMessages(channel, {
+    user: { id: 'bot' },
+    logger: { warn() {} },
+  }, 'main');
+
+  assert.deepEqual(found, [auxiliary]);
+  assert.equal(calls, 1);
 });

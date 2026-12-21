@@ -5,7 +5,7 @@ const { performUnclaim } = require('../utils/ticketActions');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('unclaim')
-    .setDescription('Release the claimed ticket.'),
+    .setDescription('[STAFF] Libera un ticket que tienes asignado.'),
 
   async execute(client, interaction) {
     if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {

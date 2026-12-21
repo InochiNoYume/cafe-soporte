@@ -1,6 +1,7 @@
 const { MessageFlags } = require('discord.js');
 const { getTicketByChannel, reopenTicket } = require('../../database');
 const { captureFinalTranscript, withTicketActionLock } = require('../../utils/ticketActions');
+const { ticketLogEmbed } = require('../../utils/embeds');
 
 module.exports = {
   customId: 'tb_deleteConfirm',
@@ -18,9 +19,36 @@ module.exports = {
       await withTicketActionLock(interaction.channelId, 'delete', async () => {
         const ticket = await getTicketByChannel(interaction.channelId);
         if (!ticket) throw new Error(client.t('messages.notATicket'));
+        let transcriptUrl = null;
         if (ticket.status === 'open') {
-          await captureFinalTranscript(client, interaction.channel, ticket, interaction.user);
+          transcriptUrl = await captureFinalTranscript(client, interaction.channel, ticket, interaction.user);
         }
+
+        // Deletion must be logged even when transcript creation is disabled,
+        // unavailable, or the ticket had already been closed.
+        if (client.config.logs && client.config.logsChannelId) {
+          const logChannel = await interaction.guild.channels.fetch(client.config.logsChannelId).catch(error => {
+            client.logger.error('[Delete] Could not fetch log channel:', error);
+            return null;
+          });
+          if (!logChannel?.isTextBased?.() || !logChannel.send) {
+            client.logger.error(`[Delete] Log channel ${client.config.logsChannelId} is missing or cannot receive messages.`);
+          } else {
+            const latestTicket = await getTicketByChannel(interaction.channelId).catch(() => null) ?? ticket;
+            const closer = interaction.user ?? client.user;
+            const duration = (latestTicket.closed_at ?? Date.now()) - latestTicket.created_at;
+            await logChannel.send({
+              embeds: [ticketLogEmbed(client, {
+                ticket: latestTicket, closer,
+                reason: latestTicket.close_reason || client.t('messages.deleteReason', { user: closer.tag ?? closer.username }),
+                duration, transcriptUrl,
+              })],
+            });
+          }
+        } else {
+          client.logger.warn('[Delete] Logs are disabled or LOGS_CHANNEL_ID is not configured.');
+        }
+
         await interaction.channel.delete(client.t('messages.deleteReason', { user: interaction.user.tag }));
         client.logger.info(`[Delete] Channel ${interaction.channelId} deleted by ${interaction.user.tag}`);
       });

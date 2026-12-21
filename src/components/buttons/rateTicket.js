@@ -2,7 +2,7 @@ const {
   ModalBuilder, TextInputBuilder, TextInputStyle,
   ActionRowBuilder, MessageFlags,
 } = require('discord.js');
-const { getRating, getTicketById } = require('../../database');
+
 
 module.exports = {
   customId: 'tb_rate',
@@ -29,16 +29,10 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.ratingRefNotFound'), flags: MessageFlags.Ephemeral });
     }
 
-    // Only the person who opened the ticket rates it — not staff, not users
-    // added with /add who can still see an in-channel rating request.
-    const ticket = await getTicketById(ticketId);
-    if (!ticket || ticket.creator_id !== interaction.user.id) {
-      return interaction.reply({ content: client.t('messages.onlyCreatorCanRate'), flags: MessageFlags.Ephemeral });
-    }
-
-    if (await getRating(ticketId)) {
-      return interaction.reply({ content: client.t('messages.alreadyRated'), flags: MessageFlags.Ephemeral });
-    }
+    // Showing the modal is the acknowledgement. Database checks happen on
+    // submission (rateComment.js), which is a separate interaction with its
+    // own acknowledgement deadline. This prevents slow DB reads from leaving
+    // the rating button in a perpetual loading state.
 
     const modal = new ModalBuilder()
       .setCustomId(`tb_modalRate:${rating}:${ticketId}`)

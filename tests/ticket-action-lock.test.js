@@ -103,3 +103,23 @@ test('a queued action waits beyond the former 12-second limit by default', async
   assert.equal(await second, 'done');
   assert.deepEqual(events, ['first:start', 'first:end', 'second:run']);
 });
+
+
+test('queue timeout applies only while waiting, not after the action starts', async () => {
+  const events = [];
+  let release;
+  const running = new Promise(resolve => { release = resolve; });
+  const first = withTicketActionLock('ticket-running-timeout', 'first', async () => 'ready');
+  await first;
+  const second = withTicketActionLock('ticket-running-timeout', 'long-action', async () => {
+    events.push('started');
+    await running;
+    events.push('finished');
+    return 'completed';
+  }, { queueTimeoutMs: 10 });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(events, ['started']);
+  release();
+  assert.equal(await second, 'completed');
+  assert.deepEqual(events, ['started', 'finished']);
+});

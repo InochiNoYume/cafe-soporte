@@ -23,7 +23,7 @@ module.exports = {
 
   async execute(client, interaction) {
     if (!client.isAdminUser(interaction.user)) {
-      return interaction.reply({ content: '⛔ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: '◇ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
     }
     const sub  = interaction.options.getSubcommand();
     const user = interaction.options.getUser('user');

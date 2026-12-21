@@ -178,3 +178,26 @@ test('invalid SLA target and non-boolean switches are fatal', () => {
   assert.match(errors, /responseSla.enabled.*boolean/);
   assert.match(errors, /targetHours.*greater than 0/);
 });
+
+test('enabled public ratings require a ratings channel ID', () => {
+  const cfg = base();
+  cfg.ratingSystem = { enabled: true, dmUser: true, ratingsChannelId: '' };
+  const { fatal, pending } = inspect(cfg);
+  assert.deepEqual(fatal, []);
+  assert.ok(pending.some(issue => /RATINGS_CHANNEL_ID/.test(issue)));
+});
+
+test('disabled ratings do not require a ratings channel ID', () => {
+  const cfg = base();
+  cfg.ratingSystem = { enabled: false, dmUser: true, ratingsChannelId: '' };
+  assert.deepEqual(inspect(cfg).pending, []);
+});
+
+test('enabled logs require a log channel ID', () => {
+  const cfg = base();
+  cfg.logs = true;
+  cfg.logsChannelId = '';
+  const { fatal, pending } = inspect(cfg);
+  assert.deepEqual(fatal, []);
+  assert.ok(pending.some(issue => /LOGS_CHANNEL_ID/.test(issue)));
+});

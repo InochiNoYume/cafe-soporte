@@ -502,6 +502,23 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 // they all run in this single bot process — so an in-memory guard is enough to
 // stop a double close (which would otherwise produce two transcripts, two DMs and
 // two rating requests).
+// Serialize every state-changing operation per ticket. Separate guards for
+// claim/close used to allow cross-action races (for example claim vs close).
+const ticketActionLocks = new Set();
+
+async function withTicketActionLock(channelId, action, operation) {
+  if (!channelId) throw new Error('No se pudo identificar el ticket para esta operación.');
+  if (ticketActionLocks.has(channelId)) {
+    throw new Error(`Ya hay otra operación en curso para este ticket. Espera antes de intentar ${action}.`);
+  }
+  ticketActionLocks.add(channelId);
+  try {
+    return await operation();
+  } finally {
+    ticketActionLocks.delete(channelId);
+  }
+}
+
 const closingChannels = new Set();
 
 /**
@@ -516,6 +533,12 @@ async function waitForPendingCloses(timeoutMs) {
 }
 
 async function performClose(client, channel, ticket, closer, reason) {
+  return withTicketActionLock(ticket?.channel_id ?? channel?.id, 'close', () =>
+    performCloseUnlocked(client, channel, ticket, closer, reason)
+  );
+}
+
+async function performCloseUnlocked(client, channel, ticket, closer, reason) {
   const channelId = ticket?.channel_id ?? channel?.id ?? null;
 
   if (channelId) {
@@ -757,6 +780,12 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
  * @param {import('discord.js').User} reopener
  */
 async function performReopen(client, channel, ticket, reopener) {
+  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'reopen', () =>
+    performReopenUnlocked(client, channel, ticket, reopener)
+  );
+}
+
+async function performReopenUnlocked(client, channel, ticket, reopener) {
   const fresh = await db.getTicketByChannel(channel.id);
   if (!fresh || fresh.status !== 'closed') {
     throw new Error('El ticket ya no está cerrado o ya fue reabierto.');
@@ -842,6 +871,12 @@ async function performReopen(client, channel, ticket, reopener) {
 // ─── Move ─────────────────────────────────────────────────────────────────────
 
 async function performMove(client, channel, ticket, newType, movedBy) {
+  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'move', () =>
+    performMoveUnlocked(client, channel, ticket, newType, movedBy)
+  );
+}
+
+async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
   if (!channel) throw new Error('[performMove] No se pudo obtener el canal del ticket.');
 
   const fresh = await db.getTicketByChannel(channel.id);
@@ -1524,6 +1559,12 @@ async function applyUnclaimPermissions(client, channel, ticket) {
  * accepts every overwrite. A failed transition restores the previous overwrites.
  */
 async function performTransfer(client, channel, ticket, newStaffId) {
+  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'transfer', () =>
+    performTransferUnlocked(client, channel, ticket, newStaffId)
+  );
+}
+
+async function performTransferUnlocked(client, channel, ticket, newStaffId) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
   const fresh = await db.getTicketByChannel(ticket.channel_id);
   if (!fresh || fresh.status !== 'open' || !fresh.claimed_by) {
@@ -1583,6 +1624,12 @@ const unclaimingChannels = new Set();
  * SQLite is updated last; any failure restores the previous channel overwrites.
  */
 async function performClaim(client, channel, ticket, staffId) {
+  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'claim', () =>
+    performClaimUnlocked(client, channel, ticket, staffId)
+  );
+}
+
+async function performClaimUnlocked(client, channel, ticket, staffId) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
   if (claimingChannels.has(ticket.channel_id)) throw new Error('La reclamación ya está en curso.');
   claimingChannels.add(ticket.channel_id);
@@ -1613,6 +1660,12 @@ async function performClaim(client, channel, ticket, staffId) {
 
 /** Release a claimed ticket, restoring the team to read-only access. */
 async function performUnclaim(client, channel, ticket) {
+  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'unclaim', () =>
+    performUnclaimUnlocked(client, channel, ticket)
+  );
+}
+
+async function performUnclaimUnlocked(client, channel, ticket) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
   if (unclaimingChannels.has(ticket.channel_id)) throw new Error('La liberación ya está en curso.');
   unclaimingChannels.add(ticket.channel_id);
@@ -1665,4 +1718,5 @@ module.exports = {
   applyClaimPermissions,
   applyUnclaimPermissions,
   performTransfer,
+  withTicketActionLock,
 };

@@ -154,6 +154,16 @@ test('CLIENT_ID and GUILD_ID accept 17–20 digit Discord snowflakes', () => {
     assert.match(errors[0], /CLIENT_ID.*17–20 dígitos/);
     assert.match(errors[1], /GUILD_ID.*17–20 dígitos/);
 
+    // Boundary regression: exactly 17 and 20 digits are valid; 16 and 21 are not.
+    process.env.CLIENT_ID = '1234567890123456';
+    process.env.GUILD_ID = '123456789012345678901';
+    errors = validateConfig(base()).filter(error =>
+      error.includes('CLIENT_ID') || error.includes('GUILD_ID'));
+    assert.equal(errors.length, 2);
+    assert.match(errors[0], /CLIENT_ID.*17–20 dígitos/);
+    assert.match(errors[1], /GUILD_ID.*17–20 dígitos/);
+
+    // Both boundary lengths remain accepted.
     process.env.CLIENT_ID = '12345678901234567';
     process.env.GUILD_ID = '12345678901234567890';
     errors = validateConfig(base()).filter(error =>

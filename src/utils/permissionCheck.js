@@ -8,10 +8,9 @@
  *
  * Two of these are easy to get wrong and worth calling out:
  *
- *  • Manage Roles is needed to set channel permission overwrites at all.
- *  • Manage Messages is needed because the bot GRANTS that permission to staff in
- *    the ticket's overwrites — Discord only lets you hand out permissions you
- *    hold yourself. It is required even though the bot never deletes a message.
+ *  • Manage Roles is needed to set channel permission overwrites.
+ *  • The bot does not need Manage Messages or Manage Webhooks: it never grants
+ *    message-management permissions and this installation does not use a dashboard.
  */
 
 const { PermissionFlagsBits } = require('discord.js');
@@ -25,13 +24,10 @@ const REQUIRED = [
   ['ReadMessageHistory', 'read ticket history (needed for transcripts)'],
   ['ManageChannels',     'create, rename and move ticket channels'],
   ['ManageRoles',        'set who can see a ticket (permission overwrites)'],
-  ['ManageMessages',     'grant staff message management inside tickets'],
 ];
 
 /** Only needed for specific features — a warning, not an error. */
-const OPTIONAL = [
-  ['ManageWebhooks', 'let users reply from the web dashboard under their own name'],
-];
+const OPTIONAL = [];
 
 const BITFIELD = [...REQUIRED, ...OPTIONAL]
   .reduce((acc, [name]) => acc | PermissionFlagsBits[name], 0n);

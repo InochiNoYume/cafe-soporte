@@ -15,6 +15,7 @@ const {
 } = require('discord.js');
 const path = require('path');
 const { randomUUID } = require('crypto');
+const { ASSETS_DIR, resolvePanelAsset } = require('./assetResolver');
 const db = require('../database');
 const { generateTranscript } = require('./transcript');
 const { uploadTranscript, isMskConfigured } = require('./mskApi');
@@ -55,6 +56,40 @@ async function updateChannelTopic(channel, ticket, overrides = {}, client) {
   await channel.setTopic(topic).catch(err =>
     client?.logger?.warn(`[Topic] Could not set topic: ${err.message}`)
   );
+}
+
+/**
+ * Keep the open/closed banner as a separate message after the action menu.
+ * This preserves the requested visual order: ticket details → dropdown → banner.
+ */
+async function sendTicketBanner(channel, client, state) {
+  const marker = 'Café Soporte • Banner ticket:';
+  const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+  const previous = recent?.find(message =>
+    message.author.id === client.user.id &&
+    message.embeds[0]?.footer?.text?.startsWith(marker)
+  );
+  if (previous) await previous.delete().catch(() => null);
+
+  const config = client.config.ticketBanners?.[state];
+  if (!config?.enabled || !config.file) return;
+
+  const imagePath = resolvePanelAsset(config.file, ASSETS_DIR);
+  if (!imagePath) {
+    client.logger.warn(`[TicketBanner] ${state} banner not found: ${path.resolve(ASSETS_DIR, config.file)}`);
+    return;
+  }
+
+  const stateLabel = state === 'closed' ? 'Ticket Cerrado' : 'Ticket Abierto';
+  const embed = new EmbedBuilder()
+    .setColor(parseInt(String(client.config.mainColor ?? '#D98BB8').replace('#', ''), 16) || 0xD98BB8)
+    .setImage(`attachment://${path.basename(config.file)}`)
+    .setFooter({ text: `${marker} ${stateLabel}` });
+
+  await channel.send({
+    embeds: [embed],
+    files: [new AttachmentBuilder(imagePath, { name: path.basename(config.file) })],
+  });
 }
 
 // ─── Opening Message Refresh ──────────────────────────────────────────────────
@@ -423,6 +458,9 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   }
 
   await channel.send({ content: pingContent || undefined, embeds: [embed], components: [buttons] });
+  await sendTicketBanner(channel, client, 'open').catch(error =>
+    client.logger.warn(`[TicketBanner] Could not send open banner: ${error.message}`)
+  );
 
   // ── User notification opt-in button ──────────────────────────────────────────
   if (cfg.userNotifications?.enabled) {
@@ -558,6 +596,9 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     embeds:     [ticketClosedEmbed(client, { closer, reason })],
     components: [deleteRow],
   }).catch(() => null);
+  await sendTicketBanner(channel, client, 'closed').catch(error =>
+    client.logger.warn(`[TicketBanner] Could not send closed banner: ${error.message}`)
+  );
 
   // 5. Remove the creator's and every /add-ed user's access, so nobody outside
   //    the staff keeps reading the channel after the close.
@@ -689,6 +730,9 @@ async function performReopen(client, channel, ticket, reopener) {
     embeds:     [ticketReopenedEmbed(client, { reopener })],
     components: [buttons],
   }).catch(() => null);
+  await sendTicketBanner(channel, client, 'open').catch(error =>
+    client.logger.warn(`[TicketBanner] Could not send reopened banner: ${error.message}`)
+  );
 
   // 5. Restore channel topic (priority/claim)
   updateChannelTopic(channel, updated, {}, client); // fire-and-forget

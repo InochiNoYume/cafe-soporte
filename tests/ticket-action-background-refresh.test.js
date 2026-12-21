@@ -10,10 +10,10 @@ function deferred() {
   return { promise, resolve };
 }
 
-function setup({ slowPresentation = false } = {}) {
+function setup({ slowPresentation = false, claimedBy = null } = {}) {
   const state = {
     id: 41, channel_id: 'ticket-41', creator_id: 'creator', type: 'support',
-    status: 'open', claimed_by: 'staff', priority: 'medium', locked: 0,
+    status: 'open', claimed_by: claimedBy, priority: 'medium', locked: 0,
   };
   const original = {
     get: db.getTicketByChannel, claim: db.claimTicket, unclaim: db.unclaimTicket,
@@ -77,7 +77,7 @@ function setup({ slowPresentation = false } = {}) {
 }
 
 test('release holds the ticket guard until topic and summary updates settle', async t => {
-  const f = setup({ slowPresentation: true });
+  const f = setup({ slowPresentation: true, claimedBy: 'staff' });
   t.after(f.restore);
   const release = performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
   await new Promise(resolve => setImmediate(resolve));

@@ -88,23 +88,23 @@ async function sendTicketBanner(channel, client, state) {
   if (previous) await previous.delete().catch(() => null);
 
   const config = client.config.ticketBanners?.[state];
-  if (!config?.enabled || !config.file) return;
+  if (!config?.enabled || (!config.url && !config.file)) return;
 
-  const imagePath = resolvePanelAsset(config.file, ASSETS_DIR);
-  if (!imagePath) {
+  const imagePath = config.url ? null : resolvePanelAsset(config.file, ASSETS_DIR);
+  if (!config.url && !imagePath) {
     client.logger.warn(`[TicketBanner] ${state} banner not found: ${path.resolve(ASSETS_DIR, config.file)}`);
     return;
   }
 
   const stateLabel = state === 'closed' ? 'Ticket Cerrado' : 'Ticket Abierto';
   const embed = new EmbedBuilder()
-    .setColor(parseInt(String(client.config.mainColor ?? '#D98BB8').replace('#', ''), 16) || 0xD98BB8)
-    .setImage(`attachment://${path.basename(config.file)}`)
+    .setColor(parseInt(String(client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
+    .setImage(config.url || `attachment://${path.basename(config.file)}`)
     .setFooter({ text: `${marker} ${stateLabel}` });
 
   await channel.send({
     embeds: [embed],
-    files: [new AttachmentBuilder(imagePath, { name: path.basename(config.file) })],
+    ...(imagePath ? { files: [new AttachmentBuilder(imagePath, { name: path.basename(config.file) })] } : {}),
   });
 }
 

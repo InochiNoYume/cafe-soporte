@@ -65,3 +65,38 @@ test('rating labels reject values outside the supported range', () => {
   assert.throws(() => formatRatingLabel({ t: () => 'x' }, 0), /entre 1 y 5/);
   assert.throws(() => formatRatingLabel({ t: () => 'x' }, 6), /entre 1 y 5/);
 });
+
+
+test('modal submission acknowledges with deferReply and publishes the saved rating', async () => {
+  await db.createTicket({ channelId: 'r3', guildId: GUILD, creatorId: 'creator', type: 'support' });
+  const ticket = await db.getTicketByChannel('r3');
+  const calls = { deferred: 0, edits: [], posts: [] };
+  const modalClient = {
+    t: key => ({
+      'ratings.1': 'Muy malo',
+    }[key] ?? key),
+    config: { mainColor: '#B86B2B', ratingSystem: { ratingsChannelId: 'ratings' }, ticketTypes: [] },
+    channels: {
+      fetch: async id => id === 'ratings' ? {
+        send: async payload => { calls.posts.push(payload); },
+      } : null,
+    },
+    logger: { warn() {}, error() {} },
+  };
+  const modal = {
+    customId: `tb_modalRate:1:${ticket.id}`,
+    user: { id: 'creator', displayAvatarURL: () => 'https://example.invalid/avatar.png' },
+    fields: { getTextInputValue: () => '' },
+    deferReply: async payload => { calls.deferred++; calls.deferPayload = payload; },
+    editReply: async payload => { calls.edits.push(payload); },
+  };
+
+  await require('../src/components/modals/rateComment').execute(modalClient, modal);
+
+  assert.equal(calls.deferred, 1);
+  assert.equal(calls.deferPayload.flags, require('discord.js').MessageFlags.Ephemeral);
+  assert.equal(calls.edits.length, 1);
+  assert.equal(calls.posts.length, 1);
+  const ratingField = calls.posts[0].embeds[0].data.fields.find(field => field.name === 'embeds.ratingPost.ratingField');
+  assert.equal(ratingField.value, '★☆☆☆☆ Muy malo');
+});

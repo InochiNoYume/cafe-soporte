@@ -262,17 +262,17 @@
     "orphanedTicketReason": "El canal del ticket ya no existe"
   },
   "priorities": {
-    "low": "◇ Baja",
+    "low": "▽ Baja",
     "medium": "◇ Media",
-    "high": "◇ Alta",
-    "urgent": "◇ Urgente"
+    "high": "◆ Alta",
+    "urgent": "‼ Urgente"
   },
   "ratings": {
-    "1": "◇ Muy malo",
-    "2": "◇◇ Malo",
-    "3": "◇◇◇ Regular",
-    "4": "◇◇◇◇ Bueno",
-    "5": "◇◇◇◇◇ Excelente",
+    "1": "★☆☆☆☆ Muy malo",
+    "2": "★★☆☆☆ Malo",
+    "3": "★★★☆☆ Regular",
+    "4": "★★★★☆ Bueno",
+    "5": "★★★★★ Excelente",
     "commentField": "◇ Comentario",
     "staffCommentField": "◇ Comentario del equipo ({user})"
   },

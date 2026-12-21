@@ -268,11 +268,11 @@
     "urgent": "! Sürgős"
   },
   "ratings": {
-    "1": "☆☆☆☆☆ Nagyon rossz",
-    "2": "☆☆☆☆☆ Rossz",
-    "3": "☆☆☆☆☆ Elfogadható",
-    "4": "☆☆☆☆☆ Jó",
-    "5": "☆☆☆☆☆ Kiváló",
+    "1": Nagyon rossz",
+    "2": Rossz",
+    "3": Elfogadható",
+    "4": Jó",
+    "5": Kiváló",
     "commentField": "◇ Megjegyzés",
     "staffCommentField": "◇ Csapat megjegyzés ({user})"
   },

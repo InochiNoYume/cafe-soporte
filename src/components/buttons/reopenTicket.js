@@ -10,39 +10,30 @@ module.exports = {
   customId: 'tb_reopen',
 
   async execute(client, interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
-    }
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
 
     const reopenCfg = client.config.reopenOption ?? {};
-    if (!reopenCfg.enabled) {
-      return interaction.reply({ content: client.t('messages.reopenDisabled'), flags: MessageFlags.Ephemeral });
-    }
-    if (ticket.status !== 'closed') {
-      return interaction.reply({ content: client.t('messages.ticketNotClosed'), flags: MessageFlags.Ephemeral });
+    if (!reopenCfg.enabled) return interaction.editReply(client.t('messages.reopenDisabled'));
+    if (ticket.status !== 'closed') return interaction.editReply(client.t('messages.ticketNotClosed'));
+
+    if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' &&
+        !(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
 
-    // Permission check — STAFFONLY (default) requires staff, EVERYONE allows anyone who can see the channel
-    if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' && !(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    }
-
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
-    if (!channel) {
-      return interaction.editReply({ content: client.t('messages.channelNotFound') });
-    }
+    if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
     try {
       await performReopen(client, channel, ticket, interaction.user);
-      // Disable the old controls only after the reopen has succeeded.
       await interaction.message.edit({ components: [] }).catch(() => null);
-      await interaction.editReply({ content: 'El ticket se reabrió correctamente.' }).catch(() => null);
+      return interaction.editReply('El ticket se reabrió correctamente.');
     } catch (error) {
       client.logger.error(`[ReopenButton] ${error.message}`);
-      await interaction.editReply({ content: `No se pudo reabrir el ticket: ${error.message}` }).catch(() => null);
+      return interaction.editReply(`No se pudo reabrir el ticket: ${error.message}`);
     }
   },
 };

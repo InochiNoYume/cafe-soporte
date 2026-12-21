@@ -846,7 +846,10 @@ async function performMove(client, channel, ticket, newType, movedBy) {
     }
   }
 
-  const touched = [...new Set([...oldStaffRoles, ...newStaffRoles, ...oldDenied, ...newDenied, ...staffMemberIds])];
+  const touched = [...new Set([
+    ...oldStaffRoles, ...newStaffRoles, ...oldDenied, ...newDenied,
+    ...staffMemberIds, ...(fresh.claimed_by ? [fresh.claimed_by] : []),
+  ])];
   const snapshots = touched.map(id => captureOverwrite(channel, id));
   const oldParentId = channel.parentId ?? null;
 
@@ -894,6 +897,18 @@ async function performMove(client, channel, ticket, newType, movedBy) {
       } else if (channel.permissionOverwrites.cache.has(memberId)) {
         await channel.permissionOverwrites.delete(memberId);
       }
+    }
+
+    // Legacy claimed tickets may not yet have an explicit assignee overwrite.
+    if (fresh.claimed_by) {
+      await channel.permissionOverwrites.edit(fresh.claimed_by, {
+        ViewChannel: true,
+        SendMessages: true,
+        SendMessagesInThreads: true,
+        ReadMessageHistory: true,
+        AttachFiles: true,
+        EmbedLinks: true,
+      });
     }
 
     if (newType.categoryId) {

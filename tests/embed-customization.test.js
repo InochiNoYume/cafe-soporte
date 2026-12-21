@@ -37,7 +37,7 @@ test('default panel distinguishes the Café Soporte bot from Cafetería Humilde 
 });
 
 test('all bot source and locale strings avoid emoji pictographs', () => {
-  const emojiPattern = /\\p{Extended_Pictographic}/u;
+  const emojiPattern = new RegExp('\\p{Extended_Pictographic}', 'u');
   const srcDir = path.join(__dirname, '..', 'src');
   const localeDir = path.join(__dirname, '..', 'locales');
   const collectFiles = directory => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
@@ -45,7 +45,7 @@ test('all bot source and locale strings avoid emoji pictographs', () => {
     return entry.isDirectory() ? collectFiles(fullPath) : [fullPath];
   });
   const files = [
-    ...collectFiles(srcDir).filter(file => /\\.(?:js|jsx|json)$/.test(file)),
+    ...collectFiles(srcDir).filter(file => ['.js', '.jsx', '.json'].some(extension => file.endsWith(extension))),
     ...fs.readdirSync(localeDir).filter(file => file.endsWith('.json')).map(file => path.join(localeDir, file)),
   ];
   for (const file of files) {
@@ -64,7 +64,7 @@ test('ticket panel and controls do not attach emoji decorations', () => {
   ];
   for (const file of files) {
     const source = fs.readFileSync(path.join(__dirname, file), 'utf8');
-    assert.doesNotMatch(source, /\\.setEmoji\\s*\\(/, `${file} must not attach emoji decorations`);
+    assert.equal(source.includes('.setEmoji('), false, `${file} must not attach emoji decorations`);
   }
 });
 

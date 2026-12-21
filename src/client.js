@@ -123,6 +123,12 @@ class TicketClient extends Client {
     if (configuredAdminIds.length !== this.adminUserIds.size) {
       this.logger.warn('[Access] ADMIN_USER_IDS contiene IDs inválidos; se ignorarán.');
     }
+    const configuredSupervisorRoleIds = String(process.env.SUPERVISOR_ROLE_IDS || '')
+      .split(',').map(id => id.trim()).filter(Boolean);
+    this.supervisorRoleIds = new Set(configuredSupervisorRoleIds.filter(id => snowflakePattern.test(id)));
+    if (configuredSupervisorRoleIds.length !== this.supervisorRoleIds.size) {
+      this.logger.warn('[Access] SUPERVISOR_ROLE_IDS contiene IDs inválidos; se ignorarán.');
+    }
     this.locale = null;
 
     /** @type {string[]} Environment settings still required before tickets can open. */
@@ -253,9 +259,15 @@ class TicketClient extends Client {
     return Boolean(userId && (this.isOwner(user) || this.adminUserIds.has(userId)));
   }
 
-  isStaff(member, ticketType = null) {
+  isSupervisor(member) {
     if (!member) return false;
     if (this.isOwner(member)) return true;
+    return [...(this.supervisorRoleIds ?? [])].some(roleId => member.roles?.cache?.has(roleId));
+  }
+
+  isStaff(member, ticketType = null) {
+    if (!member) return false;
+    if (this.isOwner(member) || this.isSupervisor(member)) return true;
     if (member.permissions.has('Administrator')) return true;
 
     const roles = (ticketType?.staffRoles?.length > 0)

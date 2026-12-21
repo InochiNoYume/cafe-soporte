@@ -430,6 +430,19 @@ function inspectConfig(config) {
     }
   }
 
+  if (config.closeOption?.whoCanCloseTicket !== undefined &&
+      !['EVERYONE', 'STAFFONLY'].includes(config.closeOption.whoCanCloseTicket)) {
+    fatal.push('Field "closeOption.whoCanCloseTicket" must be EVERYONE or STAFFONLY.');
+  }
+  if (config.reopenOption !== undefined) {
+    if (!config.reopenOption || typeof config.reopenOption !== 'object' || Array.isArray(config.reopenOption)) {
+      fatal.push('Field "reopenOption" must be an object.');
+    } else if (config.reopenOption.whoCanReopen !== undefined &&
+        !['EVERYONE', 'STAFFONLY'].includes(config.reopenOption.whoCanReopen)) {
+      fatal.push('Field "reopenOption.whoCanReopen" must be EVERYONE or STAFFONLY.');
+    }
+  }
+
   if (config.embedText !== undefined) {
     if (!config.embedText || typeof config.embedText !== 'object' || Array.isArray(config.embedText)) {
       fatal.push('Field "embedText" must be an object.');
@@ -594,17 +607,47 @@ function inspectConfig(config) {
     if (config.ticketTypes.length > 25) {
       fatal.push('ticketTypes cannot have more than 25 entries (Discord limit).');
     }
+    const seenTypeCodes = new Set();
     config.ticketTypes.forEach((t, i) => {
-      if (!t.codeName)   fatal.push(`ticketTypes[${i}] is missing "codeName".`);
-      if (!t.name)       fatal.push(`ticketTypes[${i}] is missing "name".`);
+      if (!t || typeof t !== 'object' || Array.isArray(t)) {
+        fatal.push(`ticketTypes[${i}] must be an object.`);
+        return;
+      }
+      if (typeof t.codeName !== 'string' || !/^[a-z0-9_-]{1,32}$/i.test(t.codeName)) {
+        fatal.push(`ticketTypes[${i}].codeName must use 1–32 letters, numbers, underscores or hyphens.`);
+      } else if (seenTypeCodes.has(t.codeName)) {
+        fatal.push(`ticketTypes[${i}].codeName "${t.codeName}" is duplicated.`);
+      } else {
+        seenTypeCodes.add(t.codeName);
+      }
+      if (typeof t.name !== 'string' || !t.name.trim() || t.name.length > 100) {
+        fatal.push(`ticketTypes[${i}].name must contain 1–100 characters.`);
+      }
+      if (t.description !== undefined && (typeof t.description !== 'string' || t.description.length > 100)) {
+        fatal.push(`ticketTypes[${i}].description must be a string of at most 100 characters.`);
+      }
+      if (t.emoji !== undefined && typeof t.emoji !== 'string') {
+        fatal.push(`ticketTypes[${i}].emoji must be a string.`);
+      }
+      if (t.color !== undefined && (typeof t.color !== 'string' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.color))) {
+        fatal.push(`ticketTypes[${i}].color must be a valid hexadecimal color.`);
+      }
+      if (t.customDescription !== undefined && typeof t.customDescription !== 'string') {
+        fatal.push(`ticketTypes[${i}].customDescription must be a string.`);
+      }
+      if (t.ticketNameOption !== undefined && typeof t.ticketNameOption !== 'string') {
+        fatal.push(`ticketTypes[${i}].ticketNameOption must be a string.`);
+      }
+      if (t.priority !== undefined && !['low', 'medium', 'high', 'urgent'].includes(t.priority)) {
+        fatal.push(`ticketTypes[${i}].priority must be low, medium, high or urgent.`);
+      }
       if (t.enabled !== undefined && typeof t.enabled !== 'boolean') {
         fatal.push(`ticketTypes[${i}].enabled must be a boolean.`);
       }
-      if (t.staffRoles !== undefined && !Array.isArray(t.staffRoles)) {
-        fatal.push(`ticketTypes[${i}].staffRoles must be an array.`);
-      }
-      if (t.requiredRoles !== undefined && !Array.isArray(t.requiredRoles)) {
-        fatal.push(`ticketTypes[${i}].requiredRoles must be an array.`);
+      for (const roleField of ['staffRoles', 'cantAccess', 'requiredRoles']) {
+        if (t[roleField] !== undefined && !Array.isArray(t[roleField])) {
+          fatal.push(`ticketTypes[${i}].${roleField} must be an array.`);
+        }
       }
       if (t.askQuestions !== undefined && typeof t.askQuestions !== 'boolean') {
         fatal.push(`ticketTypes[${i}].askQuestions must be a boolean.`);

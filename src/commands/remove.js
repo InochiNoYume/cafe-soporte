@@ -18,6 +18,10 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
     }
 
+    if (ticket.status !== 'open') {
+      return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
+    }
+
     const user = interaction.options.getUser('user');
     if (user.id === ticket.creator_id) {
       return interaction.reply({
@@ -26,8 +30,27 @@ module.exports = {
       });
     }
 
+    if (user.id === ticket.claimed_by) {
+      return interaction.reply({
+        content: 'Transfiere o libera el ticket antes de retirar al encargado.',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+    const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+    if (member && client.isStaff(member, client.ticketTypeOf(ticket))) {
+      return interaction.reply({
+        content: 'No puedes retirar el acceso de un miembro del equipo mediante /remove.',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
+    const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+    if (!channel) {
+      return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
+    }
+
     try {
-      await interaction.channel.permissionOverwrites.delete(user.id);
+      await channel.permissionOverwrites.delete(user.id);
       await interaction.reply(client.t('messages.userRemoved', { user: `<@${user.id}>` }));
     } catch (err) {
       client.logger.error('[Remove] Error:', err);

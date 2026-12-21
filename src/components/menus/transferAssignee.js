@@ -5,16 +5,17 @@ const { performTransfer } = require('../../utils/ticketActions');
 module.exports = {
   customId: 'tb_transferAssignee',
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    }
-
-    const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket || ticket.status !== 'open' || !ticket.claimed_by) {
-      return interaction.reply({ content: 'Solo se puede transferir un ticket abierto y reclamado.', flags: MessageFlags.Ephemeral });
-    }
-
+    // Defer immediately: member resolution and permission updates may require REST calls.
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const ticket = await getTicketByChannel(interaction.channelId);
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
+    }
+    if (ticket.status !== 'open' || !ticket.claimed_by) {
+      return interaction.editReply('Solo se puede transferir un ticket abierto y reclamado.');
+    }
+
     const targetId = interaction.values[0];
     const target = await interaction.guild.members.fetch(targetId).catch(() => null);
     if (!target || !client.isStaff(target, client.ticketTypeOf(ticket))) {

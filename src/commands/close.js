@@ -20,7 +20,9 @@ module.exports = {
       return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
     }
 
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+    const closeCfg = client.config.closeOption ?? {};
+    if (closeCfg.whoCanCloseTicket === 'STAFFONLY' &&
+        !(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
       return interaction.editReply(client.t('messages.onlyStaff'));
     }
 

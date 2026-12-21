@@ -1999,35 +1999,44 @@ async function applyUnclaimPermissions(client, channel, ticket) {
   const snapshots = ids.map(id => captureOverwrite(channel, id));
 
   try {
-    for (const roleId of roleIds) {
-      await channel.permissionOverwrites.edit(roleId, {
+    // All overwrites are independent. Applying them concurrently avoids a
+    // long serial REST chain that can leave the interaction showing
+    // "thinking" and delay the next claim on the same ticket.
+    const memberAccessIds = [...new Set([...supervisorMemberIds, ...privilegedMemberIds])]
+      .filter(id => id && id !== ticket.creator_id);
+    const operations = [
+      ...roleIds.map(roleId => () => channel.permissionOverwrites.edit(roleId, {
         ViewChannel: true,
         SendMessages: false,
         SendMessagesInThreads: false,
         ReadMessageHistory: true,
-      });
-    }
-    for (const memberId of staffMemberIds) {
-      if (channel.permissionOverwrites.cache.has(memberId)) {
-        await channel.permissionOverwrites.delete(memberId);
-      }
-    }
+      })),
+      ...staffMemberIds.map(memberId => () => channel.permissionOverwrites.cache.has(memberId)
+        ? channel.permissionOverwrites.delete(memberId)
+        : Promise.resolve()),
+    ];
+
     if (ticket.claimed_by && ticket.claimed_by !== ticket.creator_id &&
-        channel.permissionOverwrites.cache.has(ticket.claimed_by)) {
-      await channel.permissionOverwrites.delete(ticket.claimed_by);
+        !staffMemberIds.includes(ticket.claimed_by)) {
+      operations.push(() => channel.permissionOverwrites.cache.has(ticket.claimed_by)
+        ? channel.permissionOverwrites.delete(ticket.claimed_by)
+        : Promise.resolve());
     }
-    await grantSupervisorRoleAccess(client, channel);
-    await grantPrivilegedMemberAccess(channel, [...supervisorMemberIds, ...privilegedMemberIds]);
-    if (client.ownerUserId && client.ownerUserId !== ticket.creator_id) {
-      await channel.permissionOverwrites.edit(client.ownerUserId, {
-        ViewChannel: true,
-        SendMessages: true,
-        SendMessagesInThreads: true,
-        ReadMessageHistory: true,
-        AttachFiles: true,
-        EmbedLinks: true,
-      });
-    }
+
+    operations.push(
+      ...supervisorRoleIds.map(roleId => () => channel.permissionOverwrites.edit(roleId, {
+        ViewChannel: true, ReadMessageHistory: true, SendMessages: true,
+        SendMessagesInThreads: true, AttachFiles: true, EmbedLinks: true,
+      })),
+      ...memberAccessIds.map(memberId => () => channel.permissionOverwrites.edit(memberId, {
+        ViewChannel: true, ReadMessageHistory: true, SendMessages: true,
+        SendMessagesInThreads: true, AttachFiles: true, EmbedLinks: true,
+      })),
+    );
+
+    const results = await Promise.allSettled(operations.map(operation => operation()));
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
   } catch (error) {
     await restoreOverwrites(channel, snapshots);
     throw new Error(`No se pudieron restaurar los permisos del ticket: ${error.message}`);

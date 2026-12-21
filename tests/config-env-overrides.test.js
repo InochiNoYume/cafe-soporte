@@ -192,3 +192,12 @@ test('banner image URLs can be configured through ENV and must be direct HTTPS i
   assert.throws(() => applyEnvironmentOverrides(base(), { CAFE_PANEL_BANNER_URL: 'http://cdn.example.com/panel.png' }), /HTTPS/);
   assert.throws(() => applyEnvironmentOverrides(base(), { CAFE_PANEL_BANNER_URL: 'https://example.com/gallery' }), /enlace HTTPS directo/);
 });
+
+test('mergeConfig rejects prototype-polluting keys at every object level', () => {
+  const { mergeConfig } = require('../src/config');
+  for (const key of ['__proto__', 'constructor', 'prototype']) {
+    const payload = JSON.parse(`{"${key}":{"polluted":true}}`);
+    assert.throws(() => mergeConfig({}, payload), /clave no permitida/);
+  }
+  assert.equal(Object.prototype.polluted, undefined);
+});

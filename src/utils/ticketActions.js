@@ -243,42 +243,6 @@ function buildTicketBanner(client, state) {
 }
 
 /** Keep legacy/closed-state banners as a separate message where no action row is attached. */
-async function sendTicketBanner(channel, client, state) {
-  const marker = 'Café Soporte • Banner ticket:';
-  let before;
-  let previous = null;
-  const visitedCursors = new Set();
-  for (let page = 0; page < 12 && !previous; page++) {
-    const options = { limit: 100 };
-    if (before) options.before = before;
-    const batch = await channel.messages.fetch(options).catch(() => null);
-    if (!batch?.size) break;
-    previous = batch.find(message => {
-      if (message.author.id !== client.user.id ||
-          !message.embeds[0]?.footer?.text?.startsWith(marker)) return false;
-      // The open banner now lives inside the persistent summary message.
-      // Never delete that message when replacing a standalone state banner.
-      const fields = message.embeds[0].fields ?? [];
-      const isMainSummary = fields.some(field => ['Usuario', 'Encargado'].includes(field.name)) ||
-        message.components.some(row => row.components.some(component => component.customId === 'tb_ticketActions'));
-      return !isMainSummary;
-    }) ?? null;
-    if (previous || batch.size < 100) break;
-    const nextCursor = batch.last()?.id;
-    if (!nextCursor || visitedCursors.has(nextCursor)) {
-      client.logger.warn('[TicketBanner] History scan stopped: repeated pagination cursor.');
-      break;
-    }
-    visitedCursors.add(nextCursor);
-    before = nextCursor;
-  }
-  if (previous) await previous.delete().catch(() => null);
-
-  const banner = buildTicketBanner(client, state);
-  if (!banner) return;
-  await channel.send({ embeds: [banner.embed], ...(banner.files.length ? { files: banner.files } : {}) });
-}
-
 /**
  * Remove legacy standalone ticket banners. Current open/closed banners are
  * embeds on the persistent summary message; old versions posted them separately.

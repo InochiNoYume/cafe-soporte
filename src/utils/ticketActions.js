@@ -252,6 +252,37 @@ async function sendTicketBanner(channel, client, state) {
   await channel.send({ embeds: [banner.embed], ...(banner.files.length ? { files: banner.files } : {}) });
 }
 
+/**
+ * Remove legacy standalone ticket banners. Current open/closed banners are
+ * embeds on the persistent summary message; old versions posted them separately.
+ */
+async function removeStandaloneTicketBanners(channel, client) {
+  const marker = 'Café Soporte • Banner ticket:';
+  let before;
+  let removed = 0;
+  try {
+    for (let page = 0; page < 10; page++) {
+      const options = { limit: 100 };
+      if (before) options.before = before;
+      const messages = await channel.messages.fetch(options);
+      if (!messages.size) break;
+      const candidates = messages.filter(message =>
+        message.author.id === client.user.id &&
+        message.embeds.some(embed => embed.footer?.text?.startsWith(marker)) &&
+        !message.components.some(row => row.components.some(component => component.customId === 'tb_ticketActions'))
+      );
+      await Promise.all(candidates.map(message => message.delete().then(() => { removed++; }).catch(error => {
+        client.logger.warn(`[TicketBanner] Could not remove legacy banner ${message.id}: ${error.message}`);
+      })));
+      if (messages.size < 100) break;
+      before = messages.last().id;
+    }
+  } catch (error) {
+    client.logger.warn(`[TicketBanner] Could not scan legacy standalone banners: ${error.message}`);
+  }
+  return removed;
+}
+
 // ─── Opening Message Refresh ──────────────────────────────────────────────────
 
 async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, client) {
@@ -730,15 +761,15 @@ async function withTicketActionLock(channelId, action, operation, { queueTimeout
 
   const previous = ticketActionLocks.get(channelId);
   let cancelledWhileQueued = false;
-  const current = (previous ? previous.catch(() => undefined) : Promise.resolve())
-    .then(() => {
-      // A queued action that already timed out must never run later in the
-      // background, after the user has been told to retry.
-      if (cancelledWhileQueued) {
-        throw new Error('El ticket sigue ocupado por otra operación. La acción en espera se canceló; vuelve a intentarlo.');
-      }
-      return operation();
-    });
+  const predecessor = previous ? previous.catch(() => undefined) : Promise.resolve();
+  const current = predecessor.then(() => {
+    // A queued action that already timed out must never run later in the
+    // background, after the user has been told to retry.
+    if (cancelledWhileQueued) {
+      throw new Error('El ticket sigue ocupado por otra operación. La acción en espera se canceló; vuelve a intentarlo.');
+    }
+    return operation();
+  });
   ticketActionLocks.set(channelId, current);
 
   // Cleanup belongs to the queued promise itself, not to the caller's wait.
@@ -749,20 +780,24 @@ async function withTicketActionLock(channelId, action, operation, { queueTimeout
   };
   current.then(cleanup, cleanup);
 
-  if (!previous) return current;
-
-  let timer;
-  const queueTimeout = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      cancelledWhileQueued = true;
-      reject(new Error('El ticket está ocupado y tu acción esperó demasiado. La acción se canceló; vuelve a intentarlo.'));
-    }, Math.max(1, queueTimeoutMs));
-  });
-  try {
-    return await Promise.race([current, queueTimeout]);
-  } finally {
-    clearTimeout(timer);
+  if (previous) {
+    let timer;
+    const queueTimeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        cancelledWhileQueued = true;
+        reject(new Error('El ticket está ocupado y tu acción esperó demasiado. La acción en espera se canceló; vuelve a intentarlo.'));
+      }, Math.max(1, queueTimeoutMs));
+    });
+    try {
+      // Bound only time spent WAITING behind another operation. Once this
+      // action reaches the front, let its work finish without a false timeout.
+      await Promise.race([predecessor, queueTimeout]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
+
+  return current;
 }
 
 const closingChannels = new Set();
@@ -933,6 +968,9 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     }
     transcriptFile = buildTranscriptFile(client, ticket, transcriptHtml);
   }
+
+  // Remove banners posted as standalone messages by older bot versions.
+  await removeStandaloneTicketBanners(channel, client);
 
   // 4. Update the persistent summary in place so questions and answers remain visible.
   const deleteRow = buildClosedButtons(client);
@@ -1149,6 +1187,9 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
   }
 
   // 3. The ticket remains in the one shared ticket category.
+
+  // Remove standalone banners left by older versions before rebuilding the main embed.
+  await removeStandaloneTicketBanners(channel, client);
 
   // 4. Restore the same summary message and its contextual action menu.
   const buttons = buildTicketButtons(client, !!updated.claimed_by, updated);
@@ -2162,6 +2203,7 @@ module.exports = {
   buildTicketButtons,
   buildClosedButtons,
   buildTicketBanner,
+  removeStandaloneTicketBanners,
   buildTicketSummaryFields,
   buildClosedTicketFields,
   buildReopenedTicketFields,

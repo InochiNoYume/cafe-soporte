@@ -36,11 +36,20 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Audit dashboard dependencies (diagnostic)
-        run: npm audit --prefix web --json > /tmp/dashboard-audit.json || true; cat /tmp/dashboard-audit.json
+      - name: Refresh dashboard lockfile with patched Vite
+        run: npm install --prefix web --package-lock-only --ignore-scripts
 
       - name: Install dashboard test dependencies
         run: npm ci --prefix web
+
+      - name: Upload refreshed dashboard lockfile
+        if: matrix.node-version == 24
+        uses: actions/upload-artifact@v6
+        with:
+          name: dashboard-lockfile
+          path: web/package-lock.json
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Check bot entry point
         run: node --check index.js

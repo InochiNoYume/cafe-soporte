@@ -1464,7 +1464,7 @@ async function transcriptAttachments(channel, client) {
  * Only meaningful while the ticket is still open (reopened, not re-closed) — a
  * closed ticket already has a complete transcript. The caller gates on that.
  *
- * @returns {Promise<string|null>} the transcript URL, or null
+ * @returns {Promise<{transcriptUrl:string|null,transcriptFile:import('discord.js').AttachmentBuilder|null}>}
  */
 async function captureFinalTranscript(client, channel, ticket, deleter) {
   const cfg = client.config.closeOption ?? {};
@@ -1472,7 +1472,7 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
     // No transcript wanted, but the row must still be closed: an "open" row for a
     // deleted channel counts against the creator's maxTicketOpened forever.
     await db.closeTicket(channel.id, deleter?.id ?? client.user.id, ticket.close_reason ?? null, null);
-    return null;
+    return { transcriptUrl: null, transcriptFile: null };
   }
 
   // Treat the delete as the close moment (the ticket is still open here), so the
@@ -1542,9 +1542,9 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
     transcriptFile = buildTranscriptFile(client, ticket, transcriptHtml);
   }
 
-  // The delete-confirm handler posts one complete deletion log, regardless of transcript availability.
-
-  return transcriptUrl;
+  // Return the file as well as the hosted URL: without this, deletion logs
+  // silently discarded the generated HTML fallback when MSK hosting was off.
+  return { transcriptUrl, transcriptFile };
 }
 
 // Discord API error code for a channel that no longer exists.

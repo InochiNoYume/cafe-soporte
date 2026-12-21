@@ -17,7 +17,7 @@ const path = require('path');
 const { randomUUID } = require('crypto');
 const { ASSETS_DIR, resolvePanelAsset } = require('./assetResolver');
 const db = require('../database');
-const { generateTranscript } = require('./transcript');
+const { generateTranscript, fetchAllMessages } = require('./transcript');
 const { uploadTranscript, isMskConfigured } = require('./mskApi');
 const {
   ticketOpenedEmbed,
@@ -1344,15 +1344,9 @@ async function collectAttachments(channel, client) {
   try {
     const attachments = [];
     let totalBytes = 0;
-    let lastId;
+    const messages = await fetchAllMessages(channel);
 
-    while (true) {
-      const options = { limit: 100 };
-      if (lastId) options.before = lastId;
-      const batch = await channel.messages.fetch(options);
-      if (batch.size === 0) break;
-
-      for (const msg of batch.values()) {
+      for (const msg of messages) {
         for (const att of msg.attachments.values()) {
           // Skip types the server would reject — keeps the upload from failing
           // wholesale over one unsupported file (it falls back to the Discord
@@ -1387,10 +1381,6 @@ async function collectAttachments(channel, client) {
         }
       }
 
-      lastId = batch.last().id;
-      if (batch.size < 100) break;
-    }
-
     return attachments;
   } catch (err) {
     client.logger?.warn(`[collectAttachments] Error: ${err.message}`);
@@ -1413,18 +1403,7 @@ const INLINE_ATTACHMENT_BUDGET_BYTES = 5 * 1024 * 1024;
 async function collectInlineImages(channel, client) {
   const inlineFiles = new Map();
   try {
-    const messages = [];
-    let lastId;
-    while (true) {
-      const options = { limit: 100 };
-      if (lastId) options.before = lastId;
-      const batch = await channel.messages.fetch(options);
-      if (batch.size === 0) break;
-      messages.push(...batch.values());
-      lastId = batch.last().id;
-      if (batch.size < 100) break;
-    }
-    messages.reverse();
+    const messages = await fetchAllMessages(channel);
 
     let totalBytes = 0;
     for (const msg of messages) {

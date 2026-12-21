@@ -38,22 +38,23 @@ test('channel topic uses the translated claim label', async () => {
   assert.doesNotMatch(channel.state.topic, /Claimed by/);
 });
 
-test('claiming adds a translated field to the opening message', async () => {
+test('claiming updates the persistent assignee field', async () => {
   const channel = makeChannel([]);
   await refreshTicketMessage(channel, true, { priority: 'medium' }, { claimedBy: '123' }, makeClient(pl));
   const fields = channel.state.edited.embeds[0].toJSON().fields;
-  assert.deepEqual(fields.map(f => f.name), ['🙋 Przejęte przez']);
+  assert.deepEqual(fields, [{ name: 'Encargado', value: '<@123>', inline: true }]);
 });
 
-test('refresh replaces a legacy English field instead of duplicating it', async () => {
+test('refresh replaces a legacy English claim field with the assignee field', async () => {
   const channel = makeChannel([{ name: '🙋 Claimed by', value: '<@1>', inline: true }]);
   await refreshTicketMessage(channel, true, { priority: 'medium' }, { claimedBy: '123' }, makeClient(pl));
   const fields = channel.state.edited.embeds[0].toJSON().fields;
-  assert.deepEqual(fields, [{ name: '🙋 Przejęte przez', value: '<@123>', inline: true }]);
+  assert.deepEqual(fields, [{ name: 'Encargado', value: '<@123>', inline: true }]);
 });
 
-test('unclaiming removes the translated field', async () => {
+test('unclaiming keeps the assignee field and marks the ticket unassigned', async () => {
   const channel = makeChannel([{ name: '🙋 Przejęte przez', value: '<@123>', inline: true }]);
   await refreshTicketMessage(channel, false, { priority: 'medium' }, { claimedBy: null }, makeClient(pl));
-  assert.deepEqual(channel.state.edited.embeds[0].toJSON().fields ?? [], []);
+  const fields = channel.state.edited.embeds[0].toJSON().fields ?? [];
+  assert.deepEqual(fields, [{ name: 'Encargado', value: 'Sin asignar', inline: true }]);
 });

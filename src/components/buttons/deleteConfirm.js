@@ -1,29 +1,24 @@
 const { MessageFlags } = require('discord.js');
-const { getTicketByChannel }     = require('../../database');
+const { getTicketByChannel } = require('../../database');
 const { captureFinalTranscript, withTicketActionLock } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_deleteConfirm',
 
   async execute(client, interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
-
-    // The button only ever appears in ticket channels, but never delete a
-    // channel the bot does not know as a ticket.
     if (!(await getTicketByChannel(interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.notATicket'));
     }
 
-    await interaction.reply({ content: client.t('messages.deletingChannel'), flags: MessageFlags.Ephemeral }).catch(() => null);
-
+    await interaction.editReply(client.t('messages.deletingChannel'));
     try {
       await withTicketActionLock(interaction.channelId, 'delete', async () => {
         const ticket = await getTicketByChannel(interaction.channelId);
         if (!ticket) throw new Error(client.t('messages.notATicket'));
-        // A reopened ticket needs a fresh transcript before deletion. A closed
-        // ticket already has its final close-time transcript.
         if (ticket.status === 'open') {
           await captureFinalTranscript(client, interaction.channel, ticket, interaction.user);
         }
@@ -32,10 +27,8 @@ module.exports = {
       });
     } catch (err) {
       client.logger.error('[Delete] Failed to delete ticket:', err);
-      await interaction.followUp({
-        content: 'No se pudo eliminar el ticket. No se ha confirmado la eliminación; revisa los permisos del bot e inténtalo de nuevo.',
-        flags: MessageFlags.Ephemeral,
-      }).catch(() => null);
+      await interaction.editReply('No se pudo eliminar el ticket. No se ha confirmado la eliminación; revisa los permisos del bot e inténtalo de nuevo.')
+        .catch(() => null);
     }
   },
 };

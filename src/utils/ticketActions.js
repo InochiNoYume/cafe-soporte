@@ -59,7 +59,7 @@ async function findTicketMainMessage(channel, client) {
   try {
     // Fast path: the main summary is normally among the latest messages.
     // Check the in-memory cache first, then fetch only the newest page.
-    const cached = channel.messages.cache.find(isMainMessage);
+    const cached = channel.messages.cache?.find(isMainMessage);
     if (cached) return cached;
 
     const latest = await channel.messages.fetch({ limit: 100 });
@@ -453,7 +453,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
       ? Promise.resolve(guild.members.cache.get(ownerId) ?? guild.members.fetch(ownerId).catch(() => null))
       : Promise.resolve(null),
     Promise.all(adminIds.map(id =>
-      Promise.resolve(guild.members.cache.get(id) ?? guild.members.fetch(id).catch(() => null))
+      Promise.resolve(guild.members.cache?.get(id) ?? guild.members.fetch(id).catch(() => null))
     )),
   ]);
 
@@ -1695,7 +1695,7 @@ async function getStaffMemberOverwriteIds(client, channel, ticket) {
     !overwrite.allow?.toArray?.().includes('ViewChannel')
   );
   const members = await Promise.all(candidates.map(overwrite =>
-    Promise.resolve(channel.guild.members.cache.get(overwrite.id)
+    Promise.resolve(channel.guild.members.cache?.get(overwrite.id)
       ?? channel.guild.members.fetch(overwrite.id).catch(() => null))
   ));
   return candidates.filter((overwrite, index) => {

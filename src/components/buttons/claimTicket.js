@@ -26,14 +26,18 @@ module.exports = {
       });
     }
 
-    // Reply immediately with rate-limit warning
-    await interaction.reply(
-      client.t('messages.ticketClaimed', { user: `<@${interaction.user.id}>` }) + client.t('messages.topicUpdateWarning')
-    );
-
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
 
-    await performClaim(client, channel, ticket, interaction.user.id);
+    try {
+      await performClaim(client, channel, ticket, interaction.user.id);
+      await interaction.editReply(
+        client.t('messages.ticketClaimed', { user: `<@${interaction.user.id}>` })
+      );
+    } catch (error) {
+      client.logger.error(`[Claim] ${error.message}`);
+      await interaction.editReply(`No se pudo reclamar el ticket: ${error.message}`);
+    }
   },
 };

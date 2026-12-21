@@ -11,7 +11,7 @@ const { parseColor } = require('../utils/embeds');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('broadcast')
-    .setDescription('[STAFF] Envía un aviso a los tickets abiertos.')
+    .setDescription('[STAFF/SUPERVISOR] Envía un aviso a los tickets abiertos.')
     .addStringOption(opt =>
       opt
         .setName('message')

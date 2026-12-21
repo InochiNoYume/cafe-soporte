@@ -58,7 +58,7 @@ module.exports = {
 
       const embed = new EmbedBuilder()
         .setTitle(client.t('embeds.staffNotes.title', { count: String(ticket.id) }))
-        .setColor(0x5865f2)
+        .setColor(parseInt(String(client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
         .setTimestamp();
 
       for (const note of selected) {

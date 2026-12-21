@@ -34,14 +34,15 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.renameEmpty'), flags: MessageFlags.Ephemeral });
     }
 
-    // Reply first — setName can be slow due to Discord rate-limits (2/10min per channel)
-    await interaction.reply(
-      client.t('messages.ticketRenamed', { name: newName }) +
-      '\n> ⚠️ Discord limita los cambios de nombre a 2 cada 10 minutos; el nuevo nombre aparecerá en breve.'
-    );
-
-    await interaction.channel.setName(newName).catch(err => {
+    try {
+      await interaction.channel.setName(newName);
+      return interaction.reply(client.t('messages.ticketRenamed', { name: newName }));
+    } catch (err) {
       client.logger.warn(`[Rename] Could not rename channel: ${err.message}`);
-    });
+      return interaction.reply({
+        content: 'No se pudo cambiar el nombre del canal. Comprueba los permisos del bot o inténtalo más tarde.',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
   },
 };

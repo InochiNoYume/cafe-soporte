@@ -1,62 +1,56 @@
-![Discord Ticketbot](assets/msk-ticket-bot-banner.png)
+# Café Soporte
 
-<div align="center">
+Bot de atención mediante tickets privados para Discord, basado en Discord.js v14 y SQLite.
 
-# 🎫 Discord Ticket Bot
+## Estado del proyecto
 
-[![Version](https://img.shields.io/github/v/release/MSK-Scripts/discord_ticketbot?style=flat-square&label=Version&color=5eb131)](https://github.com/MSK-Scripts/discord_ticketbot/releases)
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%203.0-blueviolet?style=flat-square)](LICENSE.md)
-[![Node.js](https://img.shields.io/badge/Node.js-v24%2B-339933?style=flat-square&logo=node.js)](https://nodejs.org)
-[![Discord.js](https://img.shields.io/badge/Discord.js-v14-5865F2?style=flat-square&logo=discord)](https://discord.js.org)
-[![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/MSK-Scripts/discord_ticketbot/pkgs/container/discord_ticketbot)
-[![Documentation](https://img.shields.io/badge/Docs-docu.msk--scripts.de-5eb131?style=flat-square)](https://docu.msk-scripts.de/discord/discord_ticketbot/getting-started/)
+- Ejecución prevista en **X Systems** con **Node.js 24**.
+- Inicio mediante `npm start`.
+- Base de datos local SQLite.
+- Una sola categoría compartida para todos los tickets.
+- Configuración mediante variables de entorno; no requiere dashboard web.
+- La PR de desarrollo permanece separada de `main` hasta completar las pruebas.
 
-**Self-hosted Discord ticket bot with HTML transcripts, a web dashboard and 8 languages.**
+## Funcionalidades
 
-English · [Deutsch](README_GER.md) · [Website](https://www.msk-scripts.de/ticketbot)
+- Panel de apertura y formularios por tipo de ticket.
+- Resumen persistente con creador, encargado, estado, tipo y respuestas.
+- Reclamar, liberar, transferir, cambiar tipo y prioridad.
+- Bloquear/desbloquear conversaciones.
+- Notas internas y gestión de participantes.
+- Cierre, reapertura y transcripciones HTML.
+- Valoraciones por mensaje directo y publicación en un canal.
+- Banners independientes para panel, ticket abierto y ticket cerrado.
+- Registros configurables.
 
-</div>
+## Instalación en X Systems
 
-A complete ticket system for your Discord server: ticket types with their own staff and questions, claiming, priorities, locking, auto-close, ratings, canned responses and self-contained HTML transcripts. It is a plain Discord bot built on Discord.js v14. All it needs is Node.js or Docker and a bot token; no game server, no framework, no telemetry.
+1. Selecciona **Node.js 24** como runtime.
+2. Instala las dependencias con `npm install` si el panel no lo hace automáticamente.
+3. Copia las variables de `.env.example` a la sección **Environment**.
+4. Configura como mínimo `TOKEN`, `CLIENT_ID`, `GUILD_ID`, `TICKETS_CATEGORY_ID` y `OPEN_TICKET_CHANNEL_ID`.
+5. Añade los IDs de los roles de atención y revisa los tipos de ticket en `config/config.example.jsonc`.
+6. Inicia el proceso con `npm start`.
 
-Data stays with you in a local SQLite file, or in your own MySQL, MariaDB or PostgreSQL database. An optional web dashboard lets your team handle tickets, edit the configuration and control the bot in the browser. Hosted transcript links and fully hosted bots are available through the optional [MSK transcript service](docs/setup-en.md).
+No publiques el token del bot ni claves privadas. Los IDs de Discord no son secretos.
 
-## Quick start
+## Configuración
 
-```bash
-mkdir -p ticketbot/config ticketbot/data && cd ticketbot
-sudo chown -R 1000:1000 config data
-curl -O https://raw.githubusercontent.com/MSK-Scripts/discord_ticketbot/main/docker-compose.yml
-# create .env with TOKEN, CLIENT_ID and GUILD_ID, then:
-docker compose up -d
-```
+La referencia principal es [`.env.example`](.env.example). La guía en español está en [`docs/CUSTOMIZACION-ES.md`](docs/CUSTOMIZACION-ES.md).
 
-The first start writes `config/config.jsonc` and lists every placeholder you still have to fill in. Restart, then run `/setup` on your server to post the ticket panel. Without Docker: `npm install`, copy `.env.example` and `config/config.example.jsonc`, `npm start`. Details in [Installation](docs/installation-en.md).
+- `TICKETS_CATEGORY_ID`: categoría única donde permanecen todos los tickets, incluso al cambiar su tipo, cerrarlos o reabrirlos.
+- `STAFF_ROLE_IDS` y las variables `TICKET_TYPE_<TIPO>_...`: acceso del equipo según el tipo.
+- `LOGS_ENABLED` y `LOGS_CHANNEL_ID`: registros.
+- `RATING_ENABLED` y `RATINGS_CHANNEL_ID`: valoraciones.
+- `CAFE_PANEL_BANNER_URL`, `CAFE_TICKET_OPEN_BANNER_URL` y `CAFE_TICKET_CLOSED_BANNER_URL`: imágenes opcionales mediante enlaces HTTPS directos.
+- `CONFIG_JSON`: personalización avanzada opcional.
 
-## Documentation
+SQLite se guarda localmente. Antes de usar el bot en producción, confirma que el almacenamiento de X Systems persista entre reinicios y reinstalaciones; no asumas que el disco del contenedor es permanente.
 
-| Topic | Where |
-|---|---|
-| Features, slash commands and buttons | [docs/features-en.md](docs/features-en.md) |
-| Installation, database, systemd, updating | [docs/installation-en.md](docs/installation-en.md) |
-| Guía de instalación en Pterodactyl | [docs/INSTALACION-PTERODACTYL-ES.md](docs/INSTALACION-PTERODACTYL-ES.md) |
-| Personalización en español | [docs/CUSTOMIZACION-ES.md](docs/CUSTOMIZACION-ES.md) |
-| Configuration reference | [docs/configuration-en.md](docs/configuration-en.md) |
-| Web dashboard | [docs/dashboard-en.md](docs/dashboard-en.md) |
-| Transcript service, tiers, custom domain, hosted bots | [docs/setup-en.md](docs/setup-en.md) |
-| Project layout and database schema | [docs/development-en.md](docs/development-en.md) |
-| Changes per version | [CHANGELOG.md](CHANGELOG.md) |
-| Full guide with screenshots | [docu.msk-scripts.de](https://docu.msk-scripts.de/discord/discord_ticketbot/getting-started/) |
+## Pruebas
 
-## Help and contributing
+Ejecuta `npm test` para la suite automatizada. Las pruebas automatizadas no sustituyen las pruebas reales de permisos, roles, canales, mensajes directos y persistencia en un servidor de Discord.
 
-- Questions and support: [Discord](https://discord.gg/5hHSBRHvJE)
-- Bugs and feature requests: [GitHub Issues](https://github.com/MSK-Scripts/discord_ticketbot/issues)
-- Security issues, please report privately: [SECURITY.md](SECURITY.md)
-- Pull requests and new languages are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md)
+## Licencia y atribución
 
-## License
-
-AGPL-3.0-only, see [LICENSE.md](LICENSE.md). Anyone who distributes or hosts a modified version must publish its source under the same license.
-
-One additional term under Section 7(b): the notice identifying the software as MSK Ticket Bot has to stay visible to the people using the bot. Servers with an active Premium or Premium+ subscription are exempt. The exact wording is in [NOTICE](NOTICE).
+Consulta [`LICENSE.md`](LICENSE.md) y [`NOTICE`](NOTICE). El NOTICE contiene condiciones adicionales de atribución para el software derivado; no elimines ni ocultes los avisos exigidos. La atribución correspondiente también se conserva en la interfaz de Discord mientras esas condiciones sean aplicables.

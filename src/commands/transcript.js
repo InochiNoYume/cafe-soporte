@@ -24,7 +24,7 @@ module.exports = {
       await interaction.editReply({ content: client.t('messages.transcriptCreated'), files: [file] });
     } catch (err) {
       client.logger.error('[Transcript] Error:', err);
-      await interaction.editReply('❌ Fehler beim Erstellen des Transcripts.');
+      await interaction.editReply('❌ No se pudo generar la transcripción. Inténtalo nuevamente.');
     }
   },
 };

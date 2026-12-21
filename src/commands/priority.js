@@ -33,24 +33,29 @@ module.exports = {
     }
 
     const priority = interaction.options.getString('level');
-    const updated = await withTicketActionLock(channel.id, 'priority change', async () => {
-      const fresh = await getTicketByChannel(interaction.channelId);
-      if (!fresh) throw new Error(client.t('messages.notATicket'));
-      if (fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-      if (fresh.priority === priority) {
-        throw new Error(client.t('messages.priorityAlreadySet', { priority: client.t(`priorities.${priority}`) }));
-      }
+    try {
+      const updated = await withTicketActionLock(channel.id, 'priority change', async () => {
+        const fresh = await getTicketByChannel(interaction.channelId);
+        if (!fresh) throw new Error(client.t('messages.notATicket'));
+        if (fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+        if (fresh.priority === priority) {
+          throw new Error(client.t('messages.priorityAlreadySet', { priority: client.t(`priorities.${priority}`) }));
+        }
 
-      await setPriority(interaction.channelId, priority);
-      const next = { ...fresh, priority };
-      await updateChannelTopic(channel, fresh, { priority, claimedBy: fresh.claimed_by ?? null }, client);
-      await refreshTicketMessage(channel, !!fresh.claimed_by, next, { priority, claimedBy: fresh.claimed_by ?? null }, client);
-      return next;
-    });
+        await setPriority(interaction.channelId, priority);
+        const next = { ...fresh, priority };
+        await updateChannelTopic(channel, next, { priority, claimedBy: fresh.claimed_by ?? null }, client);
+        await refreshTicketMessage(channel, !!fresh.claimed_by, next, { priority, claimedBy: fresh.claimed_by ?? null }, client);
+        return next;
+      });
 
-    const label = client.t(`priorities.${updated.priority}`);
-    return interaction.editReply(
-      client.t('messages.priorityChanged', { priority: label }) + client.t('messages.topicUpdateWarning')
-    );
+      const label = client.t(`priorities.${updated.priority}`);
+      return interaction.editReply(
+        client.t('messages.priorityChanged', { priority: label }) + client.t('messages.topicUpdateWarning')
+      );
+    } catch (error) {
+      client.logger.error(`[Priority] ${error.stack ?? error.message}`);
+      return interaction.editReply(`No se pudo cambiar la prioridad: ${error.message}`).catch(() => null);
+    }
   },
 };

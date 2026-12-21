@@ -13,14 +13,14 @@ module.exports = {
   async execute(client, interaction) {
     const ticket = await getTicketByChannel(interaction.channelId);
     if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.notATicket'));
     }
     if (ticket.status !== 'open') {
-      return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
     }
 
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });

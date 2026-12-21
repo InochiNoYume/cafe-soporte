@@ -43,7 +43,7 @@ module.exports = {
 
       await setPriority(interaction.channelId, priority);
       const next = { ...fresh, priority };
-      updateChannelTopic(channel, fresh, { priority, claimedBy: fresh.claimed_by ?? null }, client);
+      await updateChannelTopic(channel, fresh, { priority, claimedBy: fresh.claimed_by ?? null }, client);
       await refreshTicketMessage(channel, !!fresh.claimed_by, next, { priority, claimedBy: fresh.claimed_by ?? null }, client);
       return next;
     });

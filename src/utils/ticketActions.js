@@ -1509,7 +1509,7 @@ async function getStaffMemberOverwriteIds(client, channel, ticket) {
     if (overwrite.type !== OverwriteType.Member) continue;
     if ([ticket.creator_id, client.user.id, client.ownerUserId].includes(overwrite.id)) continue;
     const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
-    if (member && client.isStaff(member, type)) ids.push(overwrite.id);
+    if (member && !client.isSupervisor?.(member) && client.isStaff(member, type)) ids.push(overwrite.id);
   }
   return ids;
 }
@@ -1535,7 +1535,7 @@ async function restoreOverwrites(channel, snapshots) {
  */
 async function applyClaimPermissions(client, channel, ticket, staffId) {
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(ticket), client.config)
-    .filter(id => channel.guild.roles.cache.has(id));
+    .filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
   const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, ticket);
   const ids = [...new Set([...roleIds, ...staffMemberIds, staffId])];
   const snapshots = ids.map(id => captureOverwrite(channel, id));
@@ -1587,7 +1587,7 @@ async function applyClaimPermissions(client, channel, ticket, staffId) {
 /** Restore staff visibility as read-only and remove the assignee exception. */
 async function applyUnclaimPermissions(client, channel, ticket) {
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(ticket), client.config)
-    .filter(id => channel.guild.roles.cache.has(id));
+    .filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
   const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, ticket);
   const ids = [...new Set([...roleIds, ...staffMemberIds, ticket.claimed_by].filter(Boolean))];
   const snapshots = ids.map(id => captureOverwrite(channel, id));
@@ -1648,7 +1648,7 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId) {
   if (fresh.claimed_by === newStaffId) throw new Error('Ese miembro ya es el encargado.');
 
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(fresh), client.config)
-    .filter(id => channel.guild.roles.cache.has(id));
+    .filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
   const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, fresh);
   const touchedIds = [...new Set([...roleIds, ...staffMemberIds, fresh.claimed_by, newStaffId])];
   const snapshots = touchedIds.map(id => captureOverwrite(channel, id));

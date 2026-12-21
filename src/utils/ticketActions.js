@@ -781,9 +781,11 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   //      "ticket-max"    → "closed-ticket-max"
   const baseName   = channel.name.replace(/^[🟢🟡🟠🔴]-?/, '');
   const closedName = `closed-${baseName}`.substring(0, 100);
-  channel.setName(closedName).catch(err =>
+  await channel.setName(closedName).catch(err =>
     client.logger.warn(`[performClose] setName failed: ${err.message}`)
   );
+
+  return updatedTicket;
 }
 
 // ─── Reopen ─────────────────────────────────────────────────────────────────────

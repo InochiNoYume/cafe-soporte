@@ -419,6 +419,46 @@ function inspectConfig(config) {
       if (t.requiredRoles !== undefined && !Array.isArray(t.requiredRoles)) {
         fatal.push(`ticketTypes[${i}].requiredRoles must be an array.`);
       }
+      if (t.askQuestions !== undefined && typeof t.askQuestions !== 'boolean') {
+        fatal.push(`ticketTypes[${i}].askQuestions must be a boolean.`);
+      }
+      if (t.questions !== undefined && !Array.isArray(t.questions)) {
+        fatal.push(`ticketTypes[${i}].questions must be an array.`);
+      } else if (Array.isArray(t.questions)) {
+        if (t.questions.length > 5) {
+          fatal.push(`ticketTypes[${i}].questions cannot contain more than 5 entries (Discord modal limit).`);
+        }
+        t.questions.forEach((q, questionIndex) => {
+          const prefix = `ticketTypes[${i}].questions[${questionIndex}]`;
+          if (!q || typeof q !== 'object' || Array.isArray(q)) {
+            fatal.push(`${prefix} must be an object.`);
+            return;
+          }
+          if (typeof q.label !== 'string' || !q.label.trim() || q.label.length > 45) {
+            fatal.push(`${prefix}.label must contain 1–45 characters.`);
+          }
+          if (q.placeholder !== undefined && (typeof q.placeholder !== 'string' || q.placeholder.length > 100)) {
+            fatal.push(`${prefix}.placeholder must be a string of at most 100 characters.`);
+          }
+          if (q.style !== undefined && !['SHORT', 'PARAGRAPH'].includes(q.style)) {
+            fatal.push(`${prefix}.style must be SHORT or PARAGRAPH.`);
+          }
+          if (q.required !== undefined && typeof q.required !== 'boolean') {
+            fatal.push(`${prefix}.required must be a boolean.`);
+          }
+          const minLength = q.minLength ?? 0;
+          const maxLength = q.maxLength ?? 500;
+          if (!Number.isInteger(minLength) || minLength < 0 || minLength > 1024) {
+            fatal.push(`${prefix}.minLength must be an integer from 0 to 1024.`);
+          }
+          if (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > 1024) {
+            fatal.push(`${prefix}.maxLength must be an integer from 1 to 1024.`);
+          }
+          if (Number.isInteger(minLength) && Number.isInteger(maxLength) && minLength > maxLength) {
+            fatal.push(`${prefix}.minLength cannot exceed maxLength.`);
+          }
+        });
+      }
     });
   }
 

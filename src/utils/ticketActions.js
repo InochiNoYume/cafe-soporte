@@ -1364,7 +1364,6 @@ async function transcriptAttachments(channel, client) {
   // Embed image attachments that could not be uploaded (tier budget, unsupported
   // type, or a transient fetch failure) so a failed host upload still yields a
   // useful standalone HTML fallback rather than expiring CDN image links.
-  const inlineImages = await collectInlineImages(channel, client);
   const attachmentUrls = await collectInlineImages(channel, client);
   for (const item of attachments) attachmentUrls.set(item.discordId, `attachments/${item.id}.${item.ext}`);
   return { attachments, attachmentUrls };

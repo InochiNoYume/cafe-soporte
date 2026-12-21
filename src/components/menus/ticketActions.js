@@ -13,7 +13,7 @@ module.exports = {
 
     const action = interaction.values?.[0];
     const isStaff = await client.isStaffIn(interaction.member, interaction.channelId);
-    if (!isStaff) {
+    if (!canUseTicketAction(client, ticket, action, isStaff)) {
       return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
     }
 
@@ -126,3 +126,19 @@ module.exports = {
     return interaction.reply({ content: 'Acción no reconocida.', flags: MessageFlags.Ephemeral });
   },
 };
+
+/** Allow the configured non-staff close/reopen flow, while keeping every
+ * administrative ticket action restricted to staff. */
+function canUseTicketAction(client, ticket, action, isStaff) {
+  if (isStaff) return true;
+  if (action === 'close') {
+    return ticket.status === 'open' && client.config.closeOption?.whoCanCloseTicket === 'EVERYONE';
+  }
+  if (action === 'reopen') {
+    return ticket.status === 'closed' &&
+      (client.config.reopenOption?.whoCanReopen ?? 'STAFFONLY') === 'EVERYONE';
+  }
+  return false;
+}
+
+module.exports.canUseTicketAction = canUseTicketAction;

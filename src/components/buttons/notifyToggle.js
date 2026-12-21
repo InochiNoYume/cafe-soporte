@@ -42,7 +42,12 @@ module.exports = {
       const newRow = new ActionRowBuilder().addComponents(
         buildNotifyButton(newValue === 1, client)
       );
-      await interaction.editReply({ components: [newRow] });
+      // The notification control now shares the original ticket message with
+      // the staff action menu. Preserve every other component row when toggled.
+      const existingRows = (interaction.message?.components ?? [])
+        .filter(row => !row.components?.some(component => component.customId === 'tb_notifyToggle'))
+        .map(row => ActionRowBuilder.from(row));
+      await interaction.editReply({ components: [...existingRows, newRow] });
     } catch (error) {
       client.logger.error(`[NotifyToggle] ${error.message}`);
       await interaction.followUp({

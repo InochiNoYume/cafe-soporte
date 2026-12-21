@@ -17,14 +17,15 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
     }
 
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const targetUser = interaction.options.getUser('user');
 
     if (targetUser) {
       const stats = await getUserStats(targetUser.id, interaction.guildId);
-      return interaction.reply({ embeds: [userStatsEmbed(client, targetUser, stats)] });
+      return interaction.editReply({ embeds: [userStatsEmbed(client, targetUser, stats)] });
     }
 
     const stats = await getStats(interaction.guildId);
-    return interaction.reply({ embeds: [statsEmbed(client, stats)] });
+    return interaction.editReply({ embeds: [statsEmbed(client, stats)] });
   },
 };

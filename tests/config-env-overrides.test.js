@@ -12,6 +12,8 @@ const base = () => ({
   rolesWhoCanNotCreateTickets: [],
   roleToPingWhenOpenedId: [],
   ratingSystem: { ratingsChannelId: 'old-ratings', commentRoles: [] },
+  ticketCategoryId: '',
+  status: { enabled: true, dynamic: true, dynamicInterval: 5, text: 'old', dynamicText: 'old {open}', type: 'WATCHING', status: 'online', url: '' },
   claimOption: { categoryWhenClaimed: '' },
   closeOption: { closeTicketCategoryId: '' },
   ticketTypes: [
@@ -31,14 +33,12 @@ test('environment overrides scalar channel and category IDs', () => {
     OPEN_TICKET_CHANNEL_ID: ID_A,
     LOGS_CHANNEL_ID: ID_B,
     RATINGS_CHANNEL_ID: ID_A,
-    CLAIMED_CATEGORY_ID: ID_B,
-    CLOSED_CATEGORY_ID: ID_A,
+    TICKETS_CATEGORY_ID: ID_B,
   });
   assert.equal(config.openTicketChannelId, ID_A);
   assert.equal(config.logsChannelId, ID_B);
   assert.equal(config.ratingSystem.ratingsChannelId, ID_A);
-  assert.equal(config.claimOption.categoryWhenClaimed, ID_B);
-  assert.equal(config.closeOption.closeTicketCategoryId, ID_A);
+  assert.equal(config.ticketCategoryId, ID_B);
 });
 
 test('environment overrides global and per-type role lists', () => {
@@ -105,12 +105,27 @@ test('loadConfig uses repository defaults plus environment without config.jsonc'
   const config = loadConfig({
     OPEN_TICKET_CHANNEL_ID: ID_A,
     STAFF_ROLE_IDS: ID_B,
-    TICKET_TYPE_SUPPORT_CATEGORY_ID: ID_A,
+    BOT_PRESENCE_ENABLED: 'false',
+    BOT_PRESENCE_DYNAMIC: 'true',
+    BOT_PRESENCE_TEXT: 'Atendiendo',
+    BOT_PRESENCE_TYPE: 'PLAYING',
+    BOT_PRESENCE_STATUS: 'dnd',
+    BOT_PRESENCE_INTERVAL_MINUTES: '7',
     CONFIG_JSON: JSON.stringify({ mainColor: '#123456', closeOption: { dmUser: false } }),
   });
   assert.equal(config.openTicketChannelId, ID_A);
   assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, [ID_B]);
-  assert.equal(config.ticketTypes.find(type => type.codeName === 'support').categoryId, ID_A);
+  assert.equal(config.status.enabled, false);
+  assert.equal(config.status.dynamic, true);
+  assert.equal(config.status.text, 'Atendiendo');
+  assert.equal(config.status.type, 'PLAYING');
+  assert.equal(config.status.status, 'dnd');
+  assert.equal(config.status.dynamicInterval, 7);
   assert.equal(config.mainColor, '#123456');
   assert.equal(config.closeOption.dmUser, false);
+});
+
+test('presence ENV rejects invalid boolean and interval values', () => {
+  assert.throws(() => applyEnvironmentOverrides(base(), { BOT_PRESENCE_ENABLED: 'yes' }), /true o false/);
+  assert.throws(() => applyEnvironmentOverrides(base(), { BOT_PRESENCE_INTERVAL_MINUTES: '0' }), /entre 1 y 1440/);
 });

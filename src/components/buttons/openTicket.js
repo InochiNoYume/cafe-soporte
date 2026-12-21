@@ -32,18 +32,14 @@ module.exports = {
     // handler still runs the full check on the picked type.
     const openable = cfg.ticketTypes.filter(t => t.enabled !== false && !getTypeAccessRefusal(interaction.member, t));
 
-    // ── Guard checks ──────────────────────────────────────────────────────────
-    // With one type, check it right away; with several, the type-specific
-    // checks run once a type is picked. With none left, checking the first
-    // configured type yields its type refusal (after blacklist and blocked
-    // roles, which take precedence).
-    const checkType = openable.length === 1 ? openable[0]
-                    : openable.length === 0 ? cfg.ticketTypes.find(t => t.enabled !== false) ?? null
-                    : null;
-    const refusal   = await getOpenRefusal(client, interaction.member, checkType)
-                   ?? (openable.length === 0 ? { key: 'messages.noAccessToType' } : null);
-    if (refusal) {
-      return interaction.reply({ content: refusalText(client, refusal), flags: MessageFlags.Ephemeral });
+    // If every type is unavailable, preserve the global refusal order
+    // (blacklist / blocked roles before type-specific access).
+    if (openable.length === 0) {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const checkType = cfg.ticketTypes.find(type => type.enabled !== false) ?? null;
+      const refusal = await getOpenRefusal(client, interaction.member, checkType)
+        ?? { key: 'messages.noAccessToType' };
+      return interaction.editReply(refusalText(client, refusal));
     }
 
     // ── Multiple types → ephemeral select menu ────────────────────────────────

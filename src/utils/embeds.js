@@ -115,7 +115,7 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
       // Discord limits: field name 256, value 1024 characters. A longer question
       // maxLength in the config made addFields throw after the channel existed.
       if (answers[i]) {
-        embed.addFields({ name: String(q.label).slice(0, 256), value: answers[i].slice(0, 1024), inline: false });
+        embed.addFields({ name: String(q.label).slice(0, 256), value: answers[i], inline: false });
       }
     });
   }

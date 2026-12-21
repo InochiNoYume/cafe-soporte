@@ -11,6 +11,8 @@ test('only configured IDs can use bot admin commands', () => {
   assert.equal(client.isAdminUser({ id: client.ownerUserId }), true);
   assert.equal(client.isAdminUser({ id: '222222222222222222' }), true);
   assert.equal(client.isAdminUser({ id: '333333333333333333' }), false);
+  assert.equal(client.isStaff({ id: '222222222222222222' }), true);
+  assert.equal(client.isAnyStaff({ id: '222222222222222222' }), true);
 });
 
 test('the configured owner can use staff functions without server roles', () => {

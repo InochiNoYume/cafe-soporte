@@ -108,6 +108,10 @@ class TicketClient extends Client {
     this.logger = logger;
     this.config = null;
     this.db     = null;
+    // Privileged identities are explicit environment allowlists.
+    this.ownerUserId = String(process.env.BOT_OWNER_ID || '').trim();
+    this.adminUserIds = new Set(String(process.env.ADMIN_USER_IDS || '')
+      .split(',').map(id => id.trim()).filter(Boolean));
     this.locale = null;
 
     /** @type {string[]} Environment settings still required before tickets can open. */
@@ -227,8 +231,20 @@ class TicketClient extends Client {
    * @param {object|null} ticketType  Optional ticket type config entry
    * @returns {boolean}
    */
+  isOwner(member) {
+    const userId = member?.user?.id || member?.id;
+    return Boolean(this.ownerUserId && userId === this.ownerUserId);
+  }
+
+  /** Only IDs listed in ADMIN_USER_IDS, plus the configured owner, are bot admins. */
+  isAdminUser(user) {
+    const userId = user?.user?.id || user?.id;
+    return Boolean(userId && (this.isOwner(user) || this.adminUserIds.has(userId)));
+  }
+
   isStaff(member, ticketType = null) {
     if (!member) return false;
+    if (this.isOwner(member)) return true;
     if (member.permissions.has('Administrator')) return true;
 
     const roles = (ticketType?.staffRoles?.length > 0)

@@ -1,0 +1,122 @@
+const { ActionRowBuilder, UserSelectMenuBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
+const { getTicketByChannel, setPriority, lockTicket, unlockTicket } = require('../../database');
+const { updateChannelTopic, refreshTicketMessage, editParticipantAccess } = require('../../utils/ticketActions');
+
+module.exports = {
+  customId: 'tb_ticketActions',
+
+  async execute(client, interaction) {
+    const ticket = await getTicketByChannel(interaction.channelId);
+    if (!ticket) {
+      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+    }
+
+    const action = interaction.values?.[0];
+    const isStaff = await client.isStaffIn(interaction.member, interaction.channelId);
+    if (!isStaff) {
+      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+    }
+
+    const componentIds = {
+      claim: 'tb_claim',
+      unclaim: 'tb_unclaim',
+      move: 'tb_move',
+      close: 'tb_close',
+      reopen: 'tb_reopen',
+      delete: 'tb_delete',
+    };
+    if (componentIds[action]) {
+      const component = client.components.get(componentIds[action]);
+      if (!component) {
+        return interaction.reply({ content: 'Esta acción todavía no está disponible.', flags: MessageFlags.Ephemeral });
+      }
+      return component.execute(client, interaction);
+    }
+
+    if (ticket.status !== 'open') {
+      return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
+    }
+
+    if (action?.startsWith('priority:')) {
+      const priority = action.split(':')[1];
+      if (!['low', 'medium', 'high', 'urgent'].includes(priority)) {
+        return interaction.reply({ content: 'La prioridad seleccionada no es válida.', flags: MessageFlags.Ephemeral });
+      }
+      if (ticket.priority === priority) {
+        return interaction.reply({ content: 'El ticket ya tiene esa prioridad.', flags: MessageFlags.Ephemeral });
+      }
+
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+      if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
+
+      await setPriority(ticket.channel_id, priority);
+      const updated = { ...ticket, priority };
+      updateChannelTopic(channel, updated, { priority, claimedBy: ticket.claimed_by ?? null }, client);
+      await refreshTicketMessage(channel, !!ticket.claimed_by, updated, { priority }, client);
+      return interaction.editReply(`Prioridad actualizada: ${client.t(`priorities.${priority}`)}.`);
+    }
+
+    if (action === 'lock' || action === 'unlock') {
+      const shouldLock = action === 'lock';
+      if (!!ticket.locked === shouldLock) {
+        return interaction.reply({
+          content: shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'),
+          flags: MessageFlags.Ephemeral,
+        });
+      }
+
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+      if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
+
+      await editParticipantAccess(client, channel, ticket, { SendMessages: !shouldLock });
+      if (shouldLock) await lockTicket(ticket.channel_id);
+      else await unlockTicket(ticket.channel_id);
+
+      const updated = { ...ticket, locked: shouldLock ? 1 : 0 };
+      await refreshTicketMessage(channel, !!ticket.claimed_by, updated, { locked: updated.locked }, client);
+      return interaction.editReply(shouldLock ? 'La conversación quedó bloqueada.' : 'La conversación quedó desbloqueada.');
+    }
+
+    if (action === 'note') {
+      const modal = new ModalBuilder()
+        .setCustomId('tb_ticketNoteModal')
+        .setTitle('Añadir nota interna')
+        .addComponents(
+          new ActionRowBuilder().addComponents(
+            new TextInputBuilder()
+              .setCustomId('note_content')
+              .setLabel('Nota para el equipo')
+              .setPlaceholder('Esta nota solo será visible para el staff.')
+              .setStyle(TextInputStyle.Paragraph)
+              .setRequired(true)
+              .setMaxLength(1000)
+          )
+        );
+      return interaction.showModal(modal);
+    }
+
+    if (action === 'participant:add' || action === 'participant:remove' || action === 'transfer') {
+      const isTransfer = action === 'transfer';
+      const isAdd = action === 'participant:add';
+      const customId = isTransfer ? 'tb_transferAssignee' : isAdd ? 'tb_participantAdd' : 'tb_participantRemove';
+      const menu = new UserSelectMenuBuilder()
+        .setCustomId(customId)
+        .setPlaceholder(isTransfer ? 'Selecciona al nuevo encargado' : isAdd ? 'Selecciona a quién añadir' : 'Selecciona a quién quitar')
+        .setMinValues(1)
+        .setMaxValues(1);
+      return interaction.reply({
+        content: isTransfer
+          ? 'Selecciona un miembro del equipo autorizado para recibir el ticket.'
+          : isAdd
+            ? 'Selecciona a la persona que tendrá acceso al ticket.'
+            : 'Selecciona a la persona a la que se retirará el acceso.',
+        components: [new ActionRowBuilder().addComponents(menu)],
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
+    return interaction.reply({ content: 'Acción no reconocida.', flags: MessageFlags.Ephemeral });
+  },
+};

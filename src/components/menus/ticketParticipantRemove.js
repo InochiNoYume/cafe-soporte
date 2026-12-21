@@ -19,6 +19,13 @@ module.exports = {
     if (userId === ticket.claimed_by) {
       return interaction.reply({ content: 'Transfiere o libera el ticket antes de retirar al encargado.', flags: MessageFlags.Ephemeral });
     }
+    const member = await interaction.guild.members.fetch(userId).catch(() => null);
+    if (member && client.isStaff(member, client.ticketTypeOf(ticket))) {
+      return interaction.reply({
+        content: 'No puedes retirar el acceso de un miembro del equipo mediante esta opción.',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
 
     try {
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);

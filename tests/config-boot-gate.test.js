@@ -201,3 +201,36 @@ test('enabled logs require a log channel ID', () => {
   assert.deepEqual(fatal, []);
   assert.ok(pending.some(issue => /LOGS_CHANNEL_ID/.test(issue)));
 });
+
+test('ticket types reject duplicate or unsafe code names', () => {
+  const cfg = base();
+  cfg.ticketTypes = [
+    { codeName: 'support', name: 'Support' },
+    { codeName: 'support', name: 'Duplicate' },
+  ];
+  assert.ok(inspect(cfg).fatal.some(issue => /is duplicated/.test(issue)));
+  cfg.ticketTypes[1].codeName = 'bad:type';
+  assert.ok(inspect(cfg).fatal.some(issue => /codeName must use/.test(issue)));
+});
+
+test('ticket types reject malformed display fields and colors', () => {
+  const cfg = base();
+  cfg.ticketTypes[0].name = 42;
+  cfg.ticketTypes[0].description = 12;
+  cfg.ticketTypes[0].color = 'orange';
+  cfg.ticketTypes[0].cantAccess = 'everyone';
+  const errors = inspect(cfg).fatal.join(' ');
+  assert.match(errors, /name must contain/);
+  assert.match(errors, /description must be a string/);
+  assert.match(errors, /color must be a valid hexadecimal/);
+  assert.match(errors, /cantAccess must be an array/);
+});
+
+test('close and reopen permission modes reject unknown values', () => {
+  const cfg = base();
+  cfg.closeOption.whoCanCloseTicket = 'STAFF_ONLY';
+  cfg.reopenOption = { whoCanReopen: 'ALL' };
+  const errors = inspect(cfg).fatal.join(' ');
+  assert.match(errors, /whoCanCloseTicket must be EVERYONE or STAFFONLY/);
+  assert.match(errors, /whoCanReopen must be EVERYONE or STAFFONLY/);
+});

@@ -5,7 +5,7 @@ const { withTicketActionLock } = require('../utils/ticketActions');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('add')
-    .setDescription('[STAFF] Añade a una persona al ticket.')
+    .setDescription('[STAFF/SUPERVISOR] Añade a una persona al ticket.')
     .addUserOption(opt =>
       opt.setName('user').setDescription('Persona que deseas añadir.').setRequired(true)
     ),

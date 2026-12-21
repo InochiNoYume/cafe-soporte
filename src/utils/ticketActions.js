@@ -836,8 +836,19 @@ async function performMove(client, channel, ticket, newType, movedBy) {
     }
   }
 
-  const touched = [...new Set([...oldStaffRoles, ...newStaffRoles, ...oldDenied, ...newDenied])];
+  const staffMemberIds = [];
+  for (const overwrite of channel.permissionOverwrites.cache.values()) {
+    if (overwrite.type !== OverwriteType.Member || overwrite.id === client.user.id ||
+        overwrite.id === fresh.creator_id) continue;
+    const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
+    if (member && (client.isStaff(member, oldType) || client.isStaff(member, newType))) {
+      staffMemberIds.push(overwrite.id);
+    }
+  }
+
+  const touched = [...new Set([...oldStaffRoles, ...newStaffRoles, ...oldDenied, ...newDenied, ...staffMemberIds])];
   const snapshots = touched.map(id => captureOverwrite(channel, id));
+  const oldParentId = channel.parentId ?? null;
 
   try {
     for (const roleId of oldStaffRoles.filter(id => !newStaffRoles.includes(id))) {
@@ -873,14 +884,26 @@ async function performMove(client, channel, ticket, newType, movedBy) {
       }
     }
 
+    for (const memberId of staffMemberIds) {
+      if (memberId === fresh.claimed_by) continue;
+      const member = await channel.guild.members.fetch(memberId).catch(() => null);
+      if (member && client.isStaff(member, newType)) {
+        await channel.permissionOverwrites.edit(memberId, fresh.claimed_by
+          ? { ViewChannel: false, SendMessages: false, SendMessagesInThreads: false }
+          : { ViewChannel: true, SendMessages: false, SendMessagesInThreads: false });
+      } else if (channel.permissionOverwrites.cache.has(memberId)) {
+        await channel.permissionOverwrites.delete(memberId);
+      }
+    }
+
     if (newType.categoryId) {
       await channel.setParent(newType.categoryId, { lockPermissions: false });
     }
     await db.setType(channel.id, newType.codeName);
   } catch (error) {
     await restoreOverwrites(channel, snapshots);
-    if (oldType?.categoryId && channel.parentId !== oldType.categoryId) {
-      await channel.setParent(oldType.categoryId, { lockPermissions: false }).catch(rollbackError =>
+    if (channel.parentId !== oldParentId) {
+      await channel.setParent(oldParentId, { lockPermissions: false }).catch(rollbackError =>
         client.logger.error(`[performMove] Category rollback failed: ${rollbackError.message}`)
       );
     }

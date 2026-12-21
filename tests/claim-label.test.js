@@ -34,7 +34,7 @@ function makeChannel(fields) {
 test('channel topic uses the translated claim label', async () => {
   const channel = makeChannel([]);
   await updateChannelTopic(channel, { priority: 'medium' }, { claimedBy: '123' }, makeClient(pl));
-  assert.match(channel.state.topic, /🙋 Przejęte przez <@123>/);
+  assert.match(channel.state.topic, /◇ Przejęte przez <@123>/);
   assert.doesNotMatch(channel.state.topic, /Claimed by/);
 });
 

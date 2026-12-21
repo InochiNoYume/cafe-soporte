@@ -181,7 +181,7 @@ function buildTicketButtons(client, isClaimed = false, ticket = null) {
 
   const enabledTypes = (client.config.ticketTypes ?? []).filter(type => type.enabled !== false);
   if (enabledTypes.length > 1) {
-    add('Cambiar categoría', 'move', 'Mover el ticket a otro equipo o categoría.', '📂');
+    add('Cambiar tipo de ticket', 'move', 'Cambiar el tipo y el nombre del canal; permanece en la categoría común.', '📂');
   }
 
   if (ticket?.locked) {
@@ -404,7 +404,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
       else {
         client.logger.warn(
           `[openTicket] ${field}: role "${roleId}" does not exist in this guild — skipping it. ` +
-          'Fix it in config.jsonc, otherwise these staff will not see the ticket.',
+          'Configura el ID del rol en STAFF_ROLE_IDS o TICKET_TYPE_<TIPO>_STAFF_ROLE_IDS; de lo contrario, el equipo no verá este ticket.',
         );
       }
     }

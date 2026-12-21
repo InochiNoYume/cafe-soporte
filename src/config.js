@@ -629,7 +629,7 @@ function inspectConfig(config) {
       if (t.emoji !== undefined && typeof t.emoji !== 'string') {
         fatal.push(`ticketTypes[${i}].emoji must be a string.`);
       }
-      if (t.color !== undefined && (typeof t.color !== 'string' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.color))) {
+      if (t.color !== undefined && t.color !== '' && (typeof t.color !== 'string' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.color))) {
         fatal.push(`ticketTypes[${i}].color must be a valid hexadecimal color.`);
       }
       if (t.customDescription !== undefined && typeof t.customDescription !== 'string') {

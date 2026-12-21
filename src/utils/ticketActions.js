@@ -870,17 +870,21 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     const ratingRow   = buildRatingRow(ticket.id);
     const ratingEmbed = ratingRequestEmbed(client, { count: ticket.id });
 
+    let ratingSentByDm = false;
     if (ratingCfg.dmUser) {
       try {
         const creator = await channel.guild.members.fetch(ticket.creator_id);
         await creator.user.send({ embeds: [ratingEmbed], components: [ratingRow] });
+        ratingSentByDm = true;
         client.logger.info(`[performClose] Rating DM sent to ${creator.user.tag}`);
       } catch (err) {
         client.logger.warn(`[performClose] Could not send rating DM (${ticket.creator_id}): ${err.message}`);
       }
-    } else {
-      // The creator keeps read-only access to the closed channel so the in-channel
-      // rating controls remain usable when DM delivery is intentionally disabled.
+    }
+
+    // If DM delivery is disabled or unavailable, keep the creator's closed
+    // ticket visible as read-only so the rating controls remain reachable.
+    if (!ratingSentByDm) {
       await channel.permissionOverwrites.edit(ticket.creator_id, {
         ViewChannel: true, ReadMessageHistory: true, SendMessages: false,
       }).catch(error => client.logger.warn(`[Rating] Could not grant read-only access to ${ticket.creator_id}: ${error.message}`));

@@ -5,7 +5,7 @@ const { performClose } = require('../utils/ticketActions');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('close')
-    .setDescription('[STAFF] Cierra el ticket actual.')
+    .setDescription('[STAFF/SUPERVISOR] Cierra el ticket actual.')
     .addStringOption(opt =>
       opt.setName('reason').setDescription('Motivo del cierre (opcional).').setRequired(false)
     ),

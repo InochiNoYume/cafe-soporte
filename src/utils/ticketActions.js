@@ -767,7 +767,7 @@ async function performMove(client, channel, ticket, newType, movedBy) {
       }),
       color: 0x5865f2,
     }],
-  });
+  }).catch(error => client.logger.warn(`[performMove] Could not post move notice: ${error.message}`));
 
   if (newType.categoryId) {
     await channel.setParent(newType.categoryId, { lockPermissions: false }).catch(error =>
@@ -1265,7 +1265,7 @@ async function applyUnclaimPermissions(client, channel, ticket) {
         ReadMessageHistory: true,
       });
     }
-    if (ticket.claimed_by) {
+    if (ticket.claimed_by && channel.permissionOverwrites.cache.has(ticket.claimed_by)) {
       await channel.permissionOverwrites.delete(ticket.claimed_by);
     }
   } catch (error) {
@@ -1301,7 +1301,9 @@ async function performTransfer(client, channel, ticket, newStaffId) {
         SendMessages: false,
       });
     }
-    await channel.permissionOverwrites.delete(fresh.claimed_by);
+    if (channel.permissionOverwrites.cache.has(fresh.claimed_by)) {
+      await channel.permissionOverwrites.delete(fresh.claimed_by);
+    }
     await channel.permissionOverwrites.edit(newStaffId, {
       ViewChannel: true,
       SendMessages: true,

@@ -457,21 +457,25 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   const embed   = ticketOpenedEmbed(client, { user, ticketType, priority, count: ticket.id, answers });
   const buttons = buildTicketButtons(client, false, ticket);
 
-  let pingContent = '';
-  if (cfg.pingRoleWhenOpened) {
-    const pingRoles = (ticketType.staffRoles?.length > 0)
-      ? ticketType.staffRoles
-      : (cfg.roleToPingWhenOpenedId ?? []);
-    if (pingRoles.length > 0) pingContent = pingRoles.map(id => `<@&${id}>`).join(' ');
-  }
+  const pingRoles = cfg.pingRoleWhenOpened === false
+    ? []
+    : getEffectiveStaffRoles(ticketType, cfg);
+  const pingContent = [
+    `<@${user.id}>`,
+    ...pingRoles.map(id => `<@&${id}>`),
+  ].join(' ');
 
-  await channel.send({ content: pingContent || undefined, embeds: [embed], components: [buttons] });
+  await channel.send({
+    content: pingContent,
+    allowedMentions: { users: [user.id], roles: pingRoles },
+    embeds: [embed],
+    components: [buttons],
+  });
   // ── User notification opt-in button ──────────────────────────────────────────
   if (cfg.userNotifications?.enabled) {
     const { buildNotifyButton } = require('../components/buttons/notifyToggle');
     const notifyRow = new ActionRowBuilder().addComponents(buildNotifyButton(false, client));
     await channel.send({
-      content: `<@${user.id}>`,
       embeds: [{
         description: client.t('embeds.notifyOptIn.description'),
         color: 0x5865f2,

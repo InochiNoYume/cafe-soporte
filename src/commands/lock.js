@@ -14,11 +14,11 @@ module.exports = {
     .addSubcommand(sub =>
       sub
         .setName('lock')
-        .setDescription('Lock this ticket — user cannot send messages until unlocked')
+        .setDescription('Bloquea el ticket para impedir que el usuario escriba.')
         .addStringOption(opt =>
           opt
             .setName('reason')
-            .setDescription('Optional reason for locking')
+            .setDescription('Motivo del bloqueo (opcional).')
             .setRequired(false)
             .setMaxLength(300)
         )

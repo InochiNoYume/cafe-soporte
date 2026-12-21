@@ -18,11 +18,39 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
     }
 
+    if (ticket.status !== 'open') {
+      return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
+    }
+
     const user = interaction.options.getUser('user');
+    if (user.id === ticket.creator_id) {
+      return interaction.reply({ content: 'El creador ya tiene acceso al ticket.', flags: MessageFlags.Ephemeral });
+    }
+    const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+    if (!member) {
+      return interaction.reply({ content: 'No se pudo encontrar a esa persona en el servidor.', flags: MessageFlags.Ephemeral });
+    }
+    if (client.isStaff(member, client.ticketTypeOf(ticket))) {
+      return interaction.reply({
+        content: 'No puedes añadir a otro miembro del equipo como participante. Utiliza «Transferir encargado» si corresponde.',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
+    const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+    if (!channel) {
+      return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
+    }
+
     try {
-      // A locked ticket stays read-only for newly added users as well.
-      await interaction.channel.permissionOverwrites.edit(user.id, {
-        ViewChannel: true, SendMessages: !ticket.locked, ReadMessageHistory: true,
+      // A locked ticket stays read-only in both the channel and its threads.
+      await channel.permissionOverwrites.edit(user.id, {
+        ViewChannel: true,
+        SendMessages: !ticket.locked,
+        SendMessagesInThreads: !ticket.locked,
+        ReadMessageHistory: true,
+        AttachFiles: true,
+        EmbedLinks: true,
       });
       await interaction.reply(client.t('messages.userAdded', { user: `<@${user.id}>` }));
     } catch (err) {

@@ -63,7 +63,6 @@ function buildNotifyButton(enabled, client) {
   return new ButtonBuilder()
     .setCustomId('tb_notifyToggle')
     .setLabel(enabled ? client.t('buttons.notifyOn') : client.t('buttons.notifyOff'))
-    .setEmoji(enabled ? '🔔' : '🔕')
     .setStyle(enabled ? ButtonStyle.Success : ButtonStyle.Secondary);
 }
 

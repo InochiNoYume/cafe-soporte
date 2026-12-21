@@ -14,6 +14,7 @@ const {
   StringSelectMenuBuilder, MessageFlags,
 } = require('discord.js');
 const { typeOption } = require('../../utils/typeOption');
+const db = require('../../database');
 const { openTicket, getOpenRefusal, getTypeAccessRefusal, refusalText } = require('../../utils/ticketActions');
 
 // How long (ms) the "ticket created" confirmation stays visible before auto-delete
@@ -25,6 +26,16 @@ module.exports = {
   async execute(client, interaction) {
     const cfg  = client.config;
     const user = interaction.user;
+
+    // Refuse immediately before showing a type picker or a long form.
+    // openTicket() repeats this check at submission to cover race conditions.
+    const existingOpenTickets = await db.getOpenTicketsByUser(user.id, interaction.guildId);
+    if (existingOpenTickets.length > 0) {
+      return interaction.reply({
+        content: refusalText(client, { key: 'messages.ticketLimitReached', vars: { limit: '1' } }),
+        flags: MessageFlags.Ephemeral,
+      });
+    }
 
     // ── Types this member may open ────────────────────────────────────────────
     // This list is ephemeral, so it can be personal: types blocked by

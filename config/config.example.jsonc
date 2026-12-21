@@ -88,7 +88,6 @@
       "enabled": true,
       "name": "Ayuda general",
       "description": "Consultas y orientación sobre el servicio.",
-      "emoji": "💬",
       "color": "#B86B2B",
       "priority": "medium",
       "ticketNameOption": "",
@@ -107,7 +106,6 @@
       "enabled": true,
       "name": "Reportar un problema",
       "description": "Informa de un error o de algo que no está funcionando.",
-      "emoji": "🛠️",
       "color": "#6E473B",
       "priority": "high",
       "ticketNameOption": "",
@@ -127,7 +125,6 @@
       "enabled": true,
       "name": "Solicitud o consulta",
       "description": "Propón algo o solicita orientación sobre un trámite o servicio.",
-      "emoji": "📩",
       "color": "#586E38",
       "priority": "medium",
       "ticketNameOption": "",
@@ -150,7 +147,7 @@
   "claimOption": {
     "claimButton": true,
     // Name after claiming: S_ = staff, U_ = user (USERNAME, USERID, TICKETCOUNT)
-    "nameWhenClaimed": "✔️ ticket-U_USERNAME"
+    "nameWhenClaimed": "◇ ticket-U_USERNAME"
   },
 
   // ─── Access Control ──────────────────────────────────────────────────────────
@@ -195,7 +192,7 @@
   // ─── Reopen Options ──────────────────────────────────────────────────────────
   "reopenOption": {
     "enabled": true,                          // Allow closed tickets to be reopened (button + /reopen command)
-    "button": true,                           // Show a "♻️ Reopen" button on the closed-ticket message
+    "button": true,                           // Show a "Reopen" button on the closed-ticket message
     "whoCanReopen": "STAFFONLY"               // "EVERYONE" or "STAFFONLY" — note: closed channels are usually staff-visible only
   },
 
@@ -248,7 +245,7 @@
   "status": {
     "enabled": true,
     "dynamic": true,                          // If true, uses dynamicText template instead of text
-    "dynamicText": "🎟️ {open} tickets abiertos · {total} en total",  // Available placeholders: {open}, {total}, {closed}
+    "dynamicText": "◇ {open} tickets abiertos · {total} en total",  // Available placeholders: {open}, {total}, {closed}
     "dynamicInterval": 5,                     // Update interval in minutes (only when dynamic: true)
     "text": "Café Soporte · Atención",
     "type": "WATCHING",                       // PLAYING, WATCHING, LISTENING, STREAMING, COMPETING
@@ -258,7 +255,7 @@
 
   // ─── User Notifications ──────────────────────────────────────────────────────
   "userNotifications": {
-    "enabled": true                           // Show a "🔕 Notify me" button in new tickets.
+    "enabled": true                           // Show a "Notificarme" button in new tickets.
                                               // Users opt in to receive a DM when staff first replies.
                                               // Rate-limited to max 1 DM per 30 min per ticket.
   }

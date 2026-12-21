@@ -63,5 +63,5 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Run automated test suite
-        run: npm test
+      - name: Run menu diagnostics and automated test suite
+        run: npm run check:menus

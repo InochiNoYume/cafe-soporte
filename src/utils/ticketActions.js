@@ -1261,6 +1261,7 @@ async function applyClaimPermissions(client, channel, ticket, staffId) {
     await channel.permissionOverwrites.edit(staffId, {
       ViewChannel: true,
       SendMessages: true,
+      SendMessagesInThreads: true,
       ReadMessageHistory: true,
       AttachFiles: true,
       EmbedLinks: true,

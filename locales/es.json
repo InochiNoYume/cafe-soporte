@@ -265,7 +265,7 @@
     "low": "▽ Baja",
     "medium": "◇ Media",
     "high": "◆ Alta",
-    "urgent": "‼ Urgente"
+    "urgent": "! Urgente"
   },
   "ratings": {
     "1": "☆☆☆☆☆ Muy malo",

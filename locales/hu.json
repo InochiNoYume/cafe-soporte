@@ -265,7 +265,7 @@
     "low": "▽ Alacsony",
     "medium": "◇ Közepes",
     "high": "◆ Magas",
-    "urgent": "‼ Sürgős"
+    "urgent": "! Sürgős"
   },
   "ratings": {
     "1": "☆☆☆☆☆ Nagyon rossz",

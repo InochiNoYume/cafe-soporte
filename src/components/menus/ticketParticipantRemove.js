@@ -20,6 +20,7 @@ module.exports = {
       await withTicketActionLock(channel.id, 'remove participant', async () => {
         const ticket = await getTicketByChannel(interaction.channelId);
         if (!ticket || ticket.status !== 'open') throw new Error(client.t('messages.notATicket'));
+        if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) throw new Error(client.t('messages.onlyStaff'));
         if (userId === ticket.creator_id) throw new Error('No puedes retirar el acceso al creador del ticket.');
         if (userId === ticket.claimed_by) throw new Error('Transfiere o libera el ticket antes de retirar al encargado.');
         await channel.permissionOverwrites.delete(userId);

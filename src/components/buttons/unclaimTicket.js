@@ -23,7 +23,7 @@ module.exports = {
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
 
     try {
-      await performUnclaim(client, channel, ticket, interaction.user.id);
+      await performUnclaim(client, channel, ticket, interaction.user.id, interaction.message);
       await interaction.editReply(
         client.t('messages.ticketUnclaimed', { user: `<@${interaction.user.id}>` })
       );

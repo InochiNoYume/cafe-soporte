@@ -30,3 +30,16 @@ updated for you. Reset to default deletes them again.
 
 The other images in this folder (`msk-ticket-bot-banner.png`, `bot-hosting-*.png`)
 belong to the documentation.
+
+
+## Café Soporte ticket banners
+
+The bot can also post two state banners below the ticket's action menu. Add the
+approved image files to this folder on the hosting file manager and enable the
+matching entries under `ticketBanners` in `config/config.jsonc`:
+
+- `ticket-open.png` — shown while the ticket is open.
+- `ticket-closed.png` — shown after the ticket is closed.
+
+The files are optional and are not committed to Git. The panel banner remains
+configured separately under `panel.banner`.

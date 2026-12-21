@@ -1,7 +1,7 @@
 const fs   = require('fs');
 const path = require('path');
 
-// __dirname = src/utils  →  ../../config = project root / config  ✓
+// __dirname = src/utils  →  ../../config = project root / config
 const SNIPPETS_PATH = path.join(__dirname, '../../config/snippets.jsonc');
 
 let _cache = null;
@@ -199,7 +199,7 @@ function clearCache() {
  *   {user}      → Ticket creator mention  (<@123456>)
  *   {staff}     → Staff member mention    (<@789012>)
  *   {type}      → Ticket type name        (e.g. "Support")
- *   {priority}  → Current priority label  (e.g. "🟡 Medium")
+ *   {priority}  → Current priority label  (e.g. "Medium")
  *
  * @param {string} content
  * @param {{ user?: string, staff?: string, type?: string, priority?: string }} vars

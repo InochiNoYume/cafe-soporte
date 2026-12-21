@@ -2202,16 +2202,16 @@ async function performClaimUnlocked(client, channel, ticket, staffId, mainMessag
     }
 
     const updated = { ...fresh, claimed_by: staffId };
-    // Permission and database changes are committed. Presentation is best-effort
-    // and must not hold the interaction or ticket guard open.
-    void Promise.allSettled([
+    // Hold the ticket guard until the visible state matches the committed DB state.
+    // Discord REST requests have a finite client timeout, preventing stale edits
+    // from overtaking a subsequent claim/unclaim without introducing a promise queue.
+    const presentation = await Promise.allSettled([
       updateChannelTopic(channel, updated, { claimedBy: staffId }, client),
       refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage),
-    ]).then(results => {
-      for (const result of results) if (result.status === 'rejected') {
-        client.logger?.warn?.(`[Claim] Presentación pendiente: ${result.reason?.message ?? result.reason}`);
-      }
-    });
+    ]);
+    for (const result of presentation) if (result.status === 'rejected') {
+      client.logger?.warn?.(`[Claim] No se pudo actualizar la presentación: ${result.reason?.message ?? result.reason}`);
+    }
     return updated;
 }
 
@@ -2248,16 +2248,16 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
     }
 
     const updated = { ...fresh, claimed_by: null };
-    // Do not wait for cosmetic topic/embed updates after the release is committed.
-    // Use the select-menu's own message rather than paginating channel history.
-    void Promise.allSettled([
+    // Keep the guard until the visible state matches the committed DB state.
+    // These REST calls are bounded by the client's timeout; a later claim cannot
+    // be overwritten by a delayed release embed/topic update.
+    const presentation = await Promise.allSettled([
       updateChannelTopic(channel, updated, { claimedBy: null }, client),
       refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage),
-    ]).then(results => {
-      for (const result of results) if (result.status === 'rejected') {
-        client.logger?.warn?.(`[Unclaim] Presentación pendiente: ${result.reason?.message ?? result.reason}`);
-      }
-    });
+    ]);
+    for (const result of presentation) if (result.status === 'rejected') {
+      client.logger?.warn?.(`[Unclaim] No se pudo actualizar la presentación: ${result.reason?.message ?? result.reason}`);
+    }
     return updated;
 }
 

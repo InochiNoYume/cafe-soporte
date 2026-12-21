@@ -41,6 +41,9 @@ module.exports = {
         if (!fresh || fresh.status !== 'open') {
           throw new Error(client.t('messages.ticketAlreadyClosed'));
         }
+        if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) {
+          throw new Error(client.t('messages.onlyStaff'));
+        }
         await interaction.channel.setName(newName);
       });
       return interaction.editReply(client.t('messages.ticketRenamed', { name: newName }));

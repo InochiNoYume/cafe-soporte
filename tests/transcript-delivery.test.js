@@ -84,12 +84,18 @@ async function closeWith(closeOption) {
   const realFetch = global.fetch;
   global.fetch = async () => { throw new Error('unexpected network call'); };
   try {
-    await performClose(client, channel, ticket, { id: 'staff1', tag: 'staff#0' }, 'done');
+    sent.closedTicket = await performClose(client, channel, ticket, { id: 'staff1', tag: 'staff#0' }, 'done');
   } finally {
     global.fetch = realFetch;
   }
   return sent;
 }
+
+test('performClose returns the database row after the ticket is closed', async () => {
+  const sent = await closeWith({ dmUser: false });
+  assert.equal(sent.closedTicket?.status, 'closed');
+  assert.ok(sent.closedTicket?.closed_at);
+});
 
 test('without a key the transcript is attached to the log channel, with no warning', async () => {
   const sent = await closeWith({ dmUser: false });

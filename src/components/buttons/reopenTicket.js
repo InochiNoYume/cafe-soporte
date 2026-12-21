@@ -25,17 +25,16 @@ module.exports = {
 
     // Permission check — STAFFONLY (default) requires staff, EVERYONE allows anyone who can see the channel
     const ticketType = client.config.ticketTypes.find(t => t.codeName === ticket.type);
-    if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' && !client.isStaff(interaction.member, ticketType)) {
+    if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' && !(await client.isStaffIn(interaction.member, interaction.channelId))) {
       return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
     }
 
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
     if (!channel) {
-      return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: client.t('messages.channelNotFound') });
     }
-
-    await interaction.reply({ content: client.t('messages.reopeningTicket'), flags: MessageFlags.Ephemeral });
 
     try {
       await performReopen(client, channel, ticket, interaction.user);

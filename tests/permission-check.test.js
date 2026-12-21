@@ -23,7 +23,7 @@ test('startup hierarchy check only warns for roles the bot actually edits', () =
     ['required', { id: 'required', name: 'Required', position: 98 }],
   ]);
   const me = {
-    permissions: { has: permission => permission === PermissionFlagsBits.Administrator },
+    permissions: { has: permission => permission !== PermissionFlagsBits.Administrator },
     roles: { highest: { position: 10 } },
   };
   const client = {

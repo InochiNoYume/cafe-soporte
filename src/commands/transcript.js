@@ -9,15 +9,13 @@ module.exports = {
     .setDescription('[STAFF/SUPERVISOR] Genera la transcripción HTML del ticket y la envía al canal de registros.'),
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
     if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.notATicket'));
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) return interaction.editReply(client.t('messages.onlyStaff'));
     const logsEnabled = client.config.logs === true && client.config.logsChannelId;
     if (!logsEnabled) {
       return interaction.editReply('Los registros están desactivados o no se ha configurado LOGS_CHANNEL_ID. No se enviará la transcripción por otro medio.');

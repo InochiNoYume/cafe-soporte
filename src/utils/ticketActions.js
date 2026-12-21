@@ -452,6 +452,19 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     });
   }
 
+  // Supervisors retain visibility and can intervene in every ticket type,
+  // including tickets already claimed by a staff member.
+  for (const roleId of existingRoles([...client.supervisorRoleIds], 'SUPERVISOR_ROLE_IDS')) {
+    overwrites.push({
+      id: roleId,
+      allow: [
+        PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessagesInThreads,
+        PermissionFlagsBits.AttachFiles, PermissionFlagsBits.EmbedLinks,
+      ],
+    });
+  }
+
   for (const roleId of existingRoles(ticketType.cantAccess, 'cantAccess')) {
     overwrites.push({ id: roleId, deny: [PermissionFlagsBits.ViewChannel] });
   }

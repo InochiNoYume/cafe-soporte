@@ -152,6 +152,29 @@ async function updateChannelTopic(channel, ticket, overrides = {}, client) {
  * Keep the open/closed banner as a separate message after the action menu.
  * This preserves the requested visual order: ticket details → dropdown → banner.
  */
+function buildTicketBanner(client, state) {
+  const marker = 'Café Soporte • Banner ticket:';
+  const config = client.config.ticketBanners?.[state];
+  if (!config?.enabled || (!config.url && !config.file)) return null;
+
+  const imagePath = config.url ? null : resolvePanelAsset(config.file, ASSETS_DIR);
+  if (!config.url && !imagePath) {
+    client.logger.warn(`[TicketBanner] ${state} banner not found: ${path.resolve(ASSETS_DIR, config.file)}`);
+    return null;
+  }
+
+  const stateLabel = state === 'closed' ? 'Ticket Cerrado' : 'Ticket Abierto';
+  const embed = new EmbedBuilder()
+    .setColor(parseInt(String(client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
+    .setImage(config.url || `attachment://${path.basename(config.file)}`)
+    .setFooter({ text: `${marker} ${stateLabel}` });
+  const files = imagePath
+    ? [new AttachmentBuilder(imagePath, { name: path.basename(config.file) })]
+    : [];
+  return { embed, files };
+}
+
+/** Keep legacy/closed-state banners as a separate message where no action row is attached. */
 async function sendTicketBanner(channel, client, state) {
   const marker = 'Café Soporte • Banner ticket:';
   let before;
@@ -170,25 +193,9 @@ async function sendTicketBanner(channel, client, state) {
   }
   if (previous) await previous.delete().catch(() => null);
 
-  const config = client.config.ticketBanners?.[state];
-  if (!config?.enabled || (!config.url && !config.file)) return;
-
-  const imagePath = config.url ? null : resolvePanelAsset(config.file, ASSETS_DIR);
-  if (!config.url && !imagePath) {
-    client.logger.warn(`[TicketBanner] ${state} banner not found: ${path.resolve(ASSETS_DIR, config.file)}`);
-    return;
-  }
-
-  const stateLabel = state === 'closed' ? 'Ticket Cerrado' : 'Ticket Abierto';
-  const embed = new EmbedBuilder()
-    .setColor(parseInt(String(client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
-    .setImage(config.url || `attachment://${path.basename(config.file)}`)
-    .setFooter({ text: `${marker} ${stateLabel}` });
-
-  await channel.send({
-    embeds: [embed],
-    ...(imagePath ? { files: [new AttachmentBuilder(imagePath, { name: path.basename(config.file) })] } : {}),
-  });
+  const banner = buildTicketBanner(client, state);
+  if (!banner) return;
+  await channel.send({ embeds: [banner.embed], ...(banner.files.length ? { files: banner.files } : {}) });
 }
 
 // ─── Opening Message Refresh ──────────────────────────────────────────────────
@@ -614,6 +621,10 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   const embed = ticketOpenedEmbed(client, { user, ticketType, priority, count: ticket.id, answers });
   const answersEmbed = ticketAnswersEmbed(client, { ticketType, answers, count: ticket.id });
   const ticketEmbeds = [embed, ...(answersEmbed ? [answersEmbed] : [])];
+  // The open-state artwork belongs to the same message as the ticket controls:
+  // Discord renders all embeds (including the banner image) before components.
+  const openBanner = buildTicketBanner(client, 'open');
+  if (openBanner) ticketEmbeds.push(openBanner.embed);
   const buttons = buildTicketButtons(client, false, ticket);
   const messageComponents = [buttons];
 
@@ -640,6 +651,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
       content: pingContent,
       allowedMentions: { users: [user.id], roles: pingRoles, parse: [], repliedUser: false },
       embeds: ticketEmbeds,
+      ...(openBanner?.files.length ? { files: openBanner.files } : {}),
       components: messageComponents,
     });
   } catch (error) {
@@ -652,11 +664,6 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     );
     return null;
   }
-  // Banner is decorative and must not delay the ticket-created acknowledgement.
-  void sendTicketBanner(channel, client, 'open').catch(error =>
-    client.logger.warn(`[TicketBanner] Could not send open banner: ${error.message}`)
-  );
-
   return channel;
 }
 
@@ -1773,43 +1780,55 @@ async function applyClaimPermissions(client, channel, ticket, staffId) {
   const snapshots = ids.map(id => captureOverwrite(channel, id));
 
   try {
-    for (const roleId of roleIds) {
-      await channel.permissionOverwrites.edit(roleId, {
+    const operations = [
+      ...roleIds.map(roleId => () => channel.permissionOverwrites.edit(roleId, {
         ViewChannel: false,
         SendMessages: false,
         SendMessagesInThreads: false,
         CreatePublicThreads: false,
         CreatePrivateThreads: false,
-      });
-    }
-    for (const memberId of staffMemberIds) {
-      if (memberId === staffId) continue;
-      await channel.permissionOverwrites.edit(memberId, {
-        ViewChannel: false,
-        SendMessages: false,
-        SendMessagesInThreads: false,
-      });
-    }
-    await grantSupervisorRoleAccess(client, channel);
-    await grantPrivilegedMemberAccess(channel, [...supervisorMemberIds, ...privilegedMemberIds]);
+      })),
+      ...staffMemberIds.filter(memberId => memberId !== staffId).map(memberId => () =>
+        channel.permissionOverwrites.edit(memberId, {
+          ViewChannel: false,
+          SendMessages: false,
+          SendMessagesInThreads: false,
+        })
+      ),
+      ...supervisorRoleIds.map(roleId => () => channel.permissionOverwrites.edit(roleId, {
+        ViewChannel: true, ReadMessageHistory: true, SendMessages: true,
+        SendMessagesInThreads: true, AttachFiles: true, EmbedLinks: true,
+      })),
+      ...supervisorMemberIds.map(memberId => () => channel.permissionOverwrites.edit(memberId, {
+        ViewChannel: true, ReadMessageHistory: true, SendMessages: true,
+        SendMessagesInThreads: true, AttachFiles: true, EmbedLinks: true,
+      })),
+      ...privilegedMemberIds.map(memberId => () => channel.permissionOverwrites.edit(memberId, {
+        ViewChannel: true, ReadMessageHistory: true, SendMessages: true,
+        SendMessagesInThreads: true, AttachFiles: true, EmbedLinks: true,
+      })),
+    ];
     if (client.ownerUserId && client.ownerUserId !== staffId) {
-      await channel.permissionOverwrites.edit(client.ownerUserId, {
+      operations.push(() => channel.permissionOverwrites.edit(client.ownerUserId, {
         ViewChannel: true,
         SendMessages: true,
         SendMessagesInThreads: true,
         ReadMessageHistory: true,
         AttachFiles: true,
         EmbedLinks: true,
-      });
+      }));
     }
-    await channel.permissionOverwrites.edit(staffId, {
+    operations.push(() => channel.permissionOverwrites.edit(staffId, {
       ViewChannel: true,
       SendMessages: true,
       SendMessagesInThreads: true,
       ReadMessageHistory: true,
       AttachFiles: true,
       EmbedLinks: true,
-    });
+    }));
+    // These overwrites target independent role/member IDs. Submit them together
+    // to avoid a long serial chain while retaining rollback on any failed edit.
+    await Promise.all(operations.map(operation => operation()));
   } catch (error) {
     await restoreOverwrites(channel, snapshots);
     throw new Error(`No se pudieron aplicar los permisos de reclamación: ${error.message}`);
@@ -2032,6 +2051,7 @@ module.exports = {
   editParticipantAccess,
   buildTicketButtons,
   buildClosedButtons,
+  buildTicketBanner,
   refreshTicketMessage,
   findTicketMainMessage,
   findTicketAuxiliaryMessages,

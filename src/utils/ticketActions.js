@@ -872,6 +872,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   let transcriptFile        = null; // delivered exclusively to the configured log channel
   let transcriptUploadError = null;
   let transcriptFallbackHtml = null;
+  let transcriptMessages = null;
   let attachmentsForUpload = [];
   let fallbackAttachmentUrls = new Map();
 
@@ -887,7 +888,6 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     // persistent copies (stored on the transcript host, or embedded images
     // without a key) instead of the Discord CDN URLs, which are signed and
     // expire after ~24h.
-    let transcriptMessages = null;
     try {
       transcriptMessages = await fetchAllMessages(channel);
     } catch (error) {
@@ -964,6 +964,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
           transcriptHtml = await generateTranscript(
             channel, ticket, channel.guild.name, client.config.transcriptDesign,
             fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
+            transcriptMessages,
           );
           await db.setTicketTranscript(channel.id, transcriptHtml);
         } catch (err) {
@@ -1655,10 +1656,10 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
   let transcriptUrl  = null;
   let transcriptFile = null;
   let transcriptFallbackHtml = null;
+  let transcriptMessages = null;
   let attachmentsForUpload = [];
   let fallbackAttachmentUrls = new Map();
   try {
-    let transcriptMessages = null;
     try {
       transcriptMessages = await fetchAllMessages(channel);
     } catch (error) {

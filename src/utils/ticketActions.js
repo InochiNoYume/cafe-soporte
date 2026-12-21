@@ -29,14 +29,14 @@ const {
   ratingRequestEmbed,
 } = require('./embeds');
 
-const PRIORITY_EMOJI = { low: '🟢', medium: '🟡', high: '🟠', urgent: '🔴' };
+const PRIORITY_SYMBOL = { low: '◇', medium: '◇', high: '◇', urgent: '◇' };
 const PRIORITY_LABEL = { low: 'Niedrig', medium: 'Mittel', high: 'Hoch', urgent: 'Dringend' };
 const VALID_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
 
 // Hardcoded English label used before the claim field was localized. Still
 // matched when refreshing, so opening messages posted by older versions get
 // their field replaced instead of duplicated.
-const LEGACY_CLAIM_FIELD = '🙋 Claimed by';
+const LEGACY_CLAIM_FIELD = '\\u{1F64B} Claimed by';
 
 function claimedByLabel(client) {
   return client?.locale?.embeds?.ticketLog?.fields?.claimed ?? 'Claimed by';
@@ -100,10 +100,10 @@ async function updateChannelTopic(channel, ticket, overrides = {}, client) {
   const claimedBy = overrides.claimedBy !== undefined ? overrides.claimedBy : ticket.claimed_by;
 
   const priorityLabel = client?.t(`priorities.${priority}`)
-    ?? `${PRIORITY_EMOJI[priority]} ${PRIORITY_LABEL[priority]}`;
+    ?? `${PRIORITY_SYMBOL[priority]} ${PRIORITY_LABEL[priority]}`;
 
   let topic = priorityLabel;
-  if (claimedBy) topic += ` | 🙋 ${claimedByLabel(client)} <@${claimedBy}>`;
+  if (claimedBy) topic += ` | ◇ ${claimedByLabel(client)} <@${claimedBy}>`;
 
   await channel.setTopic(topic).catch(err =>
     client?.logger?.warn(`[Topic] Could not set topic: ${err.message}`)
@@ -179,7 +179,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
       `**${priorityKey}:** ${priorityLabel}`
     );
 
-    const CLAIM_FIELD = `🙋 ${claimedByLabel(client)}`;
+    const CLAIM_FIELD = `◇ ${claimedByLabel(client)}`;
     const ASSIGNEE_FIELD = 'Encargado';
     const TYPE_FIELD = 'Tipo';
     const fields = (oldEmbed?.fields ?? []).filter(f =>
@@ -861,7 +861,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
       if (transcriptFile) {
         logPayload.files = [transcriptFile];
         if (transcriptUploadError) {
-          logPayload.content = `⚠️ Transcript upload failed (\`${transcriptUploadError}\`) — attached as a file instead.`;
+          logPayload.content = `! Transcript upload failed (\`${transcriptUploadError}\`) — attached as a file instead.`;
         }
       }
       await logChannel.send(logPayload).catch(err => client.logger.error('[performClose] Failed to send log:', err));
@@ -929,10 +929,10 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   }
 
   // 9. Keep the channel in the shared ticket category; only its name changes.
-  // Strip any leading priority emoji + separator, then prepend "closed-"
-  // e.g. "🔴-ticket-max" → "closed-ticket-max"
+  // Strip legacy priority markers + separator, then prepend "closed-"
+  // e.g. legacy priority-prefixed channel names become "closed-ticket-max"
   //      "ticket-max"    → "closed-ticket-max"
-  const baseName   = channel.name.replace(/^[🟢🟡🟠🔴]-?/, '');
+  const baseName   = channel.name.replace(/^[\\u{1F7E2}\\u{1F7E1}\\u{1F7E0}\\u{1F534}]-?/u, '');
   const closedName = `closed-${baseName}`.substring(0, 100);
   await channel.setName(closedName).catch(err =>
     client.logger.warn(`[performClose] setName failed: ${err.message}`)

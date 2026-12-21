@@ -34,6 +34,12 @@ module.exports = {
 
     await interaction.reply({ content: client.t('messages.reopeningTicket'), flags: MessageFlags.Ephemeral });
 
-    await performReopen(client, channel, ticket, interaction.user);
+    try {
+      await performReopen(client, channel, ticket, interaction.user);
+      await interaction.editReply({ content: 'El ticket se reabrió correctamente.' }).catch(() => null);
+    } catch (error) {
+      client.logger.error(`[ReopenCommand] ${error.message}`);
+      await interaction.editReply({ content: `No se pudo reabrir el ticket: ${error.message}` }).catch(() => null);
+    }
   },
 };

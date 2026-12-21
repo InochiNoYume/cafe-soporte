@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EmbedBuilder, OverwriteType } = require('discord.js');
 const db = require('../src/database');
-const { performClaim, performUnclaim, withTicketActionLock } = require('../src/utils/ticketActions');
+const { performClaim, performUnclaim, refreshTicketMessage, withTicketActionLock } = require('../src/utils/ticketActions');
 
 function deferred() {
   let resolve;
@@ -146,4 +146,23 @@ test('follow-up actions start immediately while another action is pending', asyn
   gate.resolve();
   await first;
   assert.deepEqual(order, ['unclaim-start', 'claim-start', 'unclaim-end']);
+});
+
+test('presentation refresh ignores stale lock overrides when the database has newer state', async t => {
+  const f = setup();
+  t.after(f.restore);
+  f.state.locked = 1;
+
+  await refreshTicketMessage(
+    f.channel,
+    false,
+    { ...f.state, locked: 0 },
+    { locked: 0 },
+    f.client,
+    f.mainMessage,
+  );
+
+  const values = f.mainMessage.lastPayload.components[0].components[0].options.map(option => option.value);
+  assert.ok(values.includes('unlock'));
+  assert.ok(!values.includes('lock'));
 });

@@ -106,7 +106,6 @@ function buildFreshPanelRow(interaction, client) {
       new ButtonBuilder()
         .setCustomId('tb_open')
         .setLabel(client.t('buttons.openTicket'))
-        .setEmoji('🎫')
         .setStyle(ButtonStyle.Success)
     );
   }

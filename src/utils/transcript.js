@@ -909,11 +909,11 @@ function renderModern({ ticketInfo, channel, guildName, t, locale, lang, message
  *        modern design's accent. Invalid/missing → MSK green default.
  * @returns {Promise<string>} Full HTML string
  */
-async function generateTranscript(channel, ticketInfo, guildName, design = 'modern', attachmentUrls = null, lang = 'en', accentColor = null) {
+async function generateTranscript(channel, ticketInfo, guildName, design = 'modern', attachmentUrls = null, lang = 'en', accentColor = null, providedMessages = null) {
   const t      = getTranscriptStrings(lang);
   const locale = t.dateLocale || 'en-GB';
 
-  const messages  = await fetchAllMessages(channel);
+  const messages  = providedMessages ?? await fetchAllMessages(channel);
   const avatarMap = await buildAvatarMap(messages);
   const emojiMap  = await buildEmojiMap(messages);
   const nameMap   = await buildNameMap(channel, messages,

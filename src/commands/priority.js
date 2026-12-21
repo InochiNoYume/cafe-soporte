@@ -19,8 +19,9 @@ module.exports = {
     ),
 
   async execute(client, interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
 
     // Guarantee non-null channel
@@ -28,12 +29,10 @@ module.exports = {
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
 
     if (!channel) {
-      return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.channelNotFound'));
     }
 
     const priority = interaction.options.getString('level');
-    await interaction.deferReply();
-
     const updated = await withTicketActionLock(channel.id, 'priority change', async () => {
       const fresh = await getTicketByChannel(interaction.channelId);
       if (!fresh) throw new Error(client.t('messages.notATicket'));

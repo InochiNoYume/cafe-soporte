@@ -26,14 +26,15 @@ process.on('uncaughtException', (err) => {
  * Graceful stop for SIGTERM (systemd stop/restart, the dashboard supervisor) and
  * SIGINT (Ctrl+C). Lets a ticket close that is mid-flight finish its DB write,
  * so the channel and the DB row do not disagree, then disconnects cleanly.
- * The supervisor SIGKILLs after 10 s, so the wait stays well below that.
+ * The supervisor SIGKILLs after 10 s, so the wait stays just below that limit.
  */
 let shuttingDown = false;
 async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   client.logger.info(`[Process] ${signal} received — shutting down…`);
-  try { await waitForPendingCloses(7_000); } catch { /* best effort */ }
+  try { const closesFinished = await waitForPendingCloses(8_500);
+  if (!closesFinished) client.logger.warn('[Process] Shutdown deadline reached while ticket closes were still pending.'); } catch { /* best effort */ }
   try { await client.destroy(); } catch { /* already disconnected */ }
   try { await closeDatabase(); } catch { /* already closed */ }
   process.exit(0);

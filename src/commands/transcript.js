@@ -1,4 +1,4 @@
-const { MessageFlags, AttachmentBuilder } = require('discord.js');
+const { MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../database');
 const { generateTranscript } = require('../utils/transcript');
 const { buildTranscriptFile } = require('../utils/ticketActions');

@@ -82,7 +82,7 @@ module.exports = {
       await interaction.deferReply();
 
       // Remove SendMessages from the creator and every /add-ed user
-      await editParticipantAccess(client, channel, ticket, { SendMessages: false });
+      await editParticipantAccess(client, channel, ticket, { SendMessages: false }, { strict: true });
 
       await lockTicket(interaction.channelId);
 
@@ -108,7 +108,7 @@ module.exports = {
       await interaction.deferReply();
 
       // Restore SendMessages for the creator and every /add-ed user
-      await editParticipantAccess(client, channel, ticket, { SendMessages: true });
+      await editParticipantAccess(client, channel, ticket, { SendMessages: true }, { strict: true });
 
       await unlockTicket(interaction.channelId);
 

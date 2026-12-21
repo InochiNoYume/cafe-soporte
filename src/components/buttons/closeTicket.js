@@ -49,21 +49,21 @@ module.exports = {
       return interaction.showModal(modal);
     }
 
-    // No reason modal — fetch channel to guarantee non-null, reply then close
+    // Acknowledge before a cache-miss fetch so Discord's 3-second interaction
+    // deadline cannot expire while the channel is being resolved.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
 
     if (!channel) {
-      return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: client.t('messages.channelNotFound') });
     }
 
-    await interaction.reply({
-      content: client.t('messages.closingTicket'),
-      flags: MessageFlags.Ephemeral,
-    });
-
     try {
-      await performClose(client, channel, ticket, interaction.user, null);
+      const closed = await performClose(client, channel, ticket, interaction.user, null);
+      await interaction.editReply({
+        content: closed ? 'El ticket se cerró correctamente.' : client.t('messages.ticketAlreadyClosed'),
+      }).catch(() => null);
     } catch (error) {
       client.logger.error(`[CloseButton] ${error.message}`);
       await interaction.editReply({ content: `No se pudo cerrar el ticket: ${error.message}` })

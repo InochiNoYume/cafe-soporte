@@ -14,14 +14,15 @@ module.exports = {
       return interaction.reply({ content: 'Solo se puede transferir un ticket abierto y reclamado.', flags: MessageFlags.Ephemeral });
     }
 
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const targetId = interaction.values[0];
     const target = await interaction.guild.members.fetch(targetId).catch(() => null);
     if (!target || !client.isStaff(target, client.ticketTypeOf(ticket))) {
-      return interaction.reply({ content: 'El miembro seleccionado no pertenece al equipo autorizado para este tipo de ticket.', flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: 'El miembro seleccionado no pertenece al equipo autorizado para este tipo de ticket.' });
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+    if (!channel) return interaction.editReply({ content: client.t('messages.channelNotFound') });
     try {
       await performTransfer(client, channel, ticket, targetId);
       return interaction.editReply(`El ticket fue transferido a <@${targetId}>.`);

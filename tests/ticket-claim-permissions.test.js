@@ -4,6 +4,7 @@ const { OverwriteType } = require('discord.js');
 const {
   applyClaimPermissions,
   applyUnclaimPermissions,
+  reconcileClosedTicketAccess,
 } = require('../src/utils/ticketActions');
 
 function setup() {
@@ -143,4 +144,25 @@ test('configured ADMIN keeps ticket access while ordinary staff are hidden', asy
 
   assert.equal(calls.some(call => call.id === 'admin-member' && call.permissions.ViewChannel === true), true);
   assert.equal(calls.some(call => call.id === 'admin-member' && call.permissions.ViewChannel === false), false);
+});
+
+
+test('closed legacy tickets regain supervisor OWNERBOT and ADMIN access', async () => {
+  const { channel, client, ticket, calls } = setup();
+  ticket.status = 'closed';
+  client.ownerUserId = 'owner-member';
+  client.adminUserIds = new Set(['admin-member']);
+  client.isAdminUser = member => client.adminUserIds.has(member.id);
+  for (const id of ['supervisor-member', 'admin-member', 'owner-member']) {
+    channel.permissionOverwrites.cache.set(id, {
+      id, type: OverwriteType.Member,
+      allow: { toArray: () => [] }, deny: { toArray: () => ['ViewChannel'] },
+    });
+  }
+
+  await reconcileClosedTicketAccess(client, channel, ticket);
+
+  for (const id of ['supervisor-role', 'supervisor-member', 'admin-member', 'owner-member']) {
+    assert.equal(calls.some(call => call.id === id && call.permissions.ViewChannel === true), true, `${id} did not regain access`);
+  }
 });

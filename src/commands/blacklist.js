@@ -23,14 +23,15 @@ module.exports = {
 
   async execute(client, interaction) {
     if (!client.isAdminUser(interaction.user)) {
-      return interaction.reply({ content: '◇ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: '◇ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
     }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const sub  = interaction.options.getSubcommand();
     const user = interaction.options.getUser('user');
 
     if (sub === 'add') {
       if (await isBlacklisted(user.id, interaction.guildId)) {
-        return interaction.reply({
+        return interaction.editReply({
           content: client.t('messages.blacklistAlreadyAdded', { user: `<@${user.id}>` }),
           flags: MessageFlags.Ephemeral,
         });
@@ -41,24 +42,24 @@ module.exports = {
         reason:  interaction.options.getString('reason') ?? null,
         addedBy: interaction.user.id,
       });
-      return interaction.reply({ content: client.t('messages.blacklistAdded', { user: `<@${user.id}>` }), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.blacklistAdded', { user: `<@${user.id}>` }));
     }
 
     if (sub === 'remove') {
       if (!await isBlacklisted(user.id, interaction.guildId)) {
-        return interaction.reply({
+        return interaction.editReply({
           content: client.t('messages.blacklistNotFound', { user: `<@${user.id}>` }),
           flags: MessageFlags.Ephemeral,
         });
       }
       await removeFromBlacklist(user.id, interaction.guildId);
-      return interaction.reply({ content: client.t('messages.blacklistRemoved', { user: `<@${user.id}>` }), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.blacklistRemoved', { user: `<@${user.id}>` }));
     }
 
     if (sub === 'list') {
       const list = await getBlacklist(interaction.guildId);
       if (list.length === 0) {
-        return interaction.reply({ content: client.t('messages.blacklistEmpty'), flags: MessageFlags.Ephemeral });
+        return interaction.editReply(client.t('messages.blacklistEmpty'));
       }
 
       const embed = new EmbedBuilder()
@@ -73,7 +74,7 @@ module.exports = {
           }).join('\n\n')
         );
 
-      return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ embeds: [embed] });
     }
   },
 };

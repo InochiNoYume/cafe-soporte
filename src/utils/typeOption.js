@@ -10,7 +10,7 @@ function typeOption(ticketType) {
   const option = new StringSelectMenuOptionBuilder()
     .setLabel(ticketType.name)
     .setValue(ticketType.codeName)
-    .setEmoji(ticketType.emoji || '🎫');
+;
 
   const description = ticketType.description?.trim().substring(0, 100);
   if (description) option.setDescription(description);

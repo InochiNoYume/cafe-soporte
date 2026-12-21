@@ -23,7 +23,7 @@ module.exports = {
 
   async execute(client, interaction) {
     if (!client.isAdminUser(interaction.user)) {
-      return interaction.editReply({ content: '◇ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: '◇ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const sub  = interaction.options.getSubcommand();
@@ -33,7 +33,6 @@ module.exports = {
       if (await isBlacklisted(user.id, interaction.guildId)) {
         return interaction.editReply({
           content: client.t('messages.blacklistAlreadyAdded', { user: `<@${user.id}>` }),
-          flags: MessageFlags.Ephemeral,
         });
       }
       await addToBlacklist({

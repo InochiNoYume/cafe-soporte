@@ -9,24 +9,11 @@ until you put your own `logo.png` here. Images you add here are ignored by git,
 and the update routine (`npm run update` or the dashboard's Update button) sets a
 replaced `logo.png` aside and puts it back, so your images never block an update.
 
-Configure them in `config/config.jsonc`:
-```json
-  "panel": {
-    "logo": {
-      "enabled": true,
-      "file": "logo.png"
-    },
-    "banner": {
-      "enabled": true,
-      "file": "banner.png"
-    }
-  },
-```
-
-Without access to this folder (a hosted bot), upload the images in the web
-dashboard under Configuration, section "Ticket Panel". They are stored here as
-`custom-logo-<hash>.<ext>` and `custom-banner-<hash>.<ext>`, and the config is
-updated for you. Reset to default deletes them again.
+El logo del panel puede seguir cargándose como archivo local en `assets/`.
+Para el banner principal, se recomienda usar el enlace HTTPS público
+`CAFE_PANEL_BANNER_URL` en X Systems → Environment. No necesitas subir ese
+banner al repositorio ni editar JSONC. El archivo local de `panel.banner.file`
+se conserva como alternativa heredada.
 
 The other images in this folder (`msk-ticket-bot-banner.png`, `bot-hosting-*.png`)
 belong to the documentation.
@@ -34,12 +21,14 @@ belong to the documentation.
 
 ## Café Soporte ticket banners
 
-The bot can also post two state banners below the ticket's action menu. Add the
-approved image files to this folder on the hosting file manager and enable the
-matching entries under `ticketBanners` in `config/config.jsonc`:
+The bot can also post two state banners below the ticket's action menu. The
+recommended setup is to paste public direct HTTPS image links in X Systems →
+Environment:
 
-- `ticket-open.png` — shown while the ticket is open.
-- `ticket-closed.png` — shown after the ticket is closed.
+- `CAFE_TICKET_OPEN_BANNER_URL` — shown while the ticket is open.
+- `CAFE_TICKET_CLOSED_BANNER_URL` — shown after the ticket is closed.
 
-The files are optional and are not committed to Git. The panel banner remains
-configured separately under `panel.banner`.
+The links must point directly to PNG, JPG, JPEG, GIF or WEBP files and must not
+require login. Local files `ticket-open.png` and `ticket-closed.png` in this
+folder remain supported as a fallback. The panel banner is configured separately
+with `CAFE_PANEL_BANNER_URL`.

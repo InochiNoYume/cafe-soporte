@@ -796,21 +796,41 @@ function scheduleTicketPresentation(client, channelId, label, operations) {
 
 const ticketActionLocks = new Map();
 
+const TICKET_ACTION_WAIT_MS = 20_000;
+
 async function withTicketActionLock(channelId, action, operation) {
   if (!channelId) throw new Error('No se pudo identificar el ticket para esta operación.');
-  const activeLock = ticketActionLocks.get(channelId);
-  if (activeLock) {
-    throw new Error(`Ya hay una acción en curso en este ticket (${activeLock.action}). Espera un momento y vuelve a intentarlo.`);
+
+  // A short, bounded hand-off avoids rejecting a legitimate follow-up click
+  // while the previous Discord permission update is finishing. This is not a
+  // promise queue: callers wait only for the currently active action, and the
+  // wait is capped so a genuinely stuck REST operation cannot block forever.
+  while (true) {
+    const activeLock = ticketActionLocks.get(channelId);
+    if (!activeLock) break;
+    let timeout;
+    const completed = await Promise.race([
+      activeLock.done.then(() => true),
+      new Promise(resolve => {
+        timeout = setTimeout(() => resolve(false), TICKET_ACTION_WAIT_MS);
+        timeout.unref?.();
+      }),
+    ]);
+    clearTimeout(timeout);
+    if (!completed) {
+      throw new Error(`La acción anterior (${activeLock.action}) sigue tardando demasiado. No se ejecutó ${action}; vuelve a intentarlo cuando termine.`);
+    }
   }
 
-  // A unique lock object prevents an older operation from releasing a newer
-  // lock that happens to use the same action label.
-  const lock = { action, token: Symbol(action) };
+  let resolveDone;
+  const done = new Promise(resolve => { resolveDone = resolve; });
+  const lock = { action, token: Symbol(action), done };
   ticketActionLocks.set(channelId, lock);
   try {
     return await operation();
   } finally {
     if (ticketActionLocks.get(channelId) === lock) ticketActionLocks.delete(channelId);
+    resolveDone();
   }
 }
 

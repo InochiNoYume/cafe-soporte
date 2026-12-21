@@ -323,11 +323,13 @@ async function runAutoClose(client, thresholdMs, warnMs, excludeClaimed) {
       } else {
         // Send warning once when entering the warn window
         if (shouldWarn && !client.autoCloseWarned.has(ticket.channel_id)) {
-          client.autoCloseWarned.add(ticket.channel_id);
           const hoursLeft = Math.ceil((thresholdMs - idleMs) / 3_600_000);
+          // Only mark the warning after Discord confirms delivery. Failed sends
+          // remain eligible for retry on the next monitor pass.
           await channel.send(
             client.t('messages.autoCloseWarning', { hours: String(hoursLeft) })
-          ).catch(() => null);
+          );
+          client.autoCloseWarned.add(ticket.channel_id);
         }
       }
     } catch (err) {
@@ -437,8 +439,8 @@ async function runStaffReminder(client, reminderMs) {
         }),
       ].filter(Boolean).join('\n');
 
-      await channel.send({ content }).catch(() => null);
-
+      // Persist the reminder timestamp only after Discord accepted the message.
+      await channel.send({ content });
       await setStaffReminded(ticket.channel_id);
 
       client.logger.info(`[StaffReminder] Reminded ticket #${ticket.id} (${hoursIdle}h idle)`);

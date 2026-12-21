@@ -20,8 +20,11 @@ module.exports = {
         const ticket = await getTicketByChannel(interaction.channelId);
         if (!ticket) throw new Error(client.t('messages.notATicket'));
         let transcriptUrl = null;
+        let transcriptFile = null;
         if (ticket.status === 'open') {
-          transcriptUrl = await captureFinalTranscript(client, interaction.channel, ticket, interaction.user);
+          const transcript = await captureFinalTranscript(client, interaction.channel, ticket, interaction.user);
+          transcriptUrl = transcript.transcriptUrl;
+          transcriptFile = transcript.transcriptFile;
         }
 
         // Delete the Discord channel first. The audit record must describe a
@@ -41,13 +44,18 @@ module.exports = {
             const latestTicket = await getTicketByChannel(interaction.channelId).catch(() => null) ?? ticket;
             const closer = interaction.user ?? client.user;
             const duration = (latestTicket.closed_at ?? Date.now()) - latestTicket.created_at;
-            await logChannel.send({
+            const logPayload = {
               embeds: [ticketLogEmbed(client, {
                 ticket: latestTicket, closer,
                 reason: latestTicket.close_reason || client.t('messages.deleteReason', { user: closer.tag ?? closer.username }),
                 duration, transcriptUrl,
               })],
-            }).catch(error => client.logger.error('[Delete] Channel deleted, but audit log could not be sent:', error));
+            };
+            if (transcriptFile) logPayload.files = [transcriptFile];
+            else if (!transcriptUrl && client.config.closeOption?.createTranscript) {
+              logPayload.content = 'La transcripción se generó, pero supera el límite de tamaño de archivos de Discord o no pudo prepararse. El registro del ticket se conserva en la base de datos.';
+            }
+            await logChannel.send(logPayload).catch(error => client.logger.error('[Delete] Channel deleted, but audit log could not be sent:', error));
           }
         } else {
           client.logger.warn('[Delete] Logs are disabled or LOGS_CHANNEL_ID is not configured.');

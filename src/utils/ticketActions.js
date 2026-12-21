@@ -1962,16 +1962,19 @@ async function grantPrivilegedMemberAccess(channel, ids) {
 }
 
 async function restoreOverwrites(channel, snapshots) {
-  for (const snapshot of snapshots.reverse()) {
+  // Roll back independent overwrites concurrently. A sequential rollback could
+  // hold the ticket action guard for N × the Discord REST timeout when one
+  // permission edit fails, making every subsequent action appear stuck.
+  const operations = [...snapshots].reverse().map(snapshot => () => {
     if (snapshot.allow === null) {
-      await channel.permissionOverwrites.delete(snapshot.id).catch(() => null);
-    } else {
-      await channel.permissionOverwrites.edit(snapshot.id, {
-        allow: snapshot.allow,
-        deny: snapshot.deny,
-      }).catch(() => null);
+      return channel.permissionOverwrites.delete(snapshot.id);
     }
-  }
+    return channel.permissionOverwrites.edit(snapshot.id, {
+      allow: snapshot.allow,
+      deny: snapshot.deny,
+    });
+  });
+  await Promise.allSettled(operations.map(operation => operation()));
 }
 
 /**

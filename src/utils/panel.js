@@ -38,7 +38,9 @@ function buildTicketPanel(client) {
 
   // ── Optional banner image ────────────────────────────────────────────────
   const bannerCfg = client.config.panel?.banner;
-  if (bannerCfg?.enabled && bannerCfg?.file) {
+  if (bannerCfg?.enabled && bannerCfg?.url) {
+    embed.setImage(bannerCfg.url);
+  } else if (bannerCfg?.enabled && bannerCfg?.file) {
     const bannerPath = resolvePanelAsset(bannerCfg.file);
     if (bannerPath) {
       files.push(new AttachmentBuilder(bannerPath, { name: bannerCfg.file }));

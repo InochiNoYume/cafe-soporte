@@ -71,8 +71,14 @@ module.exports = {
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
       await editParticipantAccess(client, channel, ticket, { SendMessages: !shouldLock }, { strict: true });
-      if (shouldLock) await lockTicket(ticket.channel_id);
-      else await unlockTicket(ticket.channel_id);
+      try {
+        if (shouldLock) await lockTicket(ticket.channel_id);
+        else await unlockTicket(ticket.channel_id);
+      } catch (error) {
+        await editParticipantAccess(client, channel, ticket, { SendMessages: shouldLock }, { strict: true })
+          .catch(rollbackError => client.logger.error(`[TicketLock] Permission rollback failed: ${rollbackError.message}`));
+        throw error;
+      }
 
       const updated = { ...ticket, locked: shouldLock ? 1 : 0 };
       await refreshTicketMessage(channel, !!ticket.claimed_by, updated, { locked: updated.locked }, client);

@@ -613,7 +613,7 @@ function inspectConfig(config) {
         fatal.push(`ticketTypes[${i}] must be an object.`);
         return;
       }
-      if (typeof t.codeName !== 'string' || !/^[a-z0-9_-]{1,32}$/i.test(t.codeName)) {
+      if (typeof t.codeName !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(t.codeName)) {
         fatal.push(`ticketTypes[${i}].codeName must use 1–32 letters, numbers, underscores or hyphens.`);
       } else if (seenTypeCodes.has(t.codeName)) {
         fatal.push(`ticketTypes[${i}].codeName "${t.codeName}" is duplicated.`);
@@ -626,14 +626,15 @@ function inspectConfig(config) {
       if (t.description !== undefined && (typeof t.description !== 'string' || t.description.length > 100)) {
         fatal.push(`ticketTypes[${i}].description must be a string of at most 100 characters.`);
       }
-      if (t.emoji !== undefined && typeof t.emoji !== 'string') {
-        fatal.push(`ticketTypes[${i}].emoji must be a string.`);
+      if (t.emoji !== undefined && (typeof t.emoji !== 'string' || t.emoji.length > 100)) {
+        fatal.push(`ticketTypes[${i}].emoji must be a string of at most 100 characters.`);
       }
       if (t.color !== undefined && t.color !== '' && (typeof t.color !== 'string' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.color))) {
         fatal.push(`ticketTypes[${i}].color must be a valid hexadecimal color.`);
       }
-      if (t.customDescription !== undefined && typeof t.customDescription !== 'string') {
-        fatal.push(`ticketTypes[${i}].customDescription must be a string.`);
+      if (t.customDescription !== undefined &&
+          (typeof t.customDescription !== 'string' || t.customDescription.length > 3500)) {
+        fatal.push(`ticketTypes[${i}].customDescription must be a string of at most 3500 characters.`);
       }
       if (t.ticketNameOption !== undefined && typeof t.ticketNameOption !== 'string') {
         fatal.push(`ticketTypes[${i}].ticketNameOption must be a string.`);

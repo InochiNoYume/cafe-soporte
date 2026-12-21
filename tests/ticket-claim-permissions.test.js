@@ -33,6 +33,7 @@ function setup() {
     },
   };
   const client = {
+    user: { id: 'bot' },
     config: { rolesWhoHaveAccessToTheTickets: roleIds },
     supervisorRoleIds: new Set(['supervisor-role']),
     isSupervisor: member => member.roles.cache.has('supervisor-role'),

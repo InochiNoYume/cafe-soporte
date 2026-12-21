@@ -39,7 +39,10 @@ module.exports = {
       await channel.permissionOverwrites.edit(userId, {
         ViewChannel: true,
         SendMessages: !ticket.locked,
+        SendMessagesInThreads: !ticket.locked,
         ReadMessageHistory: true,
+        AttachFiles: true,
+        EmbedLinks: true,
       });
       return interaction.reply({ content: `Se añadió a <@${userId}> al ticket.`, flags: MessageFlags.Ephemeral });
     } catch (error) {

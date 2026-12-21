@@ -24,7 +24,9 @@ module.exports = {
       return interaction.reply({ content: 'El creador ya tiene acceso al ticket.', flags: MessageFlags.Ephemeral });
     }
     try {
-      await interaction.channel.permissionOverwrites.edit(userId, {
+      const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+      if (!channel) return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
+      await channel.permissionOverwrites.edit(userId, {
         ViewChannel: true,
         SendMessages: !ticket.locked,
         ReadMessageHistory: true,

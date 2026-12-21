@@ -120,7 +120,7 @@ test('an empty ticketTypes list is fatal', () => {
 test('a ticket type without a name is fatal', () => {
   const cfg = base();
   delete cfg.ticketTypes[0].name;
-  assert.match(inspect(cfg).fatal[0], /is missing "name"/);
+  assert.match(inspect(cfg).fatal[0], /name must contain 1–100 characters/);
 });
 
 test('missing credentials are fatal — there is nothing to stay up for', () => {

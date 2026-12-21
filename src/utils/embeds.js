@@ -157,7 +157,6 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
     { name: 'SOLICITANTE', value: `<@${user.id}>`, inline: true },
     { name: 'RESPONSABLE', value: 'Sin asignar', inline: true },
     { name: 'ESTADO', value: 'ABIERTO', inline: true },
-    { name: 'TIPO DE SOLICITUD', value: ticketType.name, inline: true },
     { name: 'PRIORIDAD', value: priorityLabel, inline: true },
   );
 
@@ -182,10 +181,12 @@ function ticketAnswersEmbed(client, { ticketType, answers, count }) {
   if (fields.length === 0) return null;
 
   return new EmbedBuilder()
+    .setAuthor({ name: 'CAFÉ SOPORTE  /  DETALLES DE LA SOLICITUD' })
     .setTitle('Respuestas del formulario')
+    .setDescription('Información proporcionada al crear el ticket.')
     .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
     .addFields(fields)
-    .setFooter({ text: `Ticket #${count} · Respuestas` });
+    .setFooter({ text: `SOLICITUD #${count}  ·  RESPUESTAS` });
 }
 
 function ticketClosedEmbed(client, { closer, reason }) {

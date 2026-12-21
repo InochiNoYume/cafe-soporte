@@ -108,13 +108,12 @@ const PANEL_TYPES = [
     askQuestions: true, questions: [{ label: 'Order id', style: 'SHORT' }] },
 ];
 
-test('panel button refuses a second open ticket before showing the form', async () => {
-  await db.createTicket({ channelId: 'early-lim1', guildId: GUILD, creatorId: 'early-busy', type: 'support' });
+test('panel button acknowledges a question form without waiting on a database lookup', async () => {
   const client = fakeClient({ ticketTypes: PANEL_TYPES });
   const ia = fakeButtonInteraction(fakeMember('early-busy'));
   await openButton.execute(client, ia);
-  assert.equal(ia.calls.reply.content, 'messages.ticketLimitReached');
-  assert.equal(ia.calls.modal, undefined);
+  assert.equal(ia.calls.modal.data.custom_id, 'tb_modalQuestions:order');
+  assert.equal(ia.calls.reply, undefined);
 });
 
 test('panel button lists every type to a member who may open them all', async () => {

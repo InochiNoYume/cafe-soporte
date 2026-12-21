@@ -114,3 +114,25 @@ test('claim → release → claim repeatedly leaves database and summary in clai
   assert.equal(f.state.claimed_by, 'staff');
   assert.equal(f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');
 });
+
+
+test('a follow-up ticket action waits for the current action to finish, without a queue', async () => {
+  const gate = deferred();
+  const order = [];
+  const first = withTicketActionLock('handoff-ticket', 'unclaim', async () => {
+    order.push('unclaim-start');
+    await gate.promise;
+    order.push('unclaim-end');
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const second = withTicketActionLock('handoff-ticket', 'claim', async () => {
+    order.push('claim-start');
+    return 'claimed';
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(order, ['unclaim-start']);
+  gate.resolve();
+  await first;
+  assert.equal(await second, 'claimed');
+  assert.deepEqual(order, ['unclaim-start', 'unclaim-end', 'claim-start']);
+});

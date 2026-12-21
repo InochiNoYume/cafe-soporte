@@ -10,6 +10,7 @@
 
   // ─── Ticket Panel ────────────────────────────────────────────────────────────
   "openTicketChannelId": "CHANNEL_ID_HERE",
+  "ticketCategoryId": "",             // One shared category for every ticket, open/claimed/closed
 
   // ─── Panel Settings ───────────────────────────────────────────────────────────
   "panel": {
@@ -85,7 +86,6 @@
       "description": "Consultas, ayuda y problemas generales.",
       "emoji": "💡",                            // The emoji of the type (can be blank)
       "color": "",                              // Hex color or "" to use mainColor
-      "categoryId": "CATEGORY_ID_HERE",         // Category where tickets of this type are created
       "priority": "medium",                     // Predefined priority for new tickets of this type: "low", "medium", "high" or "urgent"
       "ticketNameOption": "",                   // Template: USERNAME, USERID, TICKETCOUNT or "" for default
       "customDescription": "Gracias por contactar con Café Soporte. Nuestro equipo te atenderá lo antes posible.",
@@ -118,7 +118,6 @@
       "description": "Otras solicitudes o consultas.",
       "emoji": "⌨️",
       "color": "",
-      "categoryId": "CATEGORY_ID_HERE",
       "priority": "high",                       // Predefined priority: "low", "medium", "high" or "urgent"
       "ticketNameOption": "",
       "customDescription": "Describe tu solicitud para que el equipo de Café Soporte pueda orientarte.",
@@ -131,14 +130,14 @@
   ],
 
   // Default ticket channel name template (USERNAME, USERID, TICKETCOUNT)
-  "ticketNameOption": "ticket-USERNAME",
+  "ticketNameOption": "ticket-TICKETTYPE-USERNAME",
 
   // ─── Claim Options ───────────────────────────────────────────────────────────
   "claimOption": {
     "claimButton": true,
     // Name after claiming: S_ = staff, U_ = user (USERNAME, USERID, TICKETCOUNT)
     "nameWhenClaimed": "✔️ ticket-U_USERNAME",
-    "categoryWhenClaimed": ""                 // Category ID to move ticket to when claimed, or ""
+    "categoryWhenClaimed": ""                 // Legacy setting; ignored, tickets stay in the shared category
   },
 
   // ─── Access Control ──────────────────────────────────────────────────────────
@@ -178,7 +177,7 @@
     "transcriptToUser": true,                 // Include the transcript (link or file) in the close DM; false = staff only
     "askReason": true,
     "whoCanCloseTicket": "EVERYONE",          // "EVERYONE" or "STAFFONLY"
-    "closeTicketCategoryId": ""               // Category ID to move closed tickets to, or "" to not move
+    "closeTicketCategoryId": ""              // Legacy setting; ignored, tickets stay in the shared category               // Category ID to move closed tickets to, or "" to not move
   },
 
   // ─── Reopen Options ──────────────────────────────────────────────────────────

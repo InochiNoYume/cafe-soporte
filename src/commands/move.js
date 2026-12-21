@@ -8,7 +8,7 @@ const { performMove } = require('../utils/ticketActions');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('move')
-    .setDescription('Change the ticket type; the channel stays in the shared category.'),
+    .setDescription('[STAFF] Cambia el tipo del ticket sin mover su canal.'),
 
   async execute(client, interaction) {
     if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {

@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { OverwriteType } = require('discord.js');
 
-const { editParticipantAccess } = require('../src/utils/ticketActions');
+const { editParticipantAccess, restoreOverwrites } = require('../src/utils/ticketActions');
 
 function setup() {
   const edits = new Map();
@@ -64,4 +64,29 @@ test('the creator is changed even without an existing overwrite', async () => {
   await editParticipantAccess(client, channel, { creator_id: 'creator', type: 'support' }, { SendMessages: true });
 
   assert.equal(edits.has('creator'), true);
+});
+
+
+test('a failed lock or unlock database write can restore exact participant overwrites', async () => {
+  const edits = [];
+  const deleted = [];
+  const channel = {
+    permissionOverwrites: {
+      edit: async (id, perms) => { edits.push({ id, perms }); },
+      delete: async id => { deleted.push(id); },
+    },
+  };
+  const snapshots = [
+    { id: 'creator', allow: ['ViewChannel', 'ReadMessageHistory'], deny: ['SendMessages'] },
+    { id: 'guest', allow: ['ViewChannel'], deny: ['SendMessages', 'AttachFiles'] },
+    { id: 'new-user', allow: null, deny: null },
+  ];
+
+  await restoreOverwrites(channel, snapshots);
+
+  assert.deepEqual(edits, [
+    { id: 'guest', perms: { allow: ['ViewChannel'], deny: ['SendMessages', 'AttachFiles'] } },
+    { id: 'creator', perms: { allow: ['ViewChannel', 'ReadMessageHistory'], deny: ['SendMessages'] } },
+  ]);
+  assert.deepEqual(deleted, ['new-user']);
 });

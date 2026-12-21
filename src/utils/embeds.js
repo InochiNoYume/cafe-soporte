@@ -190,17 +190,23 @@ function ticketAnswersEmbed(client, { ticketType, answers, count }) {
 
 function ticketClosedEmbed(client, { closer, reason }) {
   return new EmbedBuilder()
+    .setAuthor({ name: 'CAFÉ SOPORTE  /  ESTADO DE SOLICITUD' })
     .setTitle(configuredText(client, 'ticketClosedTitle', client.t('embeds.ticketClosed.title')))
     .setDescription(configuredText(client, 'ticketClosedDescription', client.t('embeds.ticketClosed.description', { closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }), { closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }))
+    .addFields({ name: 'ESTADO', value: 'CERRADO', inline: true }, { name: 'CERRADO POR', value: `<@${closer.id}>`, inline: true })
     .setColor(configuredColor(client, 'ticketClosed', '#ED4245'))
+    .setFooter({ text: 'Café Soporte  ·  Registro de atención' })
     .setTimestamp();
 }
 
 function ticketReopenedEmbed(client, { reopener }) {
   return new EmbedBuilder()
+    .setAuthor({ name: 'CAFÉ SOPORTE  /  ESTADO DE SOLICITUD' })
     .setTitle(configuredText(client, 'ticketReopenedTitle', client.t('embeds.ticketReopened.title')))
     .setDescription(configuredText(client, 'ticketReopenedDescription', client.t('embeds.ticketReopened.description', { reopener: `<@${reopener.id}>` }), { reopener: `<@${reopener.id}>` }))
+    .addFields({ name: 'ESTADO', value: 'REABIERTO', inline: true }, { name: 'REABIERTO POR', value: `<@${reopener.id}>`, inline: true })
     .setColor(configuredColor(client, 'ticketReopened', '#57F287'))
+    .setFooter({ text: 'Café Soporte  ·  Registro de atención' })
     .setTimestamp();
 }
 

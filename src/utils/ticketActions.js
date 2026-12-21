@@ -247,7 +247,8 @@ async function sendTicketBanner(channel, client, state) {
   const marker = 'Café Soporte • Banner ticket:';
   let before;
   let previous = null;
-  while (!previous) {
+  const visitedCursors = new Set();
+  for (let page = 0; page < 12 && !previous; page++) {
     const options = { limit: 100 };
     if (before) options.before = before;
     const batch = await channel.messages.fetch(options).catch(() => null);
@@ -263,7 +264,13 @@ async function sendTicketBanner(channel, client, state) {
       return !isMainSummary;
     }) ?? null;
     if (previous || batch.size < 100) break;
-    before = batch.last().id;
+    const nextCursor = batch.last()?.id;
+    if (!nextCursor || visitedCursors.has(nextCursor)) {
+      client.logger.warn('[TicketBanner] History scan stopped: repeated pagination cursor.');
+      break;
+    }
+    visitedCursors.add(nextCursor);
+    before = nextCursor;
   }
   if (previous) await previous.delete().catch(() => null);
 
@@ -709,7 +716,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     return null;
   }
 
-  updateChannelTopic(channel, ticket, {}, client); // fire-and-forget
+  await updateChannelTopic(channel, ticket, {}, client);
 
   const embed = ticketOpenedEmbed(client, { user, ticketType, priority, count: ticket.id, answers });
   const answersEmbed = ticketAnswersEmbed(client, { ticketType, answers, count: ticket.id });
@@ -1220,11 +1227,11 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
 
 
   // 5. Restore channel topic (priority/claim)
-  updateChannelTopic(channel, updated, {}, client); // fire-and-forget
+  await updateChannelTopic(channel, updated, {}, client);
 
   // 6. Rename — strip the "closed-" prefix added on close — fire-and-forget (rate-limited)
   const restoredName = (channel.name.replace(/^closed-/, '') || 'ticket').substring(0, 100);
-  channel.setName(restoredName).catch(err =>
+  await channel.setName(restoredName).catch(err =>
     client.logger.warn(`[performReopen] setName failed: ${err.message}`)
   );
 
@@ -2099,7 +2106,7 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId) {
   }
 
   const updated = { ...fresh, claimed_by: newStaffId };
-  updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client);
+  await updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client);
   await refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client);
   return updated;
 }

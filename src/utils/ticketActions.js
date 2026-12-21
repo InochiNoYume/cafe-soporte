@@ -363,26 +363,25 @@ function getTypeAccessRefusal(member, ticketType) {
  * @returns {Promise<{key: string, vars?: object}|null>} locale key + variables
  */
 async function getOpenRefusal(client, member, ticketType = null) {
-  const cfg     = client.config;
+  const cfg = client.config;
   const guildId = member.guild.id;
 
-  // The configured owner must be able to exercise every ticket path while testing.
+  // The one-open-ticket rule applies to every account, including BOT_OWNER_ID.
+  // Check it first so privileged testing access cannot create duplicate active tickets.
+  const open = await db.getOpenTicketsByUser(member.id, guildId);
+  if (open.length >= 1) {
+    return { key: 'messages.ticketLimitReached', vars: { limit: '1' } };
+  }
+
+  // The configured owner bypasses the remaining eligibility restrictions.
   if (client.isOwner?.(member)) return null;
 
   if (await db.isBlacklisted(member.id, guildId)) return { key: 'messages.blacklisted' };
-
   if (hasAnyRole(member, cfg.rolesWhoCanNotCreateTickets)) return { key: 'messages.cannotCreateTickets' };
 
   if (ticketType) {
     const typeRefusal = getTypeAccessRefusal(member, ticketType);
     if (typeRefusal) return typeRefusal;
-  }
-
-  if (cfg.maxTicketOpened > 0) {
-    const open = await db.getOpenTicketsByUser(member.id, guildId);
-    if (open.length >= cfg.maxTicketOpened) {
-      return { key: 'messages.ticketLimitReached', vars: { limit: String(cfg.maxTicketOpened) } };
-    }
   }
 
   return null;

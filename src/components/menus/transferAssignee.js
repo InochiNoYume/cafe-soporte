@@ -17,7 +17,8 @@ module.exports = {
     }
 
     const targetId = interaction.values[0];
-    const target = await interaction.guild.members.fetch(targetId).catch(() => null);
+    const target = interaction.guild.members.cache?.get(targetId)
+      ?? await interaction.guild.members.fetch(targetId).catch(() => null);
     if (!target || !client.isStaff(target, client.ticketTypeOf(ticket))) {
       return interaction.editReply({ content: 'El miembro seleccionado no pertenece al equipo autorizado para este tipo de ticket.' });
     }

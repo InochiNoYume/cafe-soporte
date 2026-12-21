@@ -7,6 +7,7 @@ const ID_B = '234567890123456789';
 
 const base = () => ({
   openTicketChannelId: 'old-channel',
+  attributionChannelId: 'old-attribution',
   logsChannelId: 'old-logs',
   rolesWhoHaveAccessToTheTickets: ['old-role'],
   rolesWhoCanNotCreateTickets: [],
@@ -34,11 +35,13 @@ test('parseEnvIdList handles comma-separated IDs and empty optional values', () 
 test('environment overrides scalar channel and category IDs', () => {
   const config = applyEnvironmentOverrides(base(), {
     OPEN_TICKET_CHANNEL_ID: ID_A,
+    ATTRIBUTION_CHANNEL_ID: ID_B,
     LOGS_CHANNEL_ID: ID_B,
     RATINGS_CHANNEL_ID: ID_A,
     TICKETS_CATEGORY_ID: ID_B,
   });
   assert.equal(config.openTicketChannelId, ID_A);
+  assert.equal(config.attributionChannelId, ID_B);
   assert.equal(config.logsChannelId, ID_B);
   assert.equal(config.ratingSystem.ratingsChannelId, ID_A);
   assert.equal(config.ticketCategoryId, ID_B);

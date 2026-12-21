@@ -457,20 +457,11 @@ async function getNotes(ticketId) {
 
 async function addRating(ticketId, userId, rating, comment) {
   const params = [ticketId, userId, rating, comment ?? null, Date.now()];
-  if (activeDriver.family === 'mysql') {
-    return activeDriver.run(
-      `INSERT INTO ratings (ticket_id, user_id, rating, comment, created_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         user_id = VALUES(user_id), rating = VALUES(rating),
-         comment = VALUES(comment), created_at = VALUES(created_at)`, params);
-  }
+  // A ticket can be rated exactly once. Let the unique database constraint
+  // arbitrate concurrent submissions atomically; never overwrite the first vote.
   return activeDriver.run(
     `INSERT INTO ratings (ticket_id, user_id, rating, comment, created_at)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (ticket_id) DO UPDATE SET
-       user_id = excluded.user_id, rating = excluded.rating,
-       comment = excluded.comment, created_at = excluded.created_at`, params);
+     VALUES (?, ?, ?, ?, ?)`, params);
 }
 
 async function getRating(ticketId) {

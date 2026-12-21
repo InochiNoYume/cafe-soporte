@@ -8,13 +8,13 @@ module.exports = {
     .setDescription('[STAFF] Cambia la prioridad del ticket actual.')
     .addStringOption(opt =>
       opt.setName('level')
-         .setDescription('Priority level')
+         .setDescription('Nivel de prioridad del ticket.')
          .setRequired(true)
          .addChoices(
-           { name: '🟢 Niedrig',  value: 'low'    },
-           { name: '🟡 Mittel',   value: 'medium' },
-           { name: '🟠 Hoch',     value: 'high'   },
-           { name: '🔴 Dringend', value: 'urgent' },
+           { name: '🟢 Baja',  value: 'low'    },
+           { name: '🟡 Media',   value: 'medium' },
+           { name: '🟠 Alta',     value: 'high'   },
+           { name: '🔴 Urgente', value: 'urgent' },
          )
     ),
 

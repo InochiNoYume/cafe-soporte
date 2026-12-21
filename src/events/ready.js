@@ -325,7 +325,7 @@ async function runSlaMonitor(client, targetMs) {
       await markSlaBreached(ticket.channel_id);
       const channel = await fetchTicketChannel(client, ticket.channel_id);
       if (channel) {
-        await channel.send('⚠️ **SLA de primera respuesta vencido:** este ticket superó el tiempo objetivo de atención dentro del horario laboral.').catch(() => null);
+        await channel.send('◇ **SLA de primera respuesta vencido:** este ticket superó el tiempo objetivo de atención dentro del horario laboral.').catch(() => null);
       }
       client.logger.warn(`[SLA] First response target breached for ticket #${ticket.id}`);
     } catch (err) {
@@ -342,7 +342,7 @@ async function updateDynamicStatus(client) {
   try {
     const stats        = await getStats(guildId);
     const statusCfg    = client.config.status;
-    const textTemplate = statusCfg.dynamicText ?? '🎫 {open} open tickets';
+    const textTemplate = statusCfg.dynamicText ?? '◇ {open} open tickets';
     const text         = textTemplate
       .replace(/\{open\}/g,   String(stats.open))
       .replace(/\{total\}/g,  String(stats.total))

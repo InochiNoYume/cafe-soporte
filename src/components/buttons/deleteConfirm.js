@@ -7,11 +7,10 @@ module.exports = {
 
   async execute(client, interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
+    const currentTicket = await getTicketByChannel(interaction.channelId);
+    if (!currentTicket) return interaction.editReply(client.t('messages.notATicket'));
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, currentTicket))) {
       return interaction.editReply(client.t('messages.onlyStaff'));
-    }
-    if (!(await getTicketByChannel(interaction.channelId))) {
-      return interaction.editReply(client.t('messages.notATicket'));
     }
 
     await interaction.editReply(client.t('messages.deletingChannel'));

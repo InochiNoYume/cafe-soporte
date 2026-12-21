@@ -133,14 +133,26 @@ async function findTicketMainMessage(channel, client) {
 
     // Preserve compatibility with older tickets where the summary may be
     // buried deeper in the history.
-    let before = latest.last().id;
-    while (true) {
+    let before = latest.last()?.id;
+    const visitedCursors = new Set(before ? [before] : []);
+    const maxPages = 12;
+    for (let page = 1; page < maxPages; page++) {
+      if (!before) return null;
       const messages = await channel.messages.fetch({ limit: 100, before });
+      if (!messages?.size) return null;
       const found = messages.find(isMainMessage);
       if (found) return found;
       if (messages.size < 100) return null;
-      before = messages.last().id;
+      const nextCursor = messages.last()?.id;
+      if (!nextCursor || visitedCursors.has(nextCursor)) {
+        client.logger?.warn?.('[TicketMessage] Pagination stopped: Discord repeated a history cursor.');
+        return null;
+      }
+      visitedCursors.add(nextCursor);
+      before = nextCursor;
     }
+    client.logger?.warn?.('[TicketMessage] Main summary not found within the 1,100-message search limit.');
+    return null;
   } catch (error) {
     client.logger?.warn?.(`[TicketMessage] Could not locate the main ticket message: ${error.message}`);
     return null;
@@ -150,11 +162,13 @@ async function findTicketMainMessage(channel, client) {
 async function findTicketAuxiliaryMessages(channel, client, mainMessageId) {
   const result = [];
   let before;
+  const visitedCursors = new Set();
   try {
-    while (true) {
+    for (let page = 0; page < 12; page++) {
       const options = { limit: 100 };
       if (before) options.before = before;
       const messages = await channel.messages.fetch(options);
+      if (!messages?.size) break;
       let reachedMainMessage = false;
 
       // Ticket controls are posted after the persistent summary. Once that
@@ -171,7 +185,13 @@ async function findTicketAuxiliaryMessages(channel, client, mainMessageId) {
       }
 
       if (reachedMainMessage || messages.size < 100) break;
-      before = messages.last().id;
+      const nextCursor = messages.last()?.id;
+      if (!nextCursor || visitedCursors.has(nextCursor)) {
+        client.logger?.warn?.('[TicketMessage] Auxiliary-message scan stopped: repeated history cursor.');
+        break;
+      }
+      visitedCursors.add(nextCursor);
+      before = nextCursor;
     }
   } catch (error) {
     client.logger?.warn?.(`[TicketMessage] Could not scan auxiliary controls: ${error.message}`);
@@ -755,17 +775,19 @@ const ticketActionLocks = new Map();
 
 async function withTicketActionLock(channelId, action, operation) {
   if (!channelId) throw new Error('No se pudo identificar el ticket para esta operación.');
-  const activeAction = ticketActionLocks.get(channelId);
-  if (activeAction) {
-    throw new Error(`Ya hay una acción en curso en este ticket (${activeAction}). Espera un momento y vuelve a intentarlo.`);
+  const activeLock = ticketActionLocks.get(channelId);
+  if (activeLock) {
+    throw new Error(`Ya hay una acción en curso en este ticket (${activeLock.action}). Espera un momento y vuelve a intentarlo.`);
   }
 
-  ticketActionLocks.set(channelId, action);
+  // A unique lock object prevents an older operation from releasing a newer
+  // lock that happens to use the same action label.
+  const lock = { action, token: Symbol(action) };
+  ticketActionLocks.set(channelId, lock);
   try {
     return await operation();
   } finally {
-    // Only the action that acquired the guard may release it.
-    if (ticketActionLocks.get(channelId) === action) ticketActionLocks.delete(channelId);
+    if (ticketActionLocks.get(channelId) === lock) ticketActionLocks.delete(channelId);
   }
 }
 
@@ -2115,7 +2137,7 @@ async function performClaimUnlocked(client, channel, ticket, staffId) {
     }
 
     const updated = { ...fresh, claimed_by: staffId };
-    updateChannelTopic(channel, updated, { claimedBy: staffId }, client);
+    await updateChannelTopic(channel, updated, { claimedBy: staffId }, client);
     await refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client);
 
     return updated;
@@ -2151,7 +2173,7 @@ async function performUnclaimUnlocked(client, channel, ticket) {
     }
 
     const updated = { ...fresh, claimed_by: null };
-    updateChannelTopic(channel, updated, { claimedBy: null }, client);
+    await updateChannelTopic(channel, updated, { claimedBy: null }, client);
     await refreshTicketMessage(channel, false, updated, { claimedBy: null }, client);
     return updated;
   } finally {

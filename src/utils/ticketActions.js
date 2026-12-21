@@ -93,14 +93,21 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
 
     const CLAIM_FIELD = `🙋 ${claimedByLabel(client)}`;
     const ASSIGNEE_FIELD = 'Encargado';
+    const TYPE_FIELD = 'Tipo';
     const fields = (oldEmbed?.fields ?? []).filter(f =>
-      f.name !== CLAIM_FIELD && f.name !== LEGACY_CLAIM_FIELD && f.name !== ASSIGNEE_FIELD
+      f.name !== CLAIM_FIELD && f.name !== LEGACY_CLAIM_FIELD &&
+      f.name !== ASSIGNEE_FIELD && f.name !== TYPE_FIELD
     );
     fields.push({
       name: ASSIGNEE_FIELD,
       value: claimedBy ? `<@${claimedBy}>` : 'Sin asignar',
       inline: true,
     });
+    const activeType = client.ticketTypeOf({
+      ...ticket,
+      type: overrides.type ?? ticket.type,
+    });
+    if (activeType) fields.push({ name: TYPE_FIELD, value: activeType.name, inline: true });
 
     const newEmbed   = EmbedBuilder.from(oldEmbed).setDescription(newDescription).setFields(fields);
     const newButtons = buildTicketButtons(client, isClaimed, { ...ticket, ...overrides });

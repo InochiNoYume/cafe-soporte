@@ -61,7 +61,7 @@ function setup({ slowPresentation = false, claimedBy = null } = {}) {
       claimOption: { claimButton: true }, closeOption: { closeButton: true } },
     locale: { embeds: { ticketOpened: { description: '**Prioridad:** {priority}' } } },
     t: key => key === 'priorities.medium' ? 'Media' : key,
-    ticketTypeOf: () => ({ codeName: 'support', staffRoles: [] }),
+    ticketTypeOf: () => ({ codeName: 'support', name: 'Soporte', staffRoles: [] }),
     isStaffIn: async () => true, isStaff: () => false,
     isSupervisor: () => false, isAdminUser: () => false,
     logger: { info() {}, warn() {}, error() {} },

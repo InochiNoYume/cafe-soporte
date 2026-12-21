@@ -95,6 +95,8 @@ function fakeButtonInteraction(member) {
     member,
     guild: member.guild,
     reply:     async (payload) => { calls.reply = payload; },
+    deferReply: async () => { calls.deferred = true; },
+    editReply:  async (payload) => { calls.editReply = typeof payload === 'string' ? { content: payload } : payload; },
     showModal: async (modal)   => { calls.modal = modal; },
   };
 }
@@ -128,7 +130,8 @@ test('panel button ignores disabled types and refuses when all are disabled', as
   const ia = fakeButtonInteraction(fakeMember('b-disabled'));
   await openButton.execute(client, ia);
   assert.equal(ia.calls.modal, undefined);
-  assert.equal(ia.calls.reply.content, 'messages.noAccessToType');
+  assert.equal(ia.calls.deferred, true);
+  assert.equal(ia.calls.editReply.content, 'messages.noAccessToType');
 });
 
 test('panel button refuses when no type is left', async () => {
@@ -136,7 +139,8 @@ test('panel button refuses when no type is left', async () => {
   const ia = fakeButtonInteraction(fakeMember('b3'));
   await openButton.execute(client, ia);
   assert.equal(ia.calls.modal, undefined);
-  assert.equal(ia.calls.reply.content, 'messages.requiredRoleMissing');
+  assert.equal(ia.calls.deferred, true);
+  assert.equal(ia.calls.editReply.content, 'messages.requiredRoleMissing');
 });
 
 test('the open-ticket limit is enforced', async () => {

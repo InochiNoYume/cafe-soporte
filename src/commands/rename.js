@@ -4,7 +4,7 @@ const { getTicketByChannel } = require('../database');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('rename')
-    .setDescription('[STAFF] Cambia el nombre del canal del ticket.')
+    .setDescription('[STAFF/SUPERVISOR] Cambia el nombre del canal del ticket.')
     .addStringOption(opt =>
       opt.setName('name')
          .setDescription('Nuevo nombre para el canal.')

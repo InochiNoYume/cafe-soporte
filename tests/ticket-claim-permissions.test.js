@@ -42,8 +42,26 @@ test('claim hides the channel from staff roles and grants conversation access to
   await applyClaimPermissions(client, channel, ticket, 'staff-member');
 
   assert.deepEqual(calls, [
-    { id: 'support-role', permissions: { ViewChannel: false, SendMessages: false } },
-    { id: 'moderator-role', permissions: { ViewChannel: false, SendMessages: false } },
+    {
+      id: 'support-role',
+      permissions: {
+        ViewChannel: false,
+        SendMessages: false,
+        SendMessagesInThreads: false,
+        CreatePublicThreads: false,
+        CreatePrivateThreads: false,
+      },
+    },
+    {
+      id: 'moderator-role',
+      permissions: {
+        ViewChannel: false,
+        SendMessages: false,
+        SendMessagesInThreads: false,
+        CreatePublicThreads: false,
+        CreatePrivateThreads: false,
+      },
+    },
     {
       id: 'staff-member',
       permissions: {
@@ -70,7 +88,7 @@ test('release restores staff visibility as read-only and removes the assignee ov
     },
     {
       id: 'moderator-role',
-      permissions: { ViewChannel: true, SendMessages: false, ReadMessageHistory: true },
+      permissions: { ViewChannel: true, SendMessages: false, SendMessagesInThreads: false, ReadMessageHistory: true },
     },
   ]);
   assert.deepEqual(deleted, ['staff-member']);

@@ -77,6 +77,9 @@ module.exports = {
         await withTicketActionLock(channel.id, 'priority change', async () => {
           const fresh = await getTicketByChannel(interaction.channelId);
           if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+          if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) {
+            throw new Error(client.t('messages.onlyStaff'));
+          }
           if (fresh.priority === priority) throw new Error('El ticket ya tiene esa prioridad.');
           await setPriority(fresh.channel_id, priority);
           const updated = { ...fresh, priority };
@@ -103,6 +106,9 @@ module.exports = {
         await withTicketActionLock(channel.id, shouldLock ? 'lock' : 'unlock', async () => {
           const fresh = await getTicketByChannel(interaction.channelId);
           if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+          if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) {
+            throw new Error(client.t('messages.onlyStaff'));
+          }
           if (!!fresh.locked === shouldLock) {
             throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
           }

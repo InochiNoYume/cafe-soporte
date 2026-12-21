@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TicketClient } = require('../src/client');
+const creditos = require('../src/commands/creditos');
 
 test('only configured IDs can use bot admin commands', () => {
   const client = new TicketClient();
@@ -44,4 +45,27 @@ test('configured supervisor roles grant supervisor and staff access', () => {
   assert.equal(client.isSupervisor(supervisor), true);
   assert.equal(client.isStaff(supervisor), true);
   assert.equal(client.isAnyStaff(supervisor), true);
+});
+
+
+test('/creditos is exclusive to OWNERBOT, not ADMIN', async () => {
+  const client = new TicketClient();
+  client.ownerUserId = '111111111111111111';
+  client.adminUserIds = new Set(['222222222222222222']);
+  client.config = { mainColor: '#B86B2B' };
+
+  let adminReply;
+  await creditos.execute(client, {
+    user: { id: '222222222222222222' },
+    reply: async payload => { adminReply = payload; },
+  });
+  assert.match(adminReply.content, /exclusivo de OWNERBOT/);
+  assert.equal(adminReply.embeds, undefined);
+
+  let ownerReply;
+  await creditos.execute(client, {
+    user: { id: '111111111111111111' },
+    reply: async payload => { ownerReply = payload; },
+  });
+  assert.equal(ownerReply.embeds.length, 1);
 });

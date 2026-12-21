@@ -28,6 +28,12 @@ test('panel embed uses configured title, description, footer and color', () => {
   assert.equal(embed.color, 0x123456);
 });
 
+test('default panel distinguishes the Café Soporte bot from Cafetería Humilde server', () => {
+  const embed = panelEmbed(client()).toJSON();
+  assert.equal(embed.author.name, 'CAFÉ SOPORTE  /  CENTRO DE ATENCIÓN');
+  assert.match(embed.footer.text, /CAFETERÍA HUMILDE/);
+});
+
 test('ticket opened embed expands configured variables and uses its custom color', () => {
   const embed = ticketOpenedEmbed(client({
     embedText: {

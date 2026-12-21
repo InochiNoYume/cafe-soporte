@@ -33,21 +33,6 @@ const PRIORITY_SYMBOL = { low: '▽', medium: '◇', high: '◆', urgent: '!' };
 const PRIORITY_LABEL = { low: 'Niedrig', medium: 'Mittel', high: 'Hoch', urgent: 'Dringend' };
 const VALID_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
 
-// Emoji are used only inside Discord dropdowns, never in ordinary bot copy.
-const ACTION_EMOJI = {
-  claim: [0x1F91D], unclaim: [0x1F44B], transfer: [0x1F500], move: [0x1F3F7],
-  lock: [0x1F512], unlock: [0x1F513],
-  'priority:low': [0x1F7E2], 'priority:medium': [0x1F7E1],
-  'priority:high': [0x1F7E0], 'priority:urgent': [0x1F534],
-  note: [0x1F4DD], 'participant:add': [0x1F465], 'participant:remove': [0x1F6AB],
-  close: [0x1F6AA], reopen: [0x1F504], delete: [0x1F5D1, 0xFE0F],
-};
-
-function menuEmoji(value) {
-  const codePoints = ACTION_EMOJI[value];
-  return codePoints ? { name: String.fromCodePoint(...codePoints) } : undefined;
-}
-
 // Hardcoded English label used before the claim field was localized. Still
 // matched when refreshing, so opening messages posted by older versions get
 // their field replaced instead of duplicated.
@@ -240,7 +225,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
 function buildTicketButtons(client, isClaimed = false, ticket = null) {
   const options = [];
   const add = (label, value, description) => {
-    options.push({ label, value, description, emoji: menuEmoji(value) });
+    options.push({ label, value, description });
   };
 
   if (client.config.claimOption?.claimButton !== false) {
@@ -300,7 +285,6 @@ function buildClosedButtons(client) {
       label: 'Reabrir ticket',
       value: 'reopen',
       description: 'Volver a abrir este ticket.',
-      emoji: menuEmoji('reopen'),
     });
   }
 
@@ -308,7 +292,6 @@ function buildClosedButtons(client) {
     label: 'Eliminar ticket',
     value: 'delete',
     description: 'Eliminar el canal después de confirmar.',
-    emoji: menuEmoji('delete'),
   });
 
   return new ActionRowBuilder().addComponents(

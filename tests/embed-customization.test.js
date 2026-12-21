@@ -54,9 +54,11 @@ test('all bot source and locale strings avoid emoji pictographs', () => {
   }
 });
 
-test('emoji decorations are limited to dropdown menu options', () => {
+test('ticket panel and controls do not attach emoji decorations', () => {
   const files = [
     '../src/utils/panel.js',
+    '../src/utils/typeOption.js',
+    '../src/utils/ticketActions.js',
     '../src/components/buttons/notifyToggle.js',
     '../src/components/menus/panelSelect.js',
   ];
@@ -64,11 +66,6 @@ test('emoji decorations are limited to dropdown menu options', () => {
     const source = fs.readFileSync(path.join(__dirname, file), 'utf8');
     assert.equal(source.includes('.setEmoji('), false, `${file} must not attach emoji decorations`);
   }
-  const typeOptions = fs.readFileSync(path.join(__dirname, '../src/utils/typeOption.js'), 'utf8');
-  const ticketActions = fs.readFileSync(path.join(__dirname, '../src/utils/ticketActions.js'), 'utf8');
-  assert.match(typeOptions, /TYPE_EMOJI/);
-  assert.match(ticketActions, /ACTION_EMOJI/);
-  assert.match(ticketActions, /emoji: menuEmoji\('reopen'\)/);
 });
 
 test('ticket opened embed expands configured variables and uses its custom color', () => {

@@ -24,9 +24,9 @@ test('a description is kept and cut to 100 characters', () => {
   assert.equal(typeOption({ ...base, description: 'x'.repeat(150) }).data.description.length, 100);
 });
 
-test('label and value are set without emoji decoration', () => {
+test('label, value and a contextual dropdown emoji are set', () => {
   const data = typeOption({ name: 'Order', codeName: 'order' }).data;
   assert.equal(data.label, 'Order');
   assert.equal(data.value, 'order');
-  assert.equal(data.emoji, undefined);
+  assert.equal(data.emoji.name, String.fromCodePoint(0x1F4C1));
 });

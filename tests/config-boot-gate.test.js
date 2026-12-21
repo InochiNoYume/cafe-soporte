@@ -21,9 +21,10 @@ const ID = '123456789012345678'; // a valid 18-digit snowflake
 const base = () => ({
   mainColor: '#5eb131',
   openTicketChannelId: ID,
+  ticketCategoryId: ID,
   rolesWhoHaveAccessToTheTickets: [ID],
   closeOption: {},
-  ticketTypes: [{ codeName: 'support', name: 'Support', categoryId: ID }],
+  ticketTypes: [{ codeName: 'support', name: 'Support' }],
 });
 
 // TOKEN/CLIENT_ID/GUILD_ID come from the environment, which the test runner does
@@ -40,7 +41,7 @@ test('a config full of example placeholders is pending, never fatal', () => {
   const cfg = base();
   cfg.openTicketChannelId = 'CHANNEL_ID_HERE';
   cfg.rolesWhoHaveAccessToTheTickets = ['ROLE_ID_TEAM', 'ROLE_ID_SUPPORT'];
-  cfg.ticketTypes[0].categoryId = 'CATEGORY_ID_HERE';
+  cfg.ticketCategoryId = 'CATEGORY_ID_HERE';
 
   const { fatal, pending } = inspect(cfg);
   assert.deepEqual(fatal, [], 'placeholders must not stop the boot');
@@ -80,12 +81,12 @@ test('a blank required string is pending', () => {
   assert.match(pending[0], /is empty/);
 });
 
-test('a ticket type without a category is pending', () => {
+test('the shared ticket category placeholder is pending', () => {
   const cfg = base();
-  delete cfg.ticketTypes[0].categoryId;
+  cfg.ticketCategoryId = 'CATEGORY_ID_HERE';
   const { fatal, pending } = inspect(cfg);
   assert.deepEqual(fatal, []);
-  assert.match(pending[0], /ticketTypes\[0\] is missing "categoryId"/);
+  assert.match(pending[0], /ticketCategoryId.*placeholder/i);
 });
 
 // ── Broken ───────────────────────────────────────────────────────────────────

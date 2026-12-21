@@ -1217,56 +1217,58 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
 
   // 3. The ticket remains in the one shared ticket category.
 
-  // Remove standalone banners left by older versions before rebuilding the main embed.
-  await removeStandaloneTicketBanners(channel, client);
-
-  // 4. Restore the same summary message and its contextual action menu.
-  const buttons = buildTicketButtons(client, !!updated.claimed_by, updated);
-  const mainMessage = await findTicketMainMessage(channel, client);
-  if (mainMessage) {
-    const previousEmbed = mainMessage.embeds[0];
-    const fields = buildReopenedTicketFields(previousEmbed.fields ?? []);
-    const openBanner = buildTicketBanner(client, 'open');
-    const preservedEmbeds = mainMessage.embeds.slice(1)
-      .filter(embed => !embed.footer?.text?.startsWith('Café Soporte • Banner ticket:'))
-      .map(embed => EmbedBuilder.from(embed));
-    if (openBanner) preservedEmbeds.push(openBanner.embed);
-    const reopenedEmbed = EmbedBuilder.from(previousEmbed)
-      .setTitle(client.t('embeds.ticketOpened.title'))
-      .setColor(parseInt(String(client.config.embedColors?.ticketReopened ?? client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
-      .setFields(fields);
-    const reopenPayload = {
-      embeds: [reopenedEmbed, ...preservedEmbeds],
-      components: [buttons],
-      attachments: [],
-      ...(openBanner?.files.length ? { files: openBanner.files } : {}),
-    };
-    await mainMessage.edit(reopenPayload).catch(async error => {
-      client.logger.error(`[performReopen] Could not update the ticket summary: ${error.message}`);
-      await channel.send({
-        embeds: [ticketReopenedEmbed(client, { reopener }), ...preservedEmbeds],
-        components: [buttons],
-        ...(openBanner?.files.length ? { files: openBanner.files } : {}),
-      });
-    });
-  } else {
-    await channel.send({
-      embeds: [ticketReopenedEmbed(client, { reopener })],
-      components: [buttons],
-    });
-  }
-
-
-  // 5. Restore channel topic (priority/claim)
-  await updateChannelTopic(channel, updated, {}, client);
-
-  // 6. Rename — strip the "closed-" prefix added on close — fire-and-forget (rate-limited)
-  const restoredName = (channel.name.replace(/^closed-/, '') || 'ticket').substring(0, 100);
-  await channel.setName(restoredName).catch(err =>
-    client.logger.warn(`[performReopen] setName failed: ${err.message}`)
-  );
-
-  client.logger.info(`[Reopen] Ticket #${updated.id} reopened by ${reopener.tag}`);
+  scheduleTicketPresentation(client, channel.id, 'Reopen', [async () => {
+      // Remove standalone banners left by older versions before rebuilding the main embed.
+      await removeStandaloneTicketBanners(channel, client);
+    
+      // 4. Restore the same summary message and its contextual action menu.
+      const buttons = buildTicketButtons(client, !!updated.claimed_by, updated);
+      const mainMessage = await findTicketMainMessage(channel, client);
+      if (mainMessage) {
+        const previousEmbed = mainMessage.embeds[0];
+        const fields = buildReopenedTicketFields(previousEmbed.fields ?? []);
+        const openBanner = buildTicketBanner(client, 'open');
+        const preservedEmbeds = mainMessage.embeds.slice(1)
+          .filter(embed => !embed.footer?.text?.startsWith('Café Soporte • Banner ticket:'))
+          .map(embed => EmbedBuilder.from(embed));
+        if (openBanner) preservedEmbeds.push(openBanner.embed);
+        const reopenedEmbed = EmbedBuilder.from(previousEmbed)
+          .setTitle(client.t('embeds.ticketOpened.title'))
+          .setColor(parseInt(String(client.config.embedColors?.ticketReopened ?? client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
+          .setFields(fields);
+        const reopenPayload = {
+          embeds: [reopenedEmbed, ...preservedEmbeds],
+          components: [buttons],
+          attachments: [],
+          ...(openBanner?.files.length ? { files: openBanner.files } : {}),
+        };
+        await mainMessage.edit(reopenPayload).catch(async error => {
+          client.logger.error(`[performReopen] Could not update the ticket summary: ${error.message}`);
+          await channel.send({
+            embeds: [ticketReopenedEmbed(client, { reopener }), ...preservedEmbeds],
+            components: [buttons],
+            ...(openBanner?.files.length ? { files: openBanner.files } : {}),
+          });
+        });
+      } else {
+        await channel.send({
+          embeds: [ticketReopenedEmbed(client, { reopener })],
+          components: [buttons],
+        });
+      }
+    
+    
+      // 5. Restore channel topic (priority/claim)
+      await updateChannelTopic(channel, updated, {}, client);
+    
+      // 6. Rename — strip the "closed-" prefix added on close — fire-and-forget (rate-limited)
+      const restoredName = (channel.name.replace(/^closed-/, '') || 'ticket').substring(0, 100);
+      await channel.setName(restoredName).catch(err =>
+        client.logger.warn(`[performReopen] setName failed: ${err.message}`)
+      );
+    
+      client.logger.info(`[Reopen] Ticket #${updated.id} reopened by ${reopener.tag}`);
+  }]);
 }
 
 // ─── Move ─────────────────────────────────────────────────────────────────────
@@ -1398,29 +1400,31 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
   }
 
   const updated = { ...fresh, type: newType.codeName };
-  const oldTypeSlug = sanitizeName(oldType?.codeName || fresh.type);
-  const newTypeSlug = sanitizeName(newType.codeName || newType.name);
-  const renamedForType = channel.name.includes(oldTypeSlug)
-    ? channel.name.replace(oldTypeSlug, newTypeSlug)
-    : `${newTypeSlug}-${channel.name}`;
-  if (renamedForType !== channel.name) {
-    await channel.setName(renamedForType.slice(0, 100)).catch(error =>
-      client.logger.warn(`[Move] Could not rename ticket channel for its new type: ${error.message}`)
-    );
-  }
-  await channel.send({
-    embeds: [{
-      description: client.t('embeds.moved.description', {
-        user: `<@${movedBy.id}>`,
-        from: oldType?.name ?? fresh.type,
-        to: newType.name,
-      }),
-      color: 0x5865f2,
-    }],
-  }).catch(error => client.logger.warn(`[performMove] Could not post move notice: ${error.message}`));
-
-  await refreshTicketMessage(channel, !!updated.claimed_by, updated, { type: updated.type }, client);
-  client.logger.info(`[Move] Ticket #${fresh.id} ${fresh.type} → ${newType.codeName} by ${movedBy.tag}`);
+  scheduleTicketPresentation(client, channel.id, 'Move', [async () => {
+      const oldTypeSlug = sanitizeName(oldType?.codeName || fresh.type);
+      const newTypeSlug = sanitizeName(newType.codeName || newType.name);
+      const renamedForType = channel.name.includes(oldTypeSlug)
+        ? channel.name.replace(oldTypeSlug, newTypeSlug)
+        : `${newTypeSlug}-${channel.name}`;
+      if (renamedForType !== channel.name) {
+        await channel.setName(renamedForType.slice(0, 100)).catch(error =>
+          client.logger.warn(`[Move] Could not rename ticket channel for its new type: ${error.message}`)
+        );
+      }
+      await channel.send({
+        embeds: [{
+          description: client.t('embeds.moved.description', {
+            user: `<@${movedBy.id}>`,
+            from: oldType?.name ?? fresh.type,
+            to: newType.name,
+          }),
+          color: 0x5865f2,
+        }],
+      }).catch(error => client.logger.warn(`[performMove] Could not post move notice: ${error.message}`));
+    
+      await refreshTicketMessage(channel, !!updated.claimed_by, updated, { type: updated.type }, client);
+      client.logger.info(`[Move] Ticket #${fresh.id} ${fresh.type} → ${newType.codeName} by ${movedBy.tag}`);
+  }]);
   return updated;
 }
 

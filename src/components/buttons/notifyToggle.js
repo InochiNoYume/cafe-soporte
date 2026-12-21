@@ -15,26 +15,20 @@ module.exports = {
   customId: 'tb_notifyToggle',
 
   async execute(client, interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
 
     if (!ticket) {
-      return interaction.reply({
-        content: client.t('messages.notATicket'),
-        flags: MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.notATicket'));
     }
 
     // Only the ticket creator may toggle this
     if (interaction.user.id !== ticket.creator_id) {
-      return interaction.reply({
-        content: client.t('messages.onlyCreatorNotify'),
-        flags: MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.onlyCreatorNotify'));
     }
 
     // Acknowledge before writing to SQLite so the component interaction
     // cannot expire while the database is busy.
-    await interaction.deferUpdate();
     const newValue = ticket.notify_on_reply ? 0 : 1;
 
     try {
@@ -47,13 +41,11 @@ module.exports = {
       const existingRows = (interaction.message?.components ?? [])
         .filter(row => !row.components?.some(component => component.customId === 'tb_notifyToggle'))
         .map(row => ActionRowBuilder.from(row));
-      await interaction.editReply({ components: [...existingRows, newRow] });
+      await interaction.message.edit({ components: [...existingRows, newRow] });
+      await interaction.editReply(newValue ? 'Las notificaciones por mensaje directo están activadas.' : 'Las notificaciones por mensaje directo están desactivadas.');
     } catch (error) {
       client.logger.error(`[NotifyToggle] ${error.message}`);
-      await interaction.followUp({
-        content: `No se pudo actualizar la preferencia de avisos: ${error.message}`,
-        flags: MessageFlags.Ephemeral,
-      }).catch(() => null);
+      await interaction.editReply(`No se pudo actualizar la preferencia de avisos: ${error.message}`).catch(() => null);
     }
   },
 };

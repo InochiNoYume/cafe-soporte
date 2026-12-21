@@ -238,8 +238,8 @@
   },
 
   // ─── Limits ──────────────────────────────────────────────────────────────────
-  // The number of tickets the user can open while another one is already open.
-  "maxTicketOpened": 1,                       // Una sola solicitud abierta por usuario.
+  // Fixed policy: a creator may have only one open ticket at a time.
+  "maxTicketOpened": 1,                       // No se permite abrir un segundo ticket hasta cerrar el primero.
 
   // ─── Bot Status ──────────────────────────────────────────────────────────────
   "status": {

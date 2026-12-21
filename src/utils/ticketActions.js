@@ -778,6 +778,15 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 // Immediate per-ticket guard: actions never wait in a promise queue.
 // If another operation is still changing Discord permissions or ticket state,
 // reject the new interaction immediately so it can be retried without hanging.
+/** Schedule non-critical Discord presentation updates without holding the state guard. */
+function scheduleTicketPresentation(client, label, operations) {
+  void Promise.allSettled(operations).then(results => {
+    for (const result of results) if (result.status === 'rejected') {
+      client?.logger?.warn?.(`[${label}] No se pudo actualizar la presentación: ${result.reason?.message ?? result.reason}`);
+    }
+  });
+}
+
 const ticketActionLocks = new Map();
 
 async function withTicketActionLock(channelId, action, operation) {
@@ -2163,8 +2172,10 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
   }
 
   const updated = { ...fresh, claimed_by: newStaffId };
-  await updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client);
-  await refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client);
+  scheduleTicketPresentation(client, 'Transfer', [
+    updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client),
+    refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client),
+  ]);
   return updated;
 }
 
@@ -2202,16 +2213,10 @@ async function performClaimUnlocked(client, channel, ticket, staffId, mainMessag
     }
 
     const updated = { ...fresh, claimed_by: staffId };
-    // Hold the ticket guard until the visible state matches the committed DB state.
-    // Discord REST requests have a finite client timeout, preventing stale edits
-    // from overtaking a subsequent claim/unclaim without introducing a promise queue.
-    const presentation = await Promise.allSettled([
+    scheduleTicketPresentation(client, 'Claim', [
       updateChannelTopic(channel, updated, { claimedBy: staffId }, client),
       refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage),
     ]);
-    for (const result of presentation) if (result.status === 'rejected') {
-      client.logger?.warn?.(`[Claim] No se pudo actualizar la presentación: ${result.reason?.message ?? result.reason}`);
-    }
     return updated;
 }
 
@@ -2248,16 +2253,10 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
     }
 
     const updated = { ...fresh, claimed_by: null };
-    // Keep the guard until the visible state matches the committed DB state.
-    // These REST calls are bounded by the client's timeout; a later claim cannot
-    // be overwritten by a delayed release embed/topic update.
-    const presentation = await Promise.allSettled([
+    scheduleTicketPresentation(client, 'Unclaim', [
       updateChannelTopic(channel, updated, { claimedBy: null }, client),
       refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage),
     ]);
-    for (const result of presentation) if (result.status === 'rejected') {
-      client.logger?.warn?.(`[Unclaim] No se pudo actualizar la presentación: ${result.reason?.message ?? result.reason}`);
-    }
     return updated;
 }
 
@@ -2297,4 +2296,5 @@ module.exports = {
   reconcileClosedTicketAccess,
   performTransfer,
   withTicketActionLock,
+  scheduleTicketPresentation,
 };

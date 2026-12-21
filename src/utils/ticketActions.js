@@ -36,7 +36,7 @@ const VALID_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
 // Hardcoded English label used before the claim field was localized. Still
 // matched when refreshing, so opening messages posted by older versions get
 // their field replaced instead of duplicated.
-const LEGACY_CLAIM_FIELD = '\\u{1F64B} Claimed by';
+const LEGACY_CLAIM_FIELD = `${String.fromCodePoint(0x1F64B)} Claimed by`;
 
 function claimedByLabel(client) {
   return client?.locale?.embeds?.ticketLog?.fields?.claimed ?? 'Claimed by';
@@ -932,7 +932,8 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   // Strip legacy priority markers + separator, then prepend "closed-"
   // e.g. legacy priority-prefixed channel names become "closed-ticket-max"
   //      "ticket-max"    → "closed-ticket-max"
-  const baseName   = channel.name.replace(/^[\\u{1F7E2}\\u{1F7E1}\\u{1F7E0}\\u{1F534}]-?/u, '');
+  const legacyPriorityMarkers = String.fromCodePoint(0x1F7E2, 0x1F7E1, 0x1F7E0, 0x1F534);
+  const baseName = channel.name.replace(new RegExp('^[' + legacyPriorityMarkers + ']-?'), '');
   const closedName = `closed-${baseName}`.substring(0, 100);
   await channel.setName(closedName).catch(err =>
     client.logger.warn(`[performClose] setName failed: ${err.message}`)

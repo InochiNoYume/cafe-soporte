@@ -5,7 +5,7 @@
  */
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel, lockTicket, unlockTicket } = require('../database');
-const { editParticipantAccess, refreshTicketMessage } = require('../utils/ticketActions');
+const { editParticipantAccess, refreshTicketMessage, withTicketActionLock } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -81,19 +81,22 @@ module.exports = {
       // window, so acknowledge first.
       await interaction.deferReply();
 
-      // Remove SendMessages from the creator and every /add-ed user
-      await editParticipantAccess(client, channel, ticket, { SendMessages: false }, { strict: true });
-
-      try {
-        await lockTicket(interaction.channelId);
-      } catch (error) {
-        await editParticipantAccess(client, channel, ticket, { SendMessages: true }, { strict: true })
-          .catch(rollbackError => client.logger.error(`[Lock] Permission rollback failed: ${rollbackError.message}`));
-        throw error;
-      }
-
-      const updated = { ...ticket, locked: 1 };
-      await refreshTicketMessage(channel, !!ticket.claimed_by, updated, { locked: 1 }, client);
+      const updated = await withTicketActionLock(channel.id, 'lock', async () => {
+        const fresh = await getTicketByChannel(interaction.channelId);
+        if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+        if (fresh.locked) throw new Error('El ticket ya está bloqueado.');
+        await editParticipantAccess(client, channel, fresh, { SendMessages: false }, { strict: true });
+        try {
+          await lockTicket(interaction.channelId);
+        } catch (error) {
+          await editParticipantAccess(client, channel, fresh, { SendMessages: true }, { strict: true })
+            .catch(rollbackError => client.logger.error(`[Lock] Permission rollback failed: ${rollbackError.message}`));
+          throw error;
+        }
+        const next = { ...fresh, locked: 1 };
+        await refreshTicketMessage(channel, !!fresh.claimed_by, next, { locked: 1 }, client);
+        return next;
+      });
       return interaction.editReply({
         embeds: [{
           description: reason
@@ -115,19 +118,22 @@ module.exports = {
 
       await interaction.deferReply();
 
-      // Restore SendMessages for the creator and every /add-ed user
-      await editParticipantAccess(client, channel, ticket, { SendMessages: true }, { strict: true });
-
-      try {
-        await unlockTicket(interaction.channelId);
-      } catch (error) {
-        await editParticipantAccess(client, channel, ticket, { SendMessages: false }, { strict: true })
-          .catch(rollbackError => client.logger.error(`[Unlock] Permission rollback failed: ${rollbackError.message}`));
-        throw error;
-      }
-
-      const updated = { ...ticket, locked: 0 };
-      await refreshTicketMessage(channel, !!ticket.claimed_by, updated, { locked: 0 }, client);
+      const updated = await withTicketActionLock(channel.id, 'unlock', async () => {
+        const fresh = await getTicketByChannel(interaction.channelId);
+        if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+        if (!fresh.locked) throw new Error('El ticket ya está desbloqueado.');
+        await editParticipantAccess(client, channel, fresh, { SendMessages: true }, { strict: true });
+        try {
+          await unlockTicket(interaction.channelId);
+        } catch (error) {
+          await editParticipantAccess(client, channel, fresh, { SendMessages: false }, { strict: true })
+            .catch(rollbackError => client.logger.error(`[Unlock] Permission rollback failed: ${rollbackError.message}`));
+          throw error;
+        }
+        const next = { ...fresh, locked: 0 };
+        await refreshTicketMessage(channel, !!fresh.claimed_by, next, { locked: 0 }, client);
+        return next;
+      });
       return interaction.editReply({
         embeds: [{
           description: client.t('embeds.unlocked.description', { user: `<@${interaction.user.id}>` }),

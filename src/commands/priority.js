@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel, setPriority } = require('../database');
-const { updateChannelTopic, refreshTicketMessage } = require('../utils/ticketActions');
+const { updateChannelTopic, refreshTicketMessage, withTicketActionLock } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -31,41 +31,27 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
     }
 
-    const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
-    }
-    if (ticket.status !== 'open') {
-      return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
-    }
-
     const priority = interaction.options.getString('level');
-    if (ticket.priority === priority) {
-      return interaction.reply({
-        content: client.t('messages.priorityAlreadySet', { priority: client.t(`priorities.${priority}`) }),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
+    await interaction.deferReply();
 
-    await setPriority(interaction.channelId, priority);
+    const updated = await withTicketActionLock(channel.id, 'priority change', async () => {
+      const fresh = await getTicketByChannel(interaction.channelId);
+      if (!fresh) throw new Error(client.t('messages.notATicket'));
+      if (fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+      if (fresh.priority === priority) {
+        throw new Error(client.t('messages.priorityAlreadySet', { priority: client.t(`priorities.${priority}`) }));
+      }
 
-    const label = client.t(`priorities.${priority}`);
+      await setPriority(interaction.channelId, priority);
+      const next = { ...fresh, priority };
+      updateChannelTopic(channel, fresh, { priority, claimedBy: fresh.claimed_by ?? null }, client);
+      await refreshTicketMessage(channel, !!fresh.claimed_by, next, { priority, claimedBy: fresh.claimed_by ?? null }, client);
+      return next;
+    });
 
-    // Reply immediately with rate-limit warning
-    await interaction.reply(
+    const label = client.t(`priorities.${updated.priority}`);
+    return interaction.editReply(
       client.t('messages.priorityChanged', { priority: label }) + client.t('messages.topicUpdateWarning')
-    );
-
-    // Update channel topic (fire-and-forget — rate-limited, may be queued)
-    updateChannelTopic(channel, ticket, { priority, claimedBy: ticket.claimed_by ?? null }, client);
-
-    // Update opening embed priority + button row (no rate-limit)
-    await refreshTicketMessage(
-      channel,
-      !!ticket.claimed_by,
-      ticket,
-      { priority, claimedBy: ticket.claimed_by ?? null },
-      client
     );
   },
 };

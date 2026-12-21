@@ -268,11 +268,11 @@
     "urgent": "‼ Urgente"
   },
   "ratings": {
-    "1": "★☆☆☆☆ Muito mau",
-    "2": "★★☆☆☆ Mau",
-    "3": "★★★☆☆ Razoável",
-    "4": "★★★★☆ Bom",
-    "5": "★★★★★ Excelente",
+    "1": "☆☆☆☆☆ Muito mau",
+    "2": "☆☆☆☆☆ Mau",
+    "3": "☆☆☆☆☆ Razoável",
+    "4": "☆☆☆☆☆ Bom",
+    "5": "☆☆☆☆☆ Excelente",
     "commentField": "◇ Comentário",
     "staffCommentField": "◇ Comentário da equipa ({user})"
   },

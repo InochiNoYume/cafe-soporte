@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { StringSelectMenuBuilder } = require('discord.js');
 const { typeOption } = require('../src/utils/typeOption');
 
-const base = { name: 'Support', codeName: 'support', emoji: '🎫' };
+const base = { name: 'Support', codeName: 'support' };
 
 for (const description of ['', '   ', undefined, null]) {
   test(`a type with description ${JSON.stringify(description)} builds a valid menu`, () => {

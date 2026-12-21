@@ -390,8 +390,12 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   ];
 
   // The configured owner receives a direct member overwrite so they can inspect
-  // and test every ticket even when their account has no staff role.
-  if (client.ownerUserId && client.ownerUserId !== user.id) {
+  // and test every ticket even when their account has no staff role. Only add
+  // the overwrite if that account is actually a member of this guild.
+  const ownerMember = client.ownerUserId && client.ownerUserId !== user.id
+    ? await guild.members.fetch(client.ownerUserId).catch(() => null)
+    : null;
+  if (ownerMember) {
     overwrites.push({
       id: client.ownerUserId,
       type: OverwriteType.Member,

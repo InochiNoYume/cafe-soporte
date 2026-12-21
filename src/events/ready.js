@@ -125,7 +125,7 @@ module.exports = {
 
     // ── Startup summary (always last) ─────────────────────────────────────────
     console.log('\x1b[0m');
-    console.log(`${green}  ✔ MSK Ticket Bot successfully started!${reset}`);
+    console.log(`${green}  ✓ Café Soporte successfully started!${reset}`);
     console.log(`${gray}  ──────────────────────────────────────────${reset}`);
     console.log(`${gray}  Bot       ${reset}${client.user.tag}`);
     console.log(`${gray}  Guilds    ${reset}${client.guilds.cache.size}`);

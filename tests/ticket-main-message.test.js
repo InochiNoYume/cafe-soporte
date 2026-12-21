@@ -49,3 +49,54 @@ test('a history fetch error is handled without crashing ticket actions', async (
   });
   assert.equal(found, null);
 });
+
+test('the main ticket message is found on the newest page without scanning older history', async () => {
+  const recentMain = {
+    id: 'recent-main',
+    author: { id: 'bot' },
+    embeds: [{ fields: [{ name: 'Usuario', value: 'Test' }] }],
+    components: [],
+  };
+  let calls = 0;
+  const channel = {
+    messages: {
+      cache: collection([]),
+      fetch: async () => {
+        calls++;
+        return collection([filler('newer'), recentMain]);
+      },
+    },
+  };
+
+  const found = await findTicketMainMessage(channel, {
+    user: { id: 'bot' },
+    logger: { warn() {} },
+  });
+
+  assert.equal(found, recentMain);
+  assert.equal(calls, 1);
+});
+
+test('the cached main ticket message is reused without a REST history request', async () => {
+  const cachedMain = {
+    id: 'cached-main',
+    author: { id: 'bot' },
+    embeds: [{ fields: [{ name: 'Usuario', value: 'Test' }] }],
+    components: [],
+  };
+  let calls = 0;
+  const channel = {
+    messages: {
+      cache: collection([filler('newer'), cachedMain]),
+      fetch: async () => { calls++; return collection([]); },
+    },
+  };
+
+  const found = await findTicketMainMessage(channel, {
+    user: { id: 'bot' },
+    logger: { warn() {} },
+  });
+
+  assert.equal(found, cachedMain);
+  assert.equal(calls, 0);
+});

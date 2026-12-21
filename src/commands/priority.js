@@ -5,7 +5,7 @@ const { updateChannelTopic, refreshTicketMessage, withTicketActionLock } = requi
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('priority')
-    .setDescription('[STAFF] Cambia la prioridad del ticket actual.')
+    .setDescription('[STAFF/SUPERVISOR] Cambia la prioridad del ticket actual.')
     .addStringOption(opt =>
       opt.setName('level')
          .setDescription('Nivel de prioridad del ticket.')

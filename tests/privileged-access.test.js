@@ -30,3 +30,18 @@ test('Discord Administrator permission alone does not grant bot admin allowlist 
 
   assert.equal(client.isAdminUser(admin), false);
 });
+
+test('configured supervisor roles grant supervisor and staff access', () => {
+  const client = new TicketClient();
+  client.ownerUserId = '';
+  client.supervisorRoleIds = new Set(['444444444444444444']);
+  const supervisor = {
+    id: '555555555555555555',
+    roles: { cache: new Set(['444444444444444444']) },
+    permissions: { has: () => false },
+  };
+
+  assert.equal(client.isSupervisor(supervisor), true);
+  assert.equal(client.isStaff(supervisor), true);
+  assert.equal(client.isAnyStaff(supervisor), true);
+});

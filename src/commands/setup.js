@@ -64,21 +64,42 @@ module.exports = {
       // only panel reference that was working before this setup attempt.
       await savePanelMessage(interaction.guildId, channel.id, sent.id);
 
-      // Keep attribution in its own message, directly after the ticket panel.
-      // Re-running /setup edits the existing attribution message instead of
-      // posting duplicates.
-      const recentMessages = await channel.messages.fetch({ limit: 50 }).catch(error => {
-        client.logger.warn('[Setup] Could not inspect recent messages for attribution: ' + error.message);
+      // Attribution is independent from the panel destination. If no channel
+      // is configured, preserve the previous behaviour and use the panel channel.
+      const attributionChannelId = client.config.attributionChannelId || channel.id;
+      const attributionChannel = attributionChannelId === channel.id
+        ? channel
+        : await interaction.guild.channels.fetch(attributionChannelId).catch(() => null);
+      if (!attributionChannel?.isTextBased?.() || !attributionChannel.messages || !attributionChannel.send) {
+        throw new Error(`El canal de atribución configurado (${attributionChannelId}) no existe o no admite mensajes.`);
+      }
+
+      const attributionMessages = await attributionChannel.messages.fetch({ limit: 50 }).catch(error => {
+        client.logger.warn('[Setup] Could not inspect attribution channel: ' + error.message);
         return null;
       });
-      const existingAttribution = recentMessages?.find(message =>
+      const existingAttribution = attributionMessages?.find(message =>
         message.author?.id === client.user.id &&
         message.embeds?.some(embed => embed.title === 'Motor de tickets')
       );
       if (existingAttribution) {
         await existingAttribution.edit({ embeds: [attributionEmbed], components: [] });
       } else {
-        await channel.send({ embeds: [attributionEmbed] });
+        await attributionChannel.send({ embeds: [attributionEmbed] });
+      }
+
+      // When moving attribution to a dedicated channel, remove the old notice
+      // from the panel channel only after the new destination has been updated.
+      if (attributionChannel.id !== channel.id) {
+        const oldAttributions = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+        for (const message of oldAttributions?.values?.() ?? []) {
+          if (message.author?.id === client.user.id &&
+              message.embeds?.some(embed => embed.title === 'Motor de tickets')) {
+            await message.delete().catch(error =>
+              client.logger.warn('[Setup] Could not remove old attribution notice: ' + error.message)
+            );
+          }
+        }
       }
       if (previousMessageToDelete) {
         await previousMessageToDelete.delete().catch(error =>

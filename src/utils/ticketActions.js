@@ -83,6 +83,29 @@ function buildTicketSummaryFields(existingFields, claimedBy, client) {
   return fields;
 }
 
+function buildClosedTicketFields(existingFields, ticket, closer, reason, client) {
+  const fields = (existingFields ?? []).filter(field =>
+    !['ESTADO', 'Estado', 'estado', 'Motivo de cierre', 'MOTIVO DE CIERRE',
+      'Cerrado por', 'CERRADO POR', 'RESPONSABLE', 'Responsable', 'ENCARGADO',
+      'Encargado', 'ASSIGNEE', 'Tipo', 'TIPO'].includes(field.name)
+  );
+  fields.push({
+    name: 'RESPONSABLE',
+    value: ticket.claimed_by ? `<@${ticket.claimed_by}>` : 'Sin asignar',
+    inline: true,
+  });
+  const ticketTypeName = client.config.ticketTypes?.find(type => type.codeName === ticket.type)?.name || ticket.type;
+  fields.push({ name: 'TIPO', value: String(ticketTypeName).slice(0, 1024), inline: true });
+  fields.push({ name: 'ESTADO', value: 'CERRADO', inline: true });
+  fields.push({ name: 'CERRADO POR', value: `<@${closer.id}>`, inline: true });
+  fields.push({
+    name: 'MOTIVO DE CIERRE',
+    value: String(reason || client.t('messages.noReasonGiven')).slice(0, 1024),
+    inline: false,
+  });
+  return fields;
+}
+
 /** Locate the persistent ticket summary message, including messages from older versions. */
 async function findTicketMainMessage(channel, client) {
   const isMainMessage = message => {
@@ -917,21 +940,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   const bannerMarker = 'Café Soporte • Banner ticket:';
   if (mainTicketMessage) {
     const previousEmbed = mainTicketMessage.embeds[0];
-    const fields = (previousEmbed.fields ?? []).filter(field =>
-      !['ESTADO', 'Estado', 'estado', 'Motivo de cierre', 'MOTIVO DE CIERRE',
-        'Cerrado por', 'CERRADO POR', 'RESPONSABLE', 'Responsable', 'ENCARGADO',
-        'Encargado', 'ASSIGNEE', 'Tipo'].includes(field.name)
-    );
-    fields.push({ name: 'RESPONSABLE', value: ticket.claimed_by ? `<@${ticket.claimed_by}>` : 'Sin asignar', inline: true });
-    const ticketTypeName = client.config.ticketTypes?.find(type => type.codeName === ticket.type)?.name || ticket.type;
-    fields.push({ name: 'TIPO', value: String(ticketTypeName).slice(0, 1024), inline: true });
-    fields.push({ name: 'ESTADO', value: 'CERRADO', inline: true });
-    fields.push({ name: 'CERRADO POR', value: `<@${closer.id}>`, inline: true });
-    fields.push({
-      name: 'MOTIVO DE CIERRE',
-      value: String(reason || client.t('messages.noReasonGiven')).slice(0, 1024),
-      inline: false,
-    });
+    const fields = buildClosedTicketFields(previousEmbed.fields ?? [], ticket, closer, reason, client);
     const closedEmbed = EmbedBuilder.from(previousEmbed)
       .setTitle(client.t('embeds.ticketClosed.title'))
       .setColor(parseInt(String(client.config.embedColors?.ticketClosed ?? '#6E473B').replace('#', ''), 16) || 0x6E473B)
@@ -2122,6 +2131,7 @@ module.exports = {
   buildClosedButtons,
   buildTicketBanner,
   buildTicketSummaryFields,
+  buildClosedTicketFields,
   refreshTicketMessage,
   findTicketMainMessage,
   findTicketAuxiliaryMessages,

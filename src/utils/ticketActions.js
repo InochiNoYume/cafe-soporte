@@ -2090,6 +2090,11 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId) {
     throw new Error('Solo se puede transferir un ticket abierto y reclamado.');
   }
   if (fresh.claimed_by === newStaffId) throw new Error('Ese miembro ya es el encargado.');
+  const targetMember = channel.guild.members.cache?.get(newStaffId)
+    ?? await channel.guild.members.fetch(newStaffId).catch(() => null);
+  if (!targetMember || !client.isStaff(targetMember, client.ticketTypeOf(fresh))) {
+    throw new Error('El miembro seleccionado ya no pertenece al equipo autorizado para este tipo de ticket.');
+  }
 
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(fresh), client.config)
     .filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
@@ -2163,6 +2168,11 @@ async function performClaimUnlocked(client, channel, ticket, staffId) {
     const fresh = await db.getTicketByChannel(ticket.channel_id);
     if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
     if (fresh.claimed_by) throw new Error('El ticket ya fue reclamado por otro miembro.');
+    const staffMember = channel.guild.members.cache?.get(staffId)
+      ?? await channel.guild.members.fetch(staffId).catch(() => null);
+    if (!staffMember || !(await client.isStaffIn(staffMember, channel.id, fresh))) {
+      throw new Error(client.t('messages.onlyStaff'));
+    }
 
     snapshots = await applyClaimPermissions(client, channel, fresh, staffId);
     try {
@@ -2183,13 +2193,13 @@ async function performClaimUnlocked(client, channel, ticket, staffId) {
 }
 
 /** Release a claimed ticket, restoring the team to read-only access. */
-async function performUnclaim(client, channel, ticket) {
+async function performUnclaim(client, channel, ticket, actorId = null) {
   return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'unclaim', () =>
-    performUnclaimUnlocked(client, channel, ticket)
+    performUnclaimUnlocked(client, channel, ticket, actorId)
   );
 }
 
-async function performUnclaimUnlocked(client, channel, ticket) {
+async function performUnclaimUnlocked(client, channel, ticket, actorId = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
   if (unclaimingChannels.has(ticket.channel_id)) throw new Error('La liberación ya está en curso.');
   unclaimingChannels.add(ticket.channel_id);
@@ -2199,6 +2209,13 @@ async function performUnclaimUnlocked(client, channel, ticket) {
     const fresh = await db.getTicketByChannel(ticket.channel_id);
     if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
     if (!fresh.claimed_by) throw new Error('El ticket no está reclamado.');
+    if (actorId) {
+      const actor = channel.guild.members.cache?.get(actorId)
+        ?? await channel.guild.members.fetch(actorId).catch(() => null);
+      if (!actor || !(await client.isStaffIn(actor, channel.id, fresh))) {
+        throw new Error(client.t('messages.onlyStaff'));
+      }
+    }
 
     snapshots = await applyUnclaimPermissions(client, channel, fresh);
     try {

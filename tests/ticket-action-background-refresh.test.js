@@ -76,38 +76,40 @@ function setup({ slowPresentation = false, claimedBy = null } = {}) {
   };
 }
 
-test('release holds the ticket guard until topic and summary updates settle', async t => {
+test('slow presentation never blocks the next ticket action', async t => {
   const f = setup({ slowPresentation: true, claimedBy: 'staff' });
   t.after(f.restore);
   const release = performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
-  await new Promise(resolve => setImmediate(resolve));
-  await assert.rejects(
-    withTicketActionLock(f.channel.id, 'claim', async () => 'must not run'),
-    /Ya hay una acción en curso/
-  );
-  f.topicGate.resolve();
-  f.editGate.resolve();
   const updated = await release;
   assert.equal(updated.claimed_by, null);
   assert.equal(f.state.claimed_by, null);
+
+  // The presentation calls are still pending, but the state guard is already free.
   assert.equal(await withTicketActionLock(f.channel.id, 'claim', async () => 'next action can start'), 'next action can start');
+  f.topicGate.resolve();
+  f.editGate.resolve();
+  await new Promise(resolve => setImmediate(resolve));
 });
 
 test('claim → release → claim repeatedly leaves database and summary in claimed state', async t => {
   const f = setup();
   t.after(f.restore);
+  const flushPresentation = () => new Promise(resolve => setImmediate(resolve));
   for (let i = 0; i < 3; i++) {
     const claimed = await performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
+    await flushPresentation();
     assert.equal(claimed.claimed_by, 'staff');
     assert.equal(f.state.claimed_by, 'staff');
     assert.equal(f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');
 
     const released = await performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
+    await flushPresentation();
     assert.equal(released.claimed_by, null);
     assert.equal(f.state.claimed_by, null);
     assert.equal(f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value, 'Sin asignar');
   }
   const finalClaim = await performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
+  await flushPresentation();
   assert.equal(finalClaim.claimed_by, 'staff');
   assert.equal(f.state.claimed_by, 'staff');
   assert.equal(f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');

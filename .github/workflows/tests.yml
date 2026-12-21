@@ -36,6 +36,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Audit dashboard dependencies (diagnostic)
+        run: npm audit --prefix web --json > /tmp/dashboard-audit.json || true; cat /tmp/dashboard-audit.json
+
       - name: Install dashboard test dependencies
         run: npm ci --prefix web
 

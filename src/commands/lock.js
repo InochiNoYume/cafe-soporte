@@ -5,7 +5,7 @@
  */
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel, lockTicket, unlockTicket } = require('../database');
-const { editParticipantAccess, refreshTicketMessage, withTicketActionLock } = require('../utils/ticketActions');
+const { editParticipantAccess, restoreOverwrites, refreshTicketMessage, withTicketActionLock } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -65,12 +65,11 @@ module.exports = {
         const fresh = await getTicketByChannel(interaction.channelId);
         if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
         if (fresh.locked) throw new Error('El ticket ya está bloqueado.');
-        await editParticipantAccess(client, channel, fresh, { SendMessages: false }, { strict: true });
+        const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: false }, { strict: true });
         try {
           await lockTicket(interaction.channelId);
         } catch (error) {
-          await editParticipantAccess(client, channel, fresh, { SendMessages: true }, { strict: true })
-            .catch(rollbackError => client.logger.error(`[Lock] Permission rollback failed: ${rollbackError.message}`));
+          await restoreOverwrites(channel, permissionSnapshots);
           throw error;
         }
         const next = { ...fresh, locked: 1 };
@@ -97,12 +96,11 @@ module.exports = {
         const fresh = await getTicketByChannel(interaction.channelId);
         if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
         if (!fresh.locked) throw new Error('El ticket ya está desbloqueado.');
-        await editParticipantAccess(client, channel, fresh, { SendMessages: true }, { strict: true });
+        const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: true }, { strict: true });
         try {
           await unlockTicket(interaction.channelId);
         } catch (error) {
-          await editParticipantAccess(client, channel, fresh, { SendMessages: false }, { strict: true })
-            .catch(rollbackError => client.logger.error(`[Unlock] Permission rollback failed: ${rollbackError.message}`));
+          await restoreOverwrites(channel, permissionSnapshots);
           throw error;
         }
         const next = { ...fresh, locked: 0 };

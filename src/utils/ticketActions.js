@@ -458,10 +458,6 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   }
 
   await channel.send({ content: pingContent || undefined, embeds: [embed], components: [buttons] });
-  await sendTicketBanner(channel, client, 'open').catch(error =>
-    client.logger.warn(`[TicketBanner] Could not send open banner: ${error.message}`)
-  );
-
   // ── User notification opt-in button ──────────────────────────────────────────
   if (cfg.userNotifications?.enabled) {
     const { buildNotifyButton } = require('../components/buttons/notifyToggle');
@@ -475,6 +471,10 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
       components: [notifyRow],
     }).catch(() => null);
   }
+
+  await sendTicketBanner(channel, client, 'open').catch(error =>
+    client.logger.warn(`[TicketBanner] Could not send open banner: ${error.message}`)
+  );
 
   return channel;
 }

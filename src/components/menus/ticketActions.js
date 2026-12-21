@@ -6,17 +6,31 @@ module.exports = {
   customId: 'tb_ticketActions',
 
   async execute(client, interaction) {
-    const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
-    }
-
     const action = interaction.values?.[0];
-    const isStaff = await client.isStaffIn(interaction.member, interaction.channelId, ticket);
-    if (!canUseTicketAction(client, ticket, action, isStaff)) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+
+    // Modal opening is the acknowledgement. Authorization and ticket state are
+    // revalidated when the modal is submitted, avoiding a slow DB round-trip
+    // before Discord's interaction deadline.
+    if (action === 'note') {
+      const modal = new ModalBuilder()
+        .setCustomId('tb_ticketNoteModal')
+        .setTitle('Añadir nota interna')
+        .addComponents(
+          new ActionRowBuilder().addComponents(
+            new TextInputBuilder()
+              .setCustomId('note_content')
+              .setLabel('Nota para el equipo')
+              .setPlaceholder('Esta nota solo será visible para el staff.')
+              .setStyle(TextInputStyle.Paragraph)
+              .setRequired(true)
+              .setMaxLength(1000)
+          )
+        );
+      return interaction.showModal(modal);
     }
 
+    // These handlers own their authorization checks and acknowledge quickly.
+    // Dispatching directly avoids a duplicate ticket lookup + staff check here.
     const componentIds = {
       claim: 'tb_claim',
       unclaim: 'tb_unclaim',
@@ -33,20 +47,29 @@ module.exports = {
       return component.execute(client, interaction);
     }
 
+    // Acknowledge direct actions before SQLite, permission checks or REST calls.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+    const ticket = await getTicketByChannel(interaction.channelId);
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+
+    const isStaff = await client.isStaffIn(interaction.member, interaction.channelId, ticket);
+    if (!canUseTicketAction(client, ticket, action, isStaff)) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
+    }
     if (ticket.status !== 'open') {
-      return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
     }
 
     if (action?.startsWith('priority:')) {
       const priority = action.split(':')[1];
       if (!['low', 'medium', 'high', 'urgent'].includes(priority)) {
-        return interaction.reply({ content: 'La prioridad seleccionada no es válida.', flags: MessageFlags.Ephemeral });
+        return interaction.editReply('La prioridad seleccionada no es válida.');
       }
       if (ticket.priority === priority) {
-        return interaction.reply({ content: 'El ticket ya tiene esa prioridad.', flags: MessageFlags.Ephemeral });
+        return interaction.editReply('El ticket ya tiene esa prioridad.');
       }
 
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
@@ -70,13 +93,9 @@ module.exports = {
     if (action === 'lock' || action === 'unlock') {
       const shouldLock = action === 'lock';
       if (!!ticket.locked === shouldLock) {
-        return interaction.reply({
-          content: shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'),
-          flags: MessageFlags.Ephemeral,
-        });
+        return interaction.editReply(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
       }
 
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
@@ -106,24 +125,6 @@ module.exports = {
       }
     }
 
-    if (action === 'note') {
-      const modal = new ModalBuilder()
-        .setCustomId('tb_ticketNoteModal')
-        .setTitle('Añadir nota interna')
-        .addComponents(
-          new ActionRowBuilder().addComponents(
-            new TextInputBuilder()
-              .setCustomId('note_content')
-              .setLabel('Nota para el equipo')
-              .setPlaceholder('Esta nota solo será visible para el staff.')
-              .setStyle(TextInputStyle.Paragraph)
-              .setRequired(true)
-              .setMaxLength(1000)
-          )
-        );
-      return interaction.showModal(modal);
-    }
-
     if (action === 'participant:add' || action === 'participant:remove' || action === 'transfer') {
       const isTransfer = action === 'transfer';
       const isAdd = action === 'participant:add';
@@ -133,19 +134,18 @@ module.exports = {
         .setPlaceholder(isTransfer ? 'Selecciona al nuevo encargado' : isAdd ? 'Selecciona a quién añadir' : 'Selecciona a quién quitar')
         .setMinValues(1)
         .setMaxValues(1);
-      return interaction.reply({
+      return interaction.editReply({
         content: isTransfer
           ? 'Selecciona un miembro del equipo autorizado para recibir el ticket.'
           : isAdd
             ? 'Selecciona a la persona que tendrá acceso al ticket.'
             : 'Selecciona a la persona a la que se retirará el acceso.',
         components: [new ActionRowBuilder().addComponents(menu)],
-        flags: MessageFlags.Ephemeral,
       });
     }
 
-    return interaction.reply({ content: 'Acción no reconocida.', flags: MessageFlags.Ephemeral });
-  },
+    return interaction.editReply('Acción no reconocida.');
+  }
 };
 
 /** Allow the configured non-staff close/reopen flow, while keeping every

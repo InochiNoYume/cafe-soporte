@@ -2074,6 +2074,7 @@ module.exports = {
   buildClosedButtons,
   refreshTicketMessage,
   findTicketMainMessage,
+  findTicketAuxiliaryMessages,
   updateChannelTopic,
   getEffectiveStaffRoles,
   applyClaimPermissions,

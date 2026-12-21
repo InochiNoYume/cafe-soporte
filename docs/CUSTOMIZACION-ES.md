@@ -94,3 +94,18 @@ Ejemplo:
     ADMIN_USER_IDS="222222222222222222,333333333333333333"
 
 Los comandos /creditos y /setup requieren estar en la lista de administradores o ser el propietario configurado. Tener el permiso Administrator de Discord, por sí solo, no autoriza esos comandos. El propietario configurado sí puede ejecutar los comandos [STAFF] para realizar pruebas sin asignarse roles de staff.
+
+
+## Acceso de supervisores
+
+Configura SUPERVISOR_ROLE_IDS con los IDs de los roles de Discord que tendrán supervisión global. Si hay varios, sepáralos por comas:
+
+    SUPERVISOR_ROLE_IDS="ID_ROL_SUPERVISOR_1,ID_ROL_SUPERVISOR_2"
+
+Los supervisores pueden:
+- Ver todos los tickets, independientemente del tipo.
+- Mantener acceso a los tickets reclamados por otro miembro del staff.
+- Intervenir y escribir en los tickets cuando sea necesario.
+- Ejecutar los comandos [STAFF].
+
+Los supervisores no reciben automáticamente los comandos [ADMIN]. Para esos comandos se mantiene la lista ADMIN_USER_IDS y el BOT_OWNER_ID. El propietario configurado conserva el acceso de pruebas.

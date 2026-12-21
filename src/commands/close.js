@@ -24,7 +24,6 @@ module.exports = {
       return interaction.editReply(client.t('messages.onlyStaff'));
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     // Guarantee a non-null channel object after acknowledging the interaction.
     const channel = interaction.channel

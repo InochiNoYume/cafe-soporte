@@ -1223,10 +1223,7 @@ async function applyUnclaimPermissions(client, channel, ticket) {
       });
     }
     if (ticket.claimed_by) {
-      await channel.permissionOverwrites.delete(ticket.claimed_by).catch(async error => {
-        // A missing overwrite is harmless; other failures must abort the release.
-        if (error?.code !== 100 or error?.code !== 10003) throw error;
-      });
+      await channel.permissionOverwrites.delete(ticket.claimed_by);
     }
   } catch (error) {
     await restoreOverwrites(channel, snapshots);

@@ -61,21 +61,26 @@ module.exports = {
 
       // One permission edit per participant can outlast Discord's 3 s reply
       // window, so acknowledge first.
-      await withTicketActionLock(channel.id, 'lock', async () => {
-        const fresh = await getTicketByChannel(interaction.channelId);
-        if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
-        if (fresh.locked) throw new Error('El ticket ya está bloqueado.');
-        const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: false }, { strict: true });
-        try {
-          await lockTicket(interaction.channelId);
-        } catch (error) {
-          await restoreOverwrites(channel, permissionSnapshots);
-          throw error;
-        }
-        const next = { ...fresh, locked: 1 };
-        await refreshTicketMessage(channel, !!fresh.claimed_by, next, { locked: 1 }, client);
-        return next;
-      });
+      try {
+        await withTicketActionLock(channel.id, 'lock', async () => {
+          const fresh = await getTicketByChannel(interaction.channelId);
+          if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+          if (fresh.locked) throw new Error('El ticket ya está bloqueado.');
+          const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: false }, { strict: true });
+          try {
+            await lockTicket(interaction.channelId);
+          } catch (error) {
+            await restoreOverwrites(channel, permissionSnapshots);
+            throw error;
+          }
+          const next = { ...fresh, locked: 1 };
+          await refreshTicketMessage(channel, !!fresh.claimed_by, next, { locked: 1 }, client);
+          return next;
+        });
+      } catch (error) {
+        client.logger.error(`[Lock] No se pudo bloquear el ticket: ${error.stack ?? error.message}`);
+        return interaction.editReply(`No se pudo bloquear el ticket: ${error.message}`).catch(() => null);
+      }
       return interaction.editReply({
         embeds: [{
           description: reason
@@ -92,21 +97,26 @@ module.exports = {
         return interaction.editReply(client.t('messages.notLocked'));
       }
 
-      await withTicketActionLock(channel.id, 'unlock', async () => {
-        const fresh = await getTicketByChannel(interaction.channelId);
-        if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
-        if (!fresh.locked) throw new Error('El ticket ya está desbloqueado.');
-        const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: true }, { strict: true });
-        try {
-          await unlockTicket(interaction.channelId);
-        } catch (error) {
-          await restoreOverwrites(channel, permissionSnapshots);
-          throw error;
-        }
-        const next = { ...fresh, locked: 0 };
-        await refreshTicketMessage(channel, !!fresh.claimed_by, next, { locked: 0 }, client);
-        return next;
-      });
+      try {
+        await withTicketActionLock(channel.id, 'unlock', async () => {
+          const fresh = await getTicketByChannel(interaction.channelId);
+          if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+          if (!fresh.locked) throw new Error('El ticket ya está desbloqueado.');
+          const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: true }, { strict: true });
+          try {
+            await unlockTicket(interaction.channelId);
+          } catch (error) {
+            await restoreOverwrites(channel, permissionSnapshots);
+            throw error;
+          }
+          const next = { ...fresh, locked: 0 };
+          await refreshTicketMessage(channel, !!fresh.claimed_by, next, { locked: 0 }, client);
+          return next;
+        });
+      } catch (error) {
+        client.logger.error(`[Unlock] No se pudo desbloquear el ticket: ${error.stack ?? error.message}`);
+        return interaction.editReply(`No se pudo desbloquear el ticket: ${error.message}`).catch(() => null);
+      }
       return interaction.editReply({
         embeds: [{
           description: client.t('embeds.unlocked.description', { user: `<@${interaction.user.id}>` }),

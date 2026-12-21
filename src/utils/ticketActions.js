@@ -229,7 +229,7 @@ function buildTicketButtons(client, isClaimed = false, ticket = null) {
   }
 
   if (ticket?.locked) {
-    add('Desbloquear conversación', 'unlock', 'Permitir que el creador y participantes vuelvan a escribir.', '🔓');
+    add('Desbloquear conversación', 'unlock', 'Permitir que el creador y participantes vuelvan a escribir.');
   } else {
     add('Bloquear conversación', 'lock', 'Impedir que el creador y participantes envíen mensajes.');
   }
@@ -243,7 +243,7 @@ function buildTicketButtons(client, isClaimed = false, ticket = null) {
   add('Quitar participante', 'participant:remove', 'Retirar el acceso de una persona al ticket.');
 
   if (client.config.closeOption?.closeButton !== false) {
-    add('Cerrar ticket', 'close', 'Finalizar la atención de este ticket.', '🔒');
+    add('Cerrar ticket', 'close', 'Finalizar la atención de este ticket.');
   }
 
   return new ActionRowBuilder().addComponents(

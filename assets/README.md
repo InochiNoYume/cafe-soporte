@@ -32,3 +32,8 @@ The links must point directly to PNG, JPG, JPEG, GIF or WEBP files and must not
 require login. Local files `ticket-open.png` and `ticket-closed.png` in this
 folder remain supported as a fallback. The panel banner is configured separately
 with `CAFE_PANEL_BANNER_URL`.
+
+
+## Dirección visual de Cafetería Humilde
+
+Para las imágenes propias del panel y los banners de Café Soporte, mantener una estética de cafetería anime con personajes gatita anime como motivo visual: ilustración cuidada, acogedora y simpática, paleta cálida coordinada con el panel y composición limpia. Mantenerlo apto para todo público, sin contenido sugerente. No usar emojis en textos, embeds ni botones: preferir glifos tipográficos sencillos (◇, ▸, ─) y separadores discretos. La ilustración debe complementar la interfaz, nunca sustituir etiquetas ni información funcional.

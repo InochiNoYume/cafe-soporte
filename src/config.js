@@ -505,7 +505,6 @@ function inspectConfig(config) {
       if (t.enabled !== undefined && typeof t.enabled !== 'boolean') {
         fatal.push(`ticketTypes[${i}].enabled must be a boolean.`);
       }
-      if (t.enabled !== false && !t.categoryId) pending.push(`ticketTypes[${i}] is missing "categoryId".`);
       if (t.staffRoles !== undefined && !Array.isArray(t.staffRoles)) {
         fatal.push(`ticketTypes[${i}].staffRoles must be an array.`);
       }

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner, buildTicketSummaryFields, buildClosedTicketFields } = require('../src/utils/ticketActions');
+const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner, buildTicketSummaryFields, buildClosedTicketFields, buildReopenedTicketFields } = require('../src/utils/ticketActions');
 
 function collection(messages) {
   return {
@@ -201,4 +201,20 @@ test('closing a legacy ticket normalizes state and assignee without duplicate fi
   assert.equal(fields.find(field => field.name === 'RESPONSABLE').value, '<@staff>');
   assert.equal(fields.find(field => field.name === 'TIPO').value, 'Ayuda general');
   assert.equal(fields.find(field => field.name === 'MOTIVO DE CIERRE').value, 'Listo');
+});
+
+
+test('reopening a closed ticket normalizes status and removes closure metadata', () => {
+  const fields = buildReopenedTicketFields([
+    { name: 'SOLICITANTE', value: '<@creator>', inline: true },
+    { name: 'RESPONSABLE', value: '<@staff>', inline: true },
+    { name: 'TIPO', value: 'Ayuda general', inline: true },
+    { name: 'ESTADO', value: 'CERRADO', inline: true },
+    { name: 'CERRADO POR', value: '<@closer>', inline: true },
+    { name: 'MOTIVO DE CIERRE', value: 'Listo', inline: false },
+  ]);
+  assert.equal(fields.filter(field => field.name === 'ESTADO').length, 1);
+  assert.equal(fields.find(field => field.name === 'ESTADO').value, 'ABIERTO');
+  assert.equal(fields.some(field => ['CERRADO POR', 'MOTIVO DE CIERRE'].includes(field.name)), false);
+  assert.equal(fields.filter(field => field.name === 'RESPONSABLE').length, 1);
 });

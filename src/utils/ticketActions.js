@@ -202,8 +202,12 @@ async function findTicketAuxiliaryMessages(channel, client, mainMessageId) {
 // ─── Channel Topic ────────────────────────────────────────────────────────────
 
 async function updateChannelTopic(channel, ticket, overrides = {}, client) {
-  const priority  = overrides.priority  ?? ticket.priority  ?? 'medium';
-  const claimedBy = overrides.claimedBy !== undefined ? overrides.claimedBy : ticket.claimed_by;
+  const latestTicket = await db.getTicketByChannel(ticket.channel_id).catch(() => null);
+  const currentTicket = latestTicket ?? ticket;
+  const priority = latestTicket?.priority ?? overrides.priority ?? currentTicket.priority ?? 'medium';
+  const claimedBy = latestTicket
+    ? latestTicket.claimed_by
+    : (overrides.claimedBy !== undefined ? overrides.claimedBy : currentTicket.claimed_by);
 
   const priorityLabel = client?.t(`priorities.${priority}`)
     ?? `${PRIORITY_SYMBOL[priority]} ${PRIORITY_LABEL[priority]}`;
@@ -286,8 +290,14 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
       return;
     }
 
-    const priority  = overrides.priority  ?? ticket.priority  ?? 'medium';
-    const claimedBy = overrides.claimedBy !== undefined ? overrides.claimedBy : ticket.claimed_by;
+    const latestTicket = await db.getTicketByChannel(ticket.channel_id).catch(() => null);
+    const currentTicket = latestTicket ?? ticket;
+    const priority = latestTicket?.priority ?? overrides.priority ?? currentTicket.priority ?? 'medium';
+    const claimedBy = latestTicket
+      ? latestTicket.claimed_by
+      : (overrides.claimedBy !== undefined ? overrides.claimedBy : currentTicket.claimed_by);
+    const currentlyClaimed = latestTicket ? Boolean(latestTicket.claimed_by) : isClaimed;
+    const displayTicket = { ...currentTicket, ...overrides, priority, claimed_by: claimedBy };
 
     const oldEmbed      = openingMsg.embeds[0];
     const priorityLabel = client.t(`priorities.${priority}`);
@@ -303,12 +313,12 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
 
     const fields = buildTicketSummaryFields(oldEmbed?.fields ?? [], claimedBy, client);
     const activeType = typeof client.ticketTypeOf === 'function'
-      ? client.ticketTypeOf({ ...ticket, type: overrides.type ?? ticket.type })
+      ? client.ticketTypeOf(displayTicket)
       : null;
     if (activeType) fields.push({ name: 'TIPO', value: activeType.name, inline: true });
 
     const newEmbed   = EmbedBuilder.from(oldEmbed).setDescription(newDescription).setFields(fields);
-    const newButtons = buildTicketButtons(client, isClaimed, { ...ticket, ...overrides });
+    const newButtons = buildTicketButtons(client, currentlyClaimed, displayTicket);
 
     const preservedEmbeds = openingMsg.embeds.slice(1).map(embed => EmbedBuilder.from(embed));
     await openingMsg.edit({ embeds: [newEmbed, ...preservedEmbeds], components: [newButtons] });
@@ -738,19 +748,18 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 // shared per-ticket lock and are never queued or rejected by withTicketActionLock.
 // A duplicate close is ignored while the first close is already processing, to
 // avoid generating duplicate transcripts, DMs and rating requests.
-/** Serialize only visual updates; ticket actions never wait for this chain. */
-const ticketPresentationChains = new Map();
+/**
+ * Start presentation refreshes immediately. They are deliberately not chained:
+ * a slow Discord message edit must never hold the next claim/release refresh.
+ * Each refresh reads the current database row before rendering, so an older
+ * scheduled update cannot intentionally render a stale assignee.
+ */
 function scheduleTicketPresentation(client, channelId, label, operations) {
-  const previous = ticketPresentationChains.get(channelId) ?? Promise.resolve();
-  const next = previous.catch(() => {}).then(async () => {
-    const results = await Promise.allSettled(operations.map(operation => operation()));
+  const tasks = operations.map(operation => Promise.resolve().then(operation));
+  void Promise.allSettled(tasks).then(results => {
     for (const result of results) if (result.status === 'rejected') {
       client?.logger?.warn?.(`[${label}] No se pudo actualizar la presentación: ${result.reason?.message ?? result.reason}`);
     }
-  });
-  ticketPresentationChains.set(channelId, next);
-  void next.finally(() => {
-    if (ticketPresentationChains.get(channelId) === next) ticketPresentationChains.delete(channelId);
   });
 }
 

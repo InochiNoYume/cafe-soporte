@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   test:
@@ -56,3 +56,14 @@ jobs:
 
       - name: Run automated test suite
         run: npm test
+
+      - name: Commit patched dashboard lockfile
+        if: matrix.node-version == 24 && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          if ! git diff --quiet -- web/package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add web/package-lock.json
+            git commit -m "fix(security): update Vite lockfile"
+            git push origin "HEAD:${GITHUB_HEAD_REF}"
+          fi

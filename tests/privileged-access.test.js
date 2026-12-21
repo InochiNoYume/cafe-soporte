@@ -87,6 +87,6 @@ test('/blacklist rejects users outside ADMIN_USER_IDS', async () => {
 
   await blacklist.execute(client, interaction);
 
-  assert.match(response.content, /requiere acceso \\[ADMIN\\]/);
+  assert.match(response.content, /requiere acceso \[ADMIN\]/);
   assert.ok(response.flags);
 });

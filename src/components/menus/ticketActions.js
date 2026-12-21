@@ -1,6 +1,6 @@
 const { ActionRowBuilder, UserSelectMenuBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const { getTicketByChannel, setPriority, lockTicket, unlockTicket } = require('../../database');
-const { updateChannelTopic, refreshTicketMessage, editParticipantAccess, withTicketActionLock } = require('../../utils/ticketActions');
+const { updateChannelTopic, refreshTicketMessage, editParticipantAccess, restoreOverwrites, withTicketActionLock } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_ticketActions',
@@ -112,13 +112,12 @@ module.exports = {
           if (!!fresh.locked === shouldLock) {
             throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
           }
-          await editParticipantAccess(client, channel, fresh, { SendMessages: !shouldLock }, { strict: true });
+          const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: !shouldLock }, { strict: true });
           try {
             if (shouldLock) await lockTicket(fresh.channel_id);
             else await unlockTicket(fresh.channel_id);
           } catch (error) {
-            await editParticipantAccess(client, channel, fresh, { SendMessages: shouldLock }, { strict: true })
-              .catch(rollbackError => client.logger.error(`[TicketLock] Permission rollback failed: ${rollbackError.message}`));
+            await restoreOverwrites(channel, permissionSnapshots);
             throw error;
           }
           const updated = { ...fresh, locked: shouldLock ? 1 : 0 };

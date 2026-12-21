@@ -482,7 +482,7 @@ function buildMessageRows(messages, avatarMap, emojiMap, nameMap, roleMap, chann
           if (att.contentType?.startsWith('image/')) {
             return `<img class="attachment-img" src="${escapeHtml(url)}" alt="${escapeHtml(att.name)}" loading="lazy">`;
           }
-          return `<a class="attachment-file" href="${escapeHtml(url)}" target="_blank">📎 ${escapeHtml(att.name)}</a>`;
+          return `<a class="attachment-file" href="${escapeHtml(url)}" target="_blank">↳ ${escapeHtml(att.name)}</a>`;
         }).join('')
       : '';
 
@@ -647,7 +647,7 @@ function renderClassic({ ticketInfo, channel, guildName, t, locale, lang, messag
 <body data-copy="${escapeHtml(t.copy)}" data-copied="${escapeHtml(t.copied)}">
   <div class="header">
     <div>
-      <h1>🎫 ${escapeHtml(t.ticket)} <span>#${ticketInfo.id}</span></h1>
+      <h1>TICKET · ${escapeHtml(t.ticket)} <span>#${ticketInfo.id}</span></h1>
       <div style="color:#b9bbbe;margin-top:4px;">${escapeHtml(channel.name)} — ${escapeHtml(guildName)}</div>
       <div class="meta-grid">
         <div class="meta-item"><strong>${escapeHtml(t.type)}</strong>${escapeHtml(ticketInfo.type)}</div>

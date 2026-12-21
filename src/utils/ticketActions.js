@@ -349,8 +349,9 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   const totalCount   = await db.getTotalTicketCount(guild.id);
   const ticketNumber = totalCount + 1;
 
-  const nameTpl     = ticketType.ticketNameOption || cfg.ticketNameOption || 'ticket-USERNAME';
+  const nameTpl     = ticketType.ticketNameOption || cfg.ticketNameOption || 'ticket-TICKETTYPE-USERNAME';
   const channelName = nameTpl
+    .replace(/TICKETTYPE/g,  sanitizeName(ticketType.codeName || ticketType.name))
     .replace(/USERNAME/g,    sanitizeName(user.username))
     .replace(/USERID/g,      user.id)
     .replace(/TICKETCOUNT/g, String(ticketNumber))
@@ -437,7 +438,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     channel = await guild.channels.create({
       name:                 channelName,
       type:                 ChannelType.GuildText,
-      parent:               ticketType.categoryId || null,
+      parent:               cfg.ticketCategoryId || null,
       permissionOverwrites: overwrites,
     });
   } catch (err) {
@@ -716,14 +717,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     }
   }
 
-  // 9. Move to closed category — awaited last so it never blocks steps 5–8
-  if (cfg.closeTicketCategoryId) {
-    await channel.setParent(cfg.closeTicketCategoryId, { lockPermissions: false }).catch(err =>
-      client.logger.warn(`[performClose] setParent failed: ${err.message}`)
-    );
-  }
-
-  // 10. Rename channel to "closed-..." — fire-and-forget (cosmetic, rate-limited bucket)
+  // 9. Keep the channel in the shared ticket category; only its name changes.
   // Strip any leading priority emoji + separator, then prepend "closed-"
   // e.g. "🔴-ticket-max" → "closed-ticket-max"
   //      "ticket-max"    → "closed-ticket-max"
@@ -757,13 +751,7 @@ async function performReopen(client, channel, ticket, reopener) {
   await db.reopenTicket(channel.id);
   const updated = await db.getTicketByChannel(channel.id);
 
-  // 3. Move back to the ticket type's category (if configured)
-  const ticketType = cfg.ticketTypes.find(t => t.codeName === updated.type);
-  if (ticketType?.categoryId) {
-    await channel.setParent(ticketType.categoryId, { lockPermissions: false }).catch(err =>
-      client.logger.warn(`[performReopen] setParent failed: ${err.message}`)
-    );
-  }
+  // 3. The ticket remains in the one shared ticket category.
 
   // 4. Restore the same summary message and its contextual action menu.
   const buttons = buildTicketButtons(client, !!updated.claimed_by, updated);
@@ -854,7 +842,6 @@ async function performMove(client, channel, ticket, newType, movedBy) {
     ...staffMemberIds, ...(fresh.claimed_by ? [fresh.claimed_by] : []),
   ])];
   const snapshots = touched.map(id => captureOverwrite(channel, id));
-  const oldParentId = channel.parentId ?? null;
 
   try {
     for (const roleId of oldStaffRoles.filter(id => !newStaffRoles.includes(id))) {
@@ -914,21 +901,23 @@ async function performMove(client, channel, ticket, newType, movedBy) {
       });
     }
 
-    if (newType.categoryId) {
-      await channel.setParent(newType.categoryId, { lockPermissions: false });
-    }
     await db.setType(channel.id, newType.codeName);
   } catch (error) {
     await restoreOverwrites(channel, snapshots);
-    if (channel.parentId !== oldParentId) {
-      await channel.setParent(oldParentId, { lockPermissions: false }).catch(rollbackError =>
-        client.logger.error(`[performMove] Category rollback failed: ${rollbackError.message}`)
-      );
-    }
     throw new Error(`No se pudo cambiar la categoría y los permisos se restauraron: ${error.message}`);
   }
 
   const updated = { ...fresh, type: newType.codeName };
+  const oldTypeSlug = sanitizeName(oldType?.codeName || fresh.type);
+  const newTypeSlug = sanitizeName(newType.codeName || newType.name);
+  const renamedForType = channel.name.includes(oldTypeSlug)
+    ? channel.name.replace(oldTypeSlug, newTypeSlug)
+    : `${newTypeSlug}-${channel.name}`;
+  if (renamedForType !== channel.name) {
+    await channel.setName(renamedForType.slice(0, 100)).catch(error =>
+      client.logger.warn(`[Move] Could not rename ticket channel for its new type: ${error.message}`)
+    );
+  }
   await channel.send({
     embeds: [{
       description: client.t('embeds.moved.description', {
@@ -1575,12 +1564,6 @@ async function performClaim(client, channel, ticket, staffId) {
     updateChannelTopic(channel, updated, { claimedBy: staffId }, client);
     await refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client);
 
-    const cfg = client.config.claimOption;
-    if (cfg?.categoryWhenClaimed) {
-      await channel.setParent(cfg.categoryWhenClaimed, { lockPermissions: false }).catch(error => {
-        client.logger.warn(`[Claim] Permissions were applied, but the configured category move failed: ${error.message}`);
-      });
-    }
     return updated;
   } finally {
     claimingChannels.delete(ticket.channel_id);

@@ -250,7 +250,7 @@
     "dynamic": true,                          // If true, uses dynamicText template instead of text
     "dynamicText": "🎟️ {open} tickets abiertos · {total} en total",  // Available placeholders: {open}, {total}, {closed}
     "dynamicInterval": 5,                     // Update interval in minutes (only when dynamic: true)
-    "text": "Cafetería Humilde · Soporte",
+    "text": "Café Soporte · Atención",
     "type": "WATCHING",                       // PLAYING, WATCHING, LISTENING, STREAMING, COMPETING
     "url": "",                                // Only for STREAMING type
     "status": "online"                        // online, idle, dnd, invisible

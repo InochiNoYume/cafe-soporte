@@ -499,14 +499,14 @@ function inspectConfig(config) {
   // Without these the bot cannot even reach Discord, so there is nothing to keep
   // running for.
   if (!process.env.TOKEN) {
-    fatal.push('Falta la variable obligatoria TOKEN.');
+    fatal.push('Environment variable TOKEN is not set.');
   } else if (/PEGA_AQUI|CHANGE_ME|YOUR_TOKEN/i.test(process.env.TOKEN)) {
-    fatal.push('TOKEN todavía contiene el texto de ejemplo; introduce el token privado del bot.');
+    fatal.push('Environment variable TOKEN still contains the example placeholder.');
   }
   const snowflakeEnv = /^\\d{17,20}$/;
-  if (!process.env.CLIENT_ID) fatal.push('Falta la variable obligatoria CLIENT_ID.');
+  if (!process.env.CLIENT_ID) fatal.push('Environment variable CLIENT_ID is not set.');
   else if (!snowflakeEnv.test(String(process.env.CLIENT_ID))) pending.push('CLIENT_ID no parece un ID de aplicación de Discord válido (17–20 dígitos).');
-  if (!process.env.GUILD_ID) fatal.push('Falta la variable obligatoria GUILD_ID.');
+  if (!process.env.GUILD_ID) fatal.push('Environment variable GUILD_ID is not set.');
   else if (!snowflakeEnv.test(String(process.env.GUILD_ID))) pending.push('GUILD_ID no parece un ID de servidor de Discord válido (17–20 dígitos).');
 
   return { fatal, pending };

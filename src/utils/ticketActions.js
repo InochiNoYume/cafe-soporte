@@ -774,7 +774,6 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 // they all run in this single bot process — so an in-memory guard is enough to
 // stop a double close (which would otherwise produce two transcripts, two DMs and
 // two rating requests).
-// Serialize every state-changing operation per ticket. Separate guards for
 // Immediate per-ticket guard: actions never wait in a promise queue.
 // If another operation is still changing Discord permissions or ticket state,
 // reject the new interaction immediately so it can be retried without hanging.
@@ -838,9 +837,8 @@ async function performCloseUnlocked(client, channel, ticket, closer, reason) {
   }
 
   try {
-    // Re-read the complete row after this action reaches the front of the queue.
-    // A preceding unclaim/transfer may have changed claimed_by while this close
-    // was waiting; use the fresh state for permission cleanup and transcript data.
+    // Re-read the complete row after acquiring the per-ticket guard. This
+    // protects against state changes made just before this action started.
     const fresh = ticket?.id != null
       ? await db.getTicketById(ticket.id)
       : await db.getTicketByChannel(channelId);

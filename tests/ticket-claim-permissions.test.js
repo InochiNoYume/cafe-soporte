@@ -49,6 +49,7 @@ test('claim hides the channel from staff roles and grants conversation access to
       permissions: {
         ViewChannel: true,
         SendMessages: true,
+        SendMessagesInThreads: true,
         ReadMessageHistory: true,
         AttachFiles: true,
         EmbedLinks: true,
@@ -65,7 +66,7 @@ test('release restores staff visibility as read-only and removes the assignee ov
   assert.deepEqual(calls, [
     {
       id: 'support-role',
-      permissions: { ViewChannel: true, SendMessages: false, ReadMessageHistory: true },
+      permissions: { ViewChannel: true, SendMessages: false, SendMessagesInThreads: false, ReadMessageHistory: true },
     },
     {
       id: 'moderator-role',

@@ -436,7 +436,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 
   // Staff can inspect an unclaimed ticket, but only the creator can write
   // until a staff member claims it.
-  for (const roleId of existingRoles(staffRoles, 'staffRoles')) {
+  for (const roleId of existingRoles(staffRoles, 'staffRoles').filter(id => !client.supervisorRoleIds?.has(id))) {
     overwrites.push({
       id: roleId,
       allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
@@ -465,7 +465,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     });
   }
 
-  for (const roleId of existingRoles(ticketType.cantAccess, 'cantAccess')) {
+  for (const roleId of existingRoles(ticketType.cantAccess, 'cantAccess').filter(id => !client.supervisorRoleIds?.has(id))) {
     overwrites.push({ id: roleId, deny: [PermissionFlagsBits.ViewChannel] });
   }
 

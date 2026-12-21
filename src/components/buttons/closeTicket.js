@@ -24,7 +24,7 @@ module.exports = {
 
     const cfg = client.config.closeOption ?? {};
 
-    if (cfg.whoCanCloseTicket === 'STAFFONLY' && !(await client.isStaffIn(interaction.member, interaction.channelId))) {
+    if (cfg.whoCanCloseTicket === 'STAFFONLY' && !(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
       return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
     }
 

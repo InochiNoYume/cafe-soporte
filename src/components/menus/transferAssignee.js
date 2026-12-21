@@ -26,7 +26,7 @@ module.exports = {
     const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
     if (!channel) return interaction.editReply({ content: client.t('messages.channelNotFound') });
     try {
-      await performTransfer(client, channel, ticket, targetId);
+      await performTransfer(client, channel, ticket, targetId, interaction.user.id);
       return interaction.editReply(`El ticket fue transferido a <@${targetId}>.`);
     } catch (error) {
       client.logger.error('[TicketTransfer] ', error);

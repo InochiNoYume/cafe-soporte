@@ -22,7 +22,8 @@ module.exports = {
       return interaction.editReply(client.t('messages.ticketNotClosed'));
     }
 
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+    if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' &&
+        !(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
       return interaction.editReply(client.t('messages.onlyStaff'));
     }
 

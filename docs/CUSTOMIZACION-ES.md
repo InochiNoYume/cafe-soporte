@@ -93,7 +93,7 @@ Ejemplo:
     BOT_OWNER_ID="111111111111111111"
     ADMIN_USER_IDS="222222222222222222,333333333333333333"
 
-Los comandos /creditos y /setup requieren estar en la lista de administradores o ser el propietario configurado. Tener el permiso Administrator de Discord, por sí solo, no autoriza esos comandos. El propietario configurado sí puede ejecutar los comandos [STAFF] para realizar pruebas sin asignarse roles de staff.
+El comando /setup requiere acceso ADMIN o OWNERBOT. El comando /creditos es exclusivo de OWNERBOT; ADMIN no puede utilizarlo. Tener el permiso Administrator de Discord, por sí solo, no autoriza esos comandos. El propietario configurado sí puede ejecutar los comandos [STAFF] para realizar pruebas sin asignarse roles de staff.
 
 
 ## Acceso de supervisores

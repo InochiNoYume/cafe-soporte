@@ -19,14 +19,15 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.notClaimed'), flags: MessageFlags.Ephemeral });
     }
 
-    // Reply immediately with rate-limit warning
-    await interaction.reply(
-      client.t('messages.ticketUnclaimed', { user: `<@${interaction.user.id}>` }) + client.t('messages.topicUpdateWarning')
-    );
-
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
-
-    await performUnclaim(client, channel, ticket);
+    try {
+      await performUnclaim(client, channel, ticket);
+      await interaction.editReply(client.t('messages.ticketUnclaimed', { user: `<@${interaction.user.id}>` }));
+    } catch (error) {
+      client.logger.error('[Unclaim] ', error);
+      await interaction.editReply(`No se pudo liberar el ticket: ${error.message}`);
+    }
   },
 };

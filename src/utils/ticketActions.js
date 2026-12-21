@@ -710,7 +710,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     // persistent copies (stored on the transcript host, or embedded images
     // without a key) instead of the Discord CDN URLs, which are signed and
     // expire after ~24h.
-    const { attachments, attachmentUrls } = await transcriptAttachments(channel, client);
+    const { attachments, attachmentUrls, fallbackAttachmentUrls } = await transcriptAttachments(channel, client);
 
     try {
       transcriptHtml = await generateTranscript(channel, ticket, channel.guild.name, client.config.transcriptDesign, attachmentUrls, client.config.transcriptLang, client.config.mainColor);
@@ -735,6 +735,13 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     }
 
     if (transcriptHtml && !transcriptUrl) {
+      if (isMskConfigured()) {
+        try {
+          transcriptHtml = await generateTranscript(channel, ticket, channel.guild.name, client.config.transcriptDesign, fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor);
+        } catch (err) {
+          client.logger.error('[performClose] Could not build standalone transcript fallback:', err);
+        }
+      }
       transcriptFile = buildTranscriptFile(client, ticket, transcriptHtml);
     }
   }
@@ -1300,9 +1307,7 @@ async function collectAttachments(channel, client) {
 // ~24 h, and with deleteOnClose they die with the channel seconds later.
 // Raw budget, base64 adds a third: 5 MB of images stays under the 9 MB file cap.
 const INLINE_IMAGE_BUDGET_BYTES = 5 * 1024 * 1024;
-const INLINE_IMAGE_TYPES = new Set([
-  'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp',
-]);
+const INLINE_ATTACHMENT_BUDGET_BYTES = 5 * 1024 * 1024;
 
 /**
  * Discord attachment id → data URI for the images of a channel, oldest first,
@@ -1310,7 +1315,7 @@ const INLINE_IMAGE_TYPES = new Set([
  * @returns {Promise<Map<string, string>>}
  */
 async function collectInlineImages(channel, client) {
-  const images = new Map();
+  const inlineFiles = new Map();
   try {
     const messages = [];
     let lastId;
@@ -1328,28 +1333,30 @@ async function collectInlineImages(channel, client) {
     let totalBytes = 0;
     for (const msg of messages) {
       for (const att of msg.attachments.values()) {
-        const type = (att.contentType ?? '').split(';')[0].trim().toLowerCase();
-        if (!INLINE_IMAGE_TYPES.has(type)) continue;
-        if (totalBytes + (att.size ?? 0) > INLINE_IMAGE_BUDGET_BYTES) {
-          client.logger?.warn(`[Transcript] ${att.name} not embedded — image budget reached.`);
+        // Keep the fallback self-contained for ordinary files as well as images.
+        // safeAttachmentExt excludes active content and executable extensions.
+        if (!safeAttachmentExt(att.name)) continue;
+        if (totalBytes + (att.size ?? 0) > INLINE_ATTACHMENT_BUDGET_BYTES) {
+          client.logger?.warn(`[Transcript] ${att.name} not embedded — fallback attachment budget reached.`);
           continue;
         }
         try {
           const res = await fetch(att.url, { signal: AbortSignal.timeout(8_000) });
           if (!res.ok) continue;
           const buffer = Buffer.from(await res.arrayBuffer());
-          if (totalBytes + buffer.length > INLINE_IMAGE_BUDGET_BYTES) continue;
+          if (totalBytes + buffer.length > INLINE_ATTACHMENT_BUDGET_BYTES) continue;
           totalBytes += buffer.length;
-          images.set(att.id, `data:${type};base64,${buffer.toString('base64')}`);
+          const type = (att.contentType ?? 'application/octet-stream').split(';')[0].trim().toLowerCase();
+          inlineFiles.set(att.id, `data:${type};base64,${buffer.toString('base64')}`);
         } catch (err) {
           client.logger?.warn(`[Transcript] Could not embed ${att.name}: ${err.message}`);
         }
       }
     }
   } catch (err) {
-    client.logger?.warn(`[Transcript] Image embedding failed: ${err.message}`);
+    client.logger?.warn(`[Transcript] Attachment embedding failed: ${err.message}`);
   }
-  return images;
+  return inlineFiles;
 }
 
 /**
@@ -1357,16 +1364,16 @@ async function collectInlineImages(channel, client) {
  * copy on the transcript host with an API key, an embedded image without one.
  */
 async function transcriptAttachments(channel, client) {
+  const fallbackAttachmentUrls = await collectInlineImages(channel, client);
   if (!isMskConfigured()) {
-    return { attachments: [], attachmentUrls: await collectInlineImages(channel, client) };
+    return { attachments: [], attachmentUrls: fallbackAttachmentUrls, fallbackAttachmentUrls };
   }
   const attachments = await collectAttachments(channel, client);
-  // Embed image attachments that could not be uploaded (tier budget, unsupported
-  // type, or a transient fetch failure) so a failed host upload still yields a
-  // useful standalone HTML fallback rather than expiring CDN image links.
-  const attachmentUrls = await collectInlineImages(channel, client);
+  // Hosted transcripts use permanent relative paths for uploaded files. Keep a
+  // separate embedded map so an upload failure never ships broken relative links.
+  const attachmentUrls = new Map(fallbackAttachmentUrls);
   for (const item of attachments) attachmentUrls.set(item.discordId, `attachments/${item.id}.${item.ext}`);
-  return { attachments, attachmentUrls };
+  return { attachments, attachmentUrls, fallbackAttachmentUrls };
 }
 
 /**
@@ -1403,7 +1410,7 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
   let transcriptUrl  = null;
   let transcriptFile = null;
   try {
-    const { attachments, attachmentUrls } = await transcriptAttachments(channel, client);
+    const { attachments, attachmentUrls, fallbackAttachmentUrls } = await transcriptAttachments(channel, client);
     transcriptHtml = await generateTranscript(
       channel, ticket, channel.guild.name,
       client.config.transcriptDesign, attachmentUrls, client.config.transcriptLang,
@@ -1418,7 +1425,18 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
         client.logger.error(`[Delete] Final transcript upload failed: ${result.error}`);
       }
     }
-    if (transcriptHtml && !transcriptUrl) transcriptFile = buildTranscriptFile(client, ticket, transcriptHtml);
+    if (transcriptHtml && !transcriptUrl) {
+      if (isMskConfigured()) {
+        transcriptHtml = await generateTranscript(
+          channel, ticket, channel.guild.name, client.config.transcriptDesign,
+          fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
+        ).catch(err => {
+          client.logger.error('[Delete] Could not build standalone transcript fallback:', err);
+          return transcriptHtml;
+        });
+      }
+      transcriptFile = buildTranscriptFile(client, ticket, transcriptHtml);
+    }
   } catch (err) {
     client.logger.error('[Delete] Final transcript error:', err);
   }

@@ -111,7 +111,7 @@ test('dmUser: false sends no DM at all', async () => {
 });
 
 test('close notification DM never includes a transcript, even with legacy transcriptToUser enabled', async () => {
-  const sent = await closeWith({ dmUser: true, transcriptToUser: false });
+  const sent = await closeWith({ dmUser: true, transcriptToUser: true });
 
   assert.equal(sent.dm.length, 1);
   assert.equal(sent.dm[0].files, undefined);

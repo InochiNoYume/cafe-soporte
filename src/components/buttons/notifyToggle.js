@@ -32,14 +32,24 @@ module.exports = {
       });
     }
 
+    // Acknowledge before writing to SQLite so the component interaction
+    // cannot expire while the database is busy.
+    await interaction.deferUpdate();
     const newValue = ticket.notify_on_reply ? 0 : 1;
-    await setNotifyOnReply(interaction.channelId, newValue);
 
-    const newRow = new ActionRowBuilder().addComponents(
-      buildNotifyButton(newValue === 1, client)
-    );
-
-    await interaction.update({ components: [newRow] }).catch(() => null);
+    try {
+      await setNotifyOnReply(interaction.channelId, newValue);
+      const newRow = new ActionRowBuilder().addComponents(
+        buildNotifyButton(newValue === 1, client)
+      );
+      await interaction.editReply({ components: [newRow] });
+    } catch (error) {
+      client.logger.error(`[NotifyToggle] ${error.message}`);
+      await interaction.followUp({
+        content: `No se pudo actualizar la preferencia de avisos: ${error.message}`,
+        flags: MessageFlags.Ephemeral,
+      }).catch(() => null);
+    }
   },
 };
 

@@ -103,6 +103,36 @@ test('embed customization accepts valid colors and rejects malformed values', ()
   assert.match(errorsOf(cfg)[0], /embedColors\.panel/);
 });
 
+test('ticket questions support optional fields and valid modal constraints', () => {
+  const cfg = base();
+  cfg.ticketTypes[0].askQuestions = true;
+  cfg.ticketTypes[0].questions = [{
+    label: 'Detalles',
+    placeholder: 'Explica tu consulta',
+    style: 'PARAGRAPH',
+    required: false,
+    minLength: 0,
+    maxLength: 1024,
+  }];
+  assert.deepEqual(errorsOf(cfg), []);
+});
+
+test('ticket question validation rejects more than five questions', () => {
+  const cfg = base();
+  cfg.ticketTypes[0].questions = Array.from({ length: 6 }, (_, i) => ({ label: `Pregunta ${i + 1}` }));
+  assert.ok(errorsOf(cfg).some(error => /more than 5 entries/.test(error)));
+});
+
+test('ticket question validation rejects invalid labels, styles and lengths', () => {
+  const cfg = base();
+  cfg.ticketTypes[0].questions = [{ label: '', style: 'LONG', required: 'yes', minLength: 20, maxLength: 10 }];
+  const errors = errorsOf(cfg);
+  assert.ok(errors.some(error => /label must contain/.test(error)));
+  assert.ok(errors.some(error => /style must be SHORT or PARAGRAPH/.test(error)));
+  assert.ok(errors.some(error => /required must be a boolean/.test(error)));
+  assert.ok(errors.some(error => /minLength cannot exceed maxLength/.test(error)));
+});
+
 test('disabled ticket types do not require a category ID', () => {
   const cfg = base();
   cfg.ticketTypes[0].enabled = false;

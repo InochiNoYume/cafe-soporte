@@ -36,7 +36,8 @@ const VALID_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
 // Hardcoded English label used before the claim field was localized. Still
 // matched when refreshing, so opening messages posted by older versions get
 // their field replaced instead of duplicated.
-const LEGACY_CLAIM_FIELD = `${String.fromCodePoint(0x1F64B)} Claimed by`;
+const LEGACY_CLAIM_SYMBOL = String.fromCodePoint(0x1F64B);
+const LEGACY_CLAIM_FIELD = `${LEGACY_CLAIM_SYMBOL} Claimed by`;
 
 function claimedByLabel(client) {
   return client?.locale?.embeds?.ticketLog?.fields?.claimed ?? 'Claimed by';
@@ -196,6 +197,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
     const TYPE_FIELD = 'Tipo';
     const fields = (oldEmbed?.fields ?? []).filter(f =>
       f.name !== CLAIM_FIELD && f.name !== LEGACY_CLAIM_FIELD &&
+      f.name !== `${LEGACY_CLAIM_SYMBOL} ${claimedByLabel(client)}` &&
       f.name !== ASSIGNEE_FIELD && f.name !== TYPE_FIELD
     );
     fields.push({

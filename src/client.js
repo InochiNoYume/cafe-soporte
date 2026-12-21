@@ -97,6 +97,11 @@ class TicketClient extends Client {
       // Filtering the string for "@everyone" is NOT enough — role (<@&id>) and
       // user (<@id>) mentions bypass any such text filter.
       allowedMentions: { parse: ['users', 'roles'] },
+
+      // Bound individual Discord REST requests. Without an explicit timeout,
+      // a stalled request can keep a deferred ticket interaction and its
+      // per-ticket guard pending far longer than a staff member expects.
+      rest: { timeout: 15_000 },
     });
 
     /** @type {Collection<string, object>} Slash commands */

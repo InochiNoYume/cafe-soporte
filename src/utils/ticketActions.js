@@ -621,7 +621,13 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
       .setTitle(client.t('embeds.ticketClosed.title'))
       .setColor(0xED4245)
       .setFields(fields);
-    await mainTicketMessage.edit({ embeds: [closedEmbed], components: [deleteRow] });
+    await mainTicketMessage.edit({ embeds: [closedEmbed], components: [deleteRow] }).catch(async error => {
+      client.logger.error(`[performClose] Could not update the ticket summary: ${error.message}`);
+      await channel.send({
+        embeds: [ticketClosedEmbed(client, { closer, reason })],
+        components: [deleteRow],
+      });
+    });
   } else {
     await channel.send({
       embeds: [ticketClosedEmbed(client, { closer, reason })],
@@ -773,7 +779,13 @@ async function performReopen(client, channel, ticket, reopener) {
       .setTitle(client.t('embeds.ticketOpened.title'))
       .setColor(parseInt(String(client.config.mainColor ?? '#D98BB8').replace('#', ''), 16) || 0xD98BB8)
       .setFields(fields);
-    await mainMessage.edit({ embeds: [reopenedEmbed], components: [buttons] });
+    await mainMessage.edit({ embeds: [reopenedEmbed], components: [buttons] }).catch(async error => {
+      client.logger.error(`[performReopen] Could not update the ticket summary: ${error.message}`);
+      await channel.send({
+        embeds: [ticketReopenedEmbed(client, { reopener })],
+        components: [buttons],
+      });
+    });
   } else {
     await channel.send({
       embeds: [ticketReopenedEmbed(client, { reopener })],

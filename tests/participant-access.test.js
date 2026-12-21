@@ -49,7 +49,7 @@ function setup() {
 
 test('the creator and /add-ed non-staff users are changed; staff, roles and the bot are not', async () => {
   const { channel, client, edits } = setup();
-  const perms = { ViewChannel: false, SendMessages: false };
+  const perms = { ViewChannel: false, SendMessages: false, SendMessagesInThreads: false };
 
   await editParticipantAccess(client, channel, { creator_id: 'creator', type: 'support' }, perms);
 

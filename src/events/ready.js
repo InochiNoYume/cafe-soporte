@@ -18,6 +18,13 @@ const ACTIVITY_TYPE_MAP = {
   COMPETING: ActivityType.Competing,
 };
 
+const ATTRIBUTION_STATUS = 'MSK Ticket Bot by MSK Scripts';
+function withAttributionStatus(text) {
+  const base = String(text || 'Support Tickets').trim();
+  const suffix = ` • ${ATTRIBUTION_STATUS}`;
+  return base.includes(ATTRIBUTION_STATUS) ? base : `${base.slice(0, Math.max(0, 128 - suffix.length))}${suffix}`;
+}
+
 module.exports = {
   name: 'clientReady', // renamed from 'ready' in Discord.js v14 to avoid conflict with gateway READY
   once: true,
@@ -52,13 +59,18 @@ module.exports = {
         client.user.setPresence({
           status: statusCfg.status ?? 'online',
           activities: [{
-            name: statusCfg.text ?? 'Support Tickets',
+            name: withAttributionStatus(statusCfg.text ?? 'Support Tickets'),
             type: ACTIVITY_TYPE_MAP[statusCfg.type] ?? ActivityType.Watching,
             url:  statusCfg.url || undefined,
           }],
         });
         client.logger.info(`[Ready] Status set: ${statusCfg.type} "${statusCfg.text}"`);
       }
+    } else {
+      client.user.setPresence({
+        status: 'online',
+        activities: [{ name: ATTRIBUTION_STATUS, type: ActivityType.Watching }],
+      });
     }
 
     // ── Orphaned tickets and access-policy reconciliation ──────────────────────
@@ -339,7 +351,7 @@ async function updateDynamicStatus(client) {
     client.user.setPresence({
       status: statusCfg.status ?? 'online',
       activities: [{
-        name: text,
+        name: withAttributionStatus(text),
         type: ACTIVITY_TYPE_MAP[statusCfg.type] ?? ActivityType.Watching,
         url:  statusCfg.url || undefined,
       }],

@@ -29,7 +29,7 @@ module.exports = {
 
     // Refuse immediately before showing a type picker or a long form.
     // openTicket() repeats this check at submission to cover race conditions.
-    const existingOpenTickets = await db.getOpenTicketsByUser(user.id, interaction.guildId);
+    const existingOpenTickets = await db.getOpenTicketsByUser(user.id, interaction.guild.id);
     if (existingOpenTickets.length > 0) {
       return interaction.reply({
         content: refusalText(client, { key: 'messages.ticketLimitReached', vars: { limit: '1' } }),

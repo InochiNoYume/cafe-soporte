@@ -3,7 +3,7 @@
   "showLog": true,                   // Show INFO log messages on startup (commands, events, components)
 
   // ─── Bot Appearance ──────────────────────────────────────────────────────────
-  "mainColor": "#D98BB8",
+  "mainColor": "#B86B2B",
   "lang": "es",                    // "en", "de", "fr", "es", "pt", "pl", "hu" or "ja"
   "transcriptDesign": "modern",    // HTML transcript style: "modern" (new MSK design) or "classic" (old Discord-style)
   "transcriptLang": "es",          // HTML transcript language: "en", "de", "fr", "es", "pt", "pl", "hu" or "ja" (falls back to English if omitted/unsupported)
@@ -65,16 +65,16 @@
     "updateAvailableDescription": ""
   },
   "embedColors": {
-    "panel": "",
-    "ticketOpened": "",
-    "ticketClosed": "#ED4245",
-    "ticketReopened": "#57F287",
-    "ticketLog": "#E67E22",
-    "ratingRequest": "#F1C40F",
-    "ticketClosedDM": "#ED4245",
-    "stats": "",
-    "userStats": "",
-    "updateAvailable": "#F1C40F"
+    "panel": "#B86B2B",
+    "ticketOpened": "#B86B2B",
+    "ticketClosed": "#6E473B",
+    "ticketReopened": "#586E38",
+    "ticketLog": "#E89B42",
+    "ratingRequest": "#F2B857",
+    "ticketClosedDM": "#6E473B",
+    "stats": "#3B4D2B",
+    "userStats": "#2C2645",
+    "updateAvailable": "#B86B2B"
   },
 
   // ─── Ticket Types ────────────────────────────────────────────────────────────

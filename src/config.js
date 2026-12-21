@@ -148,10 +148,9 @@ function parseEnvIdList(value) {
 function applyEnvironmentOverrides(config, env = process.env) {
   const scalar = [
     ['OPEN_TICKET_CHANNEL_ID', config, 'openTicketChannelId'],
+    ['TICKETS_CATEGORY_ID', config, 'ticketCategoryId'],
     ['LOGS_CHANNEL_ID', config, 'logsChannelId'],
     ['RATINGS_CHANNEL_ID', config.ratingSystem || (config.ratingSystem = {}), 'ratingsChannelId'],
-    ['CLAIMED_CATEGORY_ID', config.claimOption || (config.claimOption = {}), 'categoryWhenClaimed'],
-    ['CLOSED_CATEGORY_ID', config.closeOption || (config.closeOption = {}), 'closeTicketCategoryId'],
   ];
   for (const [key, target, property] of scalar) {
     // Blank entries in .env.example mean "not configured", not "erase the
@@ -180,7 +179,6 @@ function applyEnvironmentOverrides(config, env = process.env) {
     const suffix = String(ticketType.codeName || '').replace(/[^a-z0-9]/gi, '_').toUpperCase();
     if (!suffix) continue;
     const typeVars = [
-      [`TICKET_TYPE_${suffix}_CATEGORY_ID`, 'categoryId', false],
       [`TICKET_TYPE_${suffix}_STAFF_ROLE_IDS`, 'staffRoles', true],
       [`TICKET_TYPE_${suffix}_BLOCKED_ROLE_IDS`, 'cantAccess', true],
       [`TICKET_TYPE_${suffix}_REQUIRED_ROLE_IDS`, 'requiredRoles', true],
@@ -197,6 +195,40 @@ function applyEnvironmentOverrides(config, env = process.env) {
       }
     }
   }
+  const status = config.status || (config.status = {});
+  const booleanEnv = [
+    ['BOT_PRESENCE_ENABLED', 'enabled'],
+    ['BOT_PRESENCE_DYNAMIC', 'dynamic'],
+  ];
+  for (const [key, property] of booleanEnv) {
+    if (env[key] === undefined || String(env[key]).trim() === '') continue;
+    const value = String(env[key]).trim().toLowerCase();
+    if (!['true', 'false'].includes(value)) throw new Error(`${key} debe ser true o false.`);
+    status[property] = value === 'true';
+  }
+  const presenceStrings = [
+    ['BOT_PRESENCE_TEXT', 'text'],
+    ['BOT_PRESENCE_DYNAMIC_TEXT', 'dynamicText'],
+    ['BOT_PRESENCE_TYPE', 'type'],
+    ['BOT_PRESENCE_STATUS', 'status'],
+    ['BOT_PRESENCE_URL', 'url'],
+  ];
+  for (const [key, property] of presenceStrings) {
+    if (env[key] !== undefined && String(env[key]).trim() !== '') {
+      status[property] = property === 'type'
+        ? String(env[key]).trim().toUpperCase()
+        : property === 'status' ? String(env[key]).trim().toLowerCase()
+          : String(env[key]).trim();
+    }
+  }
+  if (env.BOT_PRESENCE_INTERVAL_MINUTES !== undefined && String(env.BOT_PRESENCE_INTERVAL_MINUTES).trim() !== '') {
+    const interval = Number(env.BOT_PRESENCE_INTERVAL_MINUTES);
+    if (!Number.isInteger(interval) || interval < 1 || interval > 1440) {
+      throw new Error('BOT_PRESENCE_INTERVAL_MINUTES debe ser un número entero entre 1 y 1440.');
+    }
+    status.dynamicInterval = interval;
+  }
+
   return config;
 }
 
@@ -284,6 +316,7 @@ function inspectConfig(config) {
 
   const required = [
     ['openTicketChannelId',           'string'],
+    ['ticketCategoryId',              'string'],
     ['ticketTypes',                   'array' ],
     ['rolesWhoHaveAccessToTheTickets','array' ],
     ['closeOption',                   'object'],
@@ -400,10 +433,9 @@ function inspectConfig(config) {
   };
 
   checkId(config.openTicketChannelId, 'openTicketChannelId');
+  checkId(config.ticketCategoryId, 'ticketCategoryId');
   if (config.logs)                 checkId(config.logsChannelId, 'logsChannelId');
   if (config.ratingSystem?.enabled) checkId(config.ratingSystem.ratingsChannelId, 'ratingSystem.ratingsChannelId');
-  checkId(config.claimOption?.categoryWhenClaimed, 'claimOption.categoryWhenClaimed');
-  checkId(config.closeOption?.closeTicketCategoryId, 'closeOption.closeTicketCategoryId');
 
   checkIdList(config.rolesWhoHaveAccessToTheTickets, 'rolesWhoHaveAccessToTheTickets');
   checkIdList(config.rolesWhoCanNotCreateTickets, 'rolesWhoCanNotCreateTickets');
@@ -426,7 +458,6 @@ function inspectConfig(config) {
 
   if (Array.isArray(config.ticketTypes)) {
     config.ticketTypes.forEach((t, i) => {
-      if (t?.enabled !== false) checkId(t?.categoryId, `ticketTypes[${i}].categoryId`);
       checkIdList(t?.staffRoles, `ticketTypes[${i}].staffRoles`);
       checkIdList(t?.cantAccess, `ticketTypes[${i}].cantAccess`);
       checkIdList(t?.requiredRoles, `ticketTypes[${i}].requiredRoles`);

@@ -7,7 +7,7 @@ module.exports = {
     .setName('close')
     .setDescription('[STAFF] Cierra el ticket actual.')
     .addStringOption(opt =>
-      opt.setName('reason').setDescription('Reason for closing').setRequired(false)
+      opt.setName('reason').setDescription('Motivo del cierre (opcional).').setRequired(false)
     ),
 
   async execute(client, interaction) {

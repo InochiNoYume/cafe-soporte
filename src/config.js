@@ -390,6 +390,34 @@ function inspectConfig(config) {
       }
     }
   }
+  if (config.status !== undefined) {
+    const presence = config.status;
+    if (!presence || typeof presence !== 'object' || Array.isArray(presence)) {
+      fatal.push('Field "status" must be an object.');
+    } else {
+      if (presence.enabled !== undefined && typeof presence.enabled !== 'boolean') {
+        fatal.push('Field "status.enabled" must be a boolean.');
+      }
+      if (presence.dynamic !== undefined && typeof presence.dynamic !== 'boolean') {
+        fatal.push('Field "status.dynamic" must be a boolean.');
+      }
+      if (presence.type !== undefined && !['PLAYING', 'WATCHING', 'LISTENING', 'STREAMING', 'COMPETING'].includes(String(presence.type).toUpperCase())) {
+        fatal.push('Field "status.type" must be PLAYING, WATCHING, LISTENING, STREAMING or COMPETING.');
+      }
+      if (presence.status !== undefined && !['online', 'idle', 'dnd', 'invisible'].includes(String(presence.status).toLowerCase())) {
+        fatal.push('Field "status.status" must be online, idle, dnd or invisible.');
+      }
+      if (presence.dynamicInterval !== undefined &&
+          (!Number.isInteger(presence.dynamicInterval) || presence.dynamicInterval < 1 || presence.dynamicInterval > 1440)) {
+        fatal.push('Field "status.dynamicInterval" must be an integer from 1 to 1440.');
+      }
+      if (String(presence.type).toUpperCase() === 'STREAMING' && presence.url &&
+          !/^https?:\/\//i.test(presence.url)) {
+        fatal.push('Field "status.url" must be a valid HTTP(S) URL for STREAMING presence.');
+      }
+    }
+  }
+
   if (config.responseSla !== undefined) {
     const sla = config.responseSla;
     if (!sla || typeof sla !== 'object' || Array.isArray(sla)) {

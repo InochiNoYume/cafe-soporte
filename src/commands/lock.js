@@ -10,7 +10,7 @@ const { editParticipantAccess, refreshTicketMessage, withTicketActionLock } = re
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('lock')
-    .setDescription('Lock or unlock a ticket channel')
+    .setDescription('[STAFF] Bloquea o habilita los mensajes del ticket.')
     .addSubcommand(sub =>
       sub
         .setName('lock')

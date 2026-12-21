@@ -3,11 +3,11 @@ const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js'
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('creditos')
-    .setDescription('[ADMIN] Muestra los créditos y la información de la plataforma.'),
+    .setDescription('[OWNERBOT] Muestra los créditos y la información de la plataforma.'),
 
   async execute(client, interaction) {
-    if (!client.isAdminUser(interaction.user)) {
-      return interaction.reply({ content: '⛔ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
+    if (!client.isOwner(interaction.user)) {
+      return interaction.reply({ content: '⛔ Este comando es exclusivo de OWNERBOT.', flags: MessageFlags.Ephemeral });
     }
 
     const embed = new EmbedBuilder()

@@ -1,5 +1,5 @@
 const { MessageFlags } = require('discord.js');
-const { getTicketByChannel } = require('../../database');
+const { getTicketByChannel, reopenTicket } = require('../../database');
 const { captureFinalTranscript, withTicketActionLock } = require('../../utils/ticketActions');
 
 module.exports = {
@@ -26,7 +26,21 @@ module.exports = {
       });
     } catch (err) {
       client.logger.error('[Delete] Failed to delete ticket:', err);
-      await interaction.editReply('No se pudo eliminar el ticket. No se ha confirmado la eliminación; revisa los permisos del bot e inténtalo de nuevo.')
+
+      // captureFinalTranscript() closes the DB row before the Discord channel
+      // deletion so the transcript has a final state. If Discord rejects the
+      // deletion, restore the open state while the channel still exists.
+      const remainingChannel = await interaction.guild.channels.fetch(interaction.channelId).catch(() => null);
+      if (remainingChannel) {
+        const latestTicket = await getTicketByChannel(interaction.channelId).catch(() => null);
+        if (latestTicket?.status === 'closed') {
+          await reopenTicket(interaction.channelId).catch(rollbackError => {
+            client.logger.error('[Delete] Could not restore ticket state after failed channel deletion:', rollbackError);
+          });
+        }
+      }
+
+      await interaction.editReply('No se pudo eliminar el ticket. El canal sigue disponible; se ha intentado restaurar su estado para que puedas volver a intentarlo. Revisa los permisos del bot.')
         .catch(() => null);
     }
   },

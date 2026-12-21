@@ -139,6 +139,33 @@ test('Café Soporte palette ENV overrides main and embed colors', () => {
   assert.equal(config.embedColors.ticketClosed, '#3B2216');
 });
 
+test('rating ENV controls enablement and both delivery destinations', () => {
+  const config = applyEnvironmentOverrides(base(), {
+    RATING_ENABLED: 'true',
+    RATING_DM_USER: 'true',
+    RATINGS_CHANNEL_ID: ID_B,
+  });
+  assert.equal(config.ratingSystem.enabled, true);
+  assert.equal(config.ratingSystem.dmUser, true);
+  assert.equal(config.ratingSystem.ratingsChannelId, ID_B);
+  const disabled = applyEnvironmentOverrides(base(), {
+    RATING_ENABLED: 'false',
+    RATING_DM_USER: 'false',
+  });
+  assert.equal(disabled.ratingSystem.enabled, false);
+  assert.equal(disabled.ratingSystem.dmUser, false);
+  assert.throws(() => applyEnvironmentOverrides(base(), { RATING_ENABLED: 'yes' }), /true o false/);
+});
+
+test('rating embed colors can be overridden through ENV', () => {
+  const config = applyEnvironmentOverrides(base(), {
+    CAFE_COLOR_RATING_RECEIVED: '#586E38',
+    CAFE_COLOR_RATING_POST: '#F2B857',
+  });
+  assert.equal(config.embedColors.ratingReceived, '#586E38');
+  assert.equal(config.embedColors.ratingPost, '#F2B857');
+});
+
 test('Café Soporte palette ENV rejects malformed hex colors', () => {
   assert.throws(() => applyEnvironmentOverrides(base(), { CAFE_COLOR_MAIN: 'orange' }), /color hexadecimal válido/);
   assert.throws(() => applyEnvironmentOverrides(base(), { CAFE_COLOR_PANEL: '#12' }), /color hexadecimal válido/);

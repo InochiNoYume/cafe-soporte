@@ -923,6 +923,8 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
         'Encargado', 'ASSIGNEE', 'Tipo'].includes(field.name)
     );
     fields.push({ name: 'RESPONSABLE', value: ticket.claimed_by ? `<@${ticket.claimed_by}>` : 'Sin asignar', inline: true });
+    const ticketTypeName = client.config.ticketTypes?.find(type => type.codeName === ticket.type)?.name || ticket.type;
+    fields.push({ name: 'TIPO', value: String(ticketTypeName).slice(0, 1024), inline: true });
     fields.push({ name: 'ESTADO', value: 'CERRADO', inline: true });
     fields.push({ name: 'CERRADO POR', value: `<@${closer.id}>`, inline: true });
     fields.push({

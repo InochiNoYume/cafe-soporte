@@ -30,6 +30,7 @@ module.exports = {
         return null;
       });
       let sent = null;
+      let previousMessageToDelete = null;
 
       // Reuse the saved panel message whenever it is still in the configured
       // channel. Re-running /setup therefore refreshes the panel instead of
@@ -49,14 +50,23 @@ module.exports = {
         if (previous && previous.channel_id !== channel.id) {
           const oldChannel = await client.channels.fetch(previous.channel_id).catch(() => null);
           const oldMessage = await oldChannel?.messages.fetch(previous.message_id).catch(() => null);
-          if (oldMessage?.author?.id === client.user.id) {
-            await oldMessage.delete().catch(error => client.logger.warn(`[Setup] Could not remove previous panel: ${error.message}`));
+          const isPreviousPanel = oldMessage?.components?.some(row =>
+            row.components?.some(component => ['tb_open', 'tb_panelSelect'].includes(component.customId))
+          );
+          if (oldMessage?.author?.id === client.user.id && isPreviousPanel) {
+            previousMessageToDelete = oldMessage;
           }
         }
       }
 
-      // Persist the panel location so it can auto-refresh on every boot.
+      // Persist the replacement first. A database failure must not delete the
+      // only panel reference that was working before this setup attempt.
       await savePanelMessage(interaction.guildId, channel.id, sent.id);
+      if (previousMessageToDelete) {
+        await previousMessageToDelete.delete().catch(error =>
+          client.logger.warn(`[Setup] Could not remove previous panel: ${error.message}`)
+        );
+      }
       await interaction.editReply(client.t('messages.panelSent', { channel: channel.id }));
     } catch (err) {
       client.logger.error('[Setup] Failed to send panel:', err);

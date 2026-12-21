@@ -773,14 +773,21 @@ async function performReopen(client, channel, ticket, reopener) {
   );
 
   let updated;
+  let databaseReopened = false;
   try {
     await db.reopenTicket(channel.id);
+    databaseReopened = true;
     updated = await db.getTicketByChannel(channel.id);
     if (!updated || updated.status !== 'open') {
       throw new Error('La base de datos no confirmó la reapertura del ticket.');
     }
   } catch (error) {
-    await restoreOverwrites(channel, participantSnapshots);
+    // Once SQLite confirms the reopen, the ticket is open even if the follow-up
+    // read fails. Keep participant access restored; reverting only Discord
+    // overwrites here would leave an open ticket inaccessible.
+    if (!databaseReopened) {
+      await restoreOverwrites(channel, participantSnapshots);
+    }
     throw error;
   }
 

@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { panelEmbed, ticketOpenedEmbed, ticketAnswersEmbed, parseColor } = require('../src/utils/embeds');
 
 function client(config = {}) {
@@ -32,6 +34,28 @@ test('default panel distinguishes the Café Soporte bot from Cafetería Humilde 
   const embed = panelEmbed(client()).toJSON();
   assert.equal(embed.author.name, 'CAFÉ SOPORTE  /  CENTRO DE ATENCIÓN');
   assert.match(embed.footer.text, /CAFETERÍA HUMILDE/);
+});
+
+test('Spanish and English locale strings contain no emoji pictographs', () => {
+  const localeDir = path.join(__dirname, '..', 'locales');
+  for (const file of fs.readdirSync(localeDir).filter(name => name.endsWith('.json'))) {
+    const source = fs.readFileSync(path.join(localeDir, file), 'utf8');
+    assert.doesNotMatch(source, /\\p{Extended_Pictographic}/u, `${file} must use typographic symbols instead of emoji`);
+  }
+});
+
+test('ticket panel and controls use no emoji decorations', () => {
+  const files = [
+    '../src/utils/panel.js',
+    '../src/utils/typeOption.js',
+    '../src/utils/ticketActions.js',
+    '../src/components/buttons/notifyToggle.js',
+    '../src/components/menus/panelSelect.js',
+  ];
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(__dirname, file), 'utf8');
+    assert.doesNotMatch(source, /\\p{Extended_Pictographic}/u, `${file} must not contain emoji decorations`);
+  }
 });
 
 test('ticket opened embed expands configured variables and uses its custom color', () => {

@@ -282,7 +282,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
     const activeType = typeof client.ticketTypeOf === 'function'
       ? client.ticketTypeOf({ ...ticket, type: overrides.type ?? ticket.type })
       : null;
-    if (activeType) fields.push({ name: TYPE_FIELD, value: activeType.name, inline: true });
+    if (activeType) fields.push({ name: 'TIPO', value: activeType.name, inline: true });
 
     const newEmbed   = EmbedBuilder.from(oldEmbed).setDescription(newDescription).setFields(fields);
     const newButtons = buildTicketButtons(client, isClaimed, { ...ticket, ...overrides });

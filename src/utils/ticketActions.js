@@ -873,9 +873,17 @@ async function performMove(client, channel, ticket, newType, movedBy) {
       }
     }
 
+    if (newType.categoryId) {
+      await channel.setParent(newType.categoryId, { lockPermissions: false });
+    }
     await db.setType(channel.id, newType.codeName);
   } catch (error) {
     await restoreOverwrites(channel, snapshots);
+    if (oldType?.categoryId && channel.parentId !== oldType.categoryId) {
+      await channel.setParent(oldType.categoryId, { lockPermissions: false }).catch(rollbackError =>
+        client.logger.error(`[performMove] Category rollback failed: ${rollbackError.message}`)
+      );
+    }
     throw new Error(`No se pudo cambiar la categoría y los permisos se restauraron: ${error.message}`);
   }
 
@@ -890,12 +898,6 @@ async function performMove(client, channel, ticket, newType, movedBy) {
       color: 0x5865f2,
     }],
   }).catch(error => client.logger.warn(`[performMove] Could not post move notice: ${error.message}`));
-
-  if (newType.categoryId) {
-    await channel.setParent(newType.categoryId, { lockPermissions: false }).catch(error =>
-      client.logger.warn(`[performMove] setParent failed after permissions updated: ${error.message}`)
-    );
-  }
 
   await refreshTicketMessage(channel, !!updated.claimed_by, updated, { type: updated.type }, client);
   client.logger.info(`[Move] Ticket #${fresh.id} ${fresh.type} → ${newType.codeName} by ${movedBy.tag}`);
@@ -1271,25 +1273,34 @@ function buildTranscriptFile(client, ticket, transcriptHtml) {
  * @param {object} ticket  ticket row (creator_id, type)
  * @param {object} perms   e.g. { ViewChannel: false, SendMessages: false }
  */
-async function editParticipantAccess(client, channel, ticket, perms) {
+async function editParticipantAccess(client, channel, ticket, perms, { strict = false } = {}) {
   const ids = new Set([ticket.creator_id]);
   for (const overwrite of channel.permissionOverwrites.cache.values()) {
     if (overwrite.type === OverwriteType.Member && overwrite.id !== client.user.id) ids.add(overwrite.id);
   }
 
   const ticketType = client.ticketTypeOf(ticket);
-  for (const id of ids) {
-    if (id !== ticket.creator_id) {
-      const member = await channel.guild.members.fetch(id).catch(() => null);
-      if (member && client.isStaff(member, ticketType)) continue;
+  const snapshots = strict ? [...ids].map(id => captureOverwrite(channel, id)) : [];
+  try {
+    for (const id of ids) {
+      if (id !== ticket.creator_id) {
+        const member = await channel.guild.members.fetch(id).catch(() => null);
+        if (member && client.isStaff(member, ticketType)) continue;
+      }
+      const participantPerms = { ...perms };
+      if (Object.prototype.hasOwnProperty.call(perms, 'SendMessages')) {
+        participantPerms.SendMessagesInThreads = perms.SendMessages;
+      }
+      try {
+        await channel.permissionOverwrites.edit(id, participantPerms);
+      } catch (error) {
+        client.logger.warn(`[Tickets] Permission edit for ${id} failed: ${error.message}`);
+        if (strict) throw error;
+      }
     }
-    const participantPerms = { ...perms };
-    if (Object.prototype.hasOwnProperty.call(perms, 'SendMessages')) {
-      participantPerms.SendMessagesInThreads = perms.SendMessages;
-    }
-    await channel.permissionOverwrites.edit(id, participantPerms).catch(err =>
-      client.logger.warn(`[Tickets] Permission edit for ${id} failed: ${err.message}`)
-    );
+  } catch (error) {
+    await restoreOverwrites(channel, snapshots);
+    throw new Error(`No se pudieron actualizar los permisos de los participantes: ${error.message}`);
   }
 }
 
@@ -1424,7 +1435,8 @@ async function applyUnclaimPermissions(client, channel, ticket) {
         await channel.permissionOverwrites.delete(memberId);
       }
     }
-    if (ticket.claimed_by && channel.permissionOverwrites.cache.has(ticket.claimed_by)) {
+    if (ticket.claimed_by && ticket.claimed_by !== ticket.creator_id &&
+        channel.permissionOverwrites.cache.has(ticket.claimed_by)) {
       await channel.permissionOverwrites.delete(ticket.claimed_by);
     }
   } catch (error) {
@@ -1469,7 +1481,7 @@ async function performTransfer(client, channel, ticket, newStaffId) {
         await channel.permissionOverwrites.delete(memberId);
       }
     }
-    if (channel.permissionOverwrites.cache.has(fresh.claimed_by)) {
+    if (fresh.claimed_by !== fresh.creator_id && channel.permissionOverwrites.cache.has(fresh.claimed_by)) {
       await channel.permissionOverwrites.delete(fresh.claimed_by);
     }
     await channel.permissionOverwrites.edit(newStaffId, {

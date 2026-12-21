@@ -39,6 +39,9 @@ jobs:
       - name: Install dashboard test dependencies
         run: npm ci --prefix web
 
+      - name: Audit bot production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Audit dashboard dependencies
         run: npm audit --prefix web --audit-level=high
 

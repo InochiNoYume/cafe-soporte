@@ -24,27 +24,16 @@ module.exports = {
     ),
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({
-        content: client.t('messages.noPermission'),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
-
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
-
-    if (!ticket) {
-      return interaction.reply({
-        content: client.t('messages.notATicket'),
-        flags: MessageFlags.Ephemeral,
-      });
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.noPermission'));
     }
+
 
     if (ticket.status !== 'open') {
-      return interaction.reply({
-        content: client.t('messages.ticketAlreadyClosed'),
-        flags: MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
     }
 
     const sub = interaction.options.getSubcommand();
@@ -53,10 +42,7 @@ module.exports = {
     // ── /autoclose pause ───────────────────────────────────────────────────────
     if (sub === 'pause') {
       if (isPaused) {
-        return interaction.reply({
-          content: client.t('messages.autoCloseAlreadyPaused'),
-          flags: MessageFlags.Ephemeral,
-        });
+        return interaction.editReply(client.t('messages.autoCloseAlreadyPaused'));
       }
 
       await setAutoClosePaused(interaction.channelId, true);
@@ -64,7 +50,7 @@ module.exports = {
       // starts clean (the warning fires fresh once inactivity rules apply again).
       client.autoCloseWarned?.delete(interaction.channelId);
 
-      return interaction.reply({
+      return interaction.editReply({
         embeds: [{
           description: client.t('embeds.autoClosePaused.description', { user: `<@${interaction.user.id}>` }),
           color: 0xfee75c,
@@ -75,10 +61,7 @@ module.exports = {
     // ── /autoclose resume ──────────────────────────────────────────────────────
     if (sub === 'resume') {
       if (!isPaused) {
-        return interaction.reply({
-          content: client.t('messages.autoCloseNotPaused'),
-          flags: MessageFlags.Ephemeral,
-        });
+        return interaction.editReply(client.t('messages.autoCloseNotPaused'));
       }
 
       // Resuming refreshes last_activity in the DB, so the ticket gets a full
@@ -86,7 +69,7 @@ module.exports = {
       await setAutoClosePaused(interaction.channelId, false);
       client.autoCloseWarned?.delete(interaction.channelId);
 
-      return interaction.reply({
+      return interaction.editReply({
         embeds: [{
           description: client.t('embeds.autoCloseResumed.description', { user: `<@${interaction.user.id}>` }),
           color: 0x57f287,

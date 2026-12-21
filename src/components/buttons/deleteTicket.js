@@ -5,14 +5,12 @@ module.exports = {
   customId: 'tb_delete',
 
   async execute(client, interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
-
     const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
-    }
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
 
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
@@ -25,10 +23,9 @@ module.exports = {
         .setStyle(ButtonStyle.Secondary)
     );
 
-    await interaction.reply({
+    return interaction.editReply({
       content: client.t('messages.deleteConfirmPrompt'),
       components: [row],
-      flags: MessageFlags.Ephemeral,
     });
   },
 };

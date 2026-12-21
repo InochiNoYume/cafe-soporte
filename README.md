@@ -21,6 +21,8 @@ Bot de atención mediante tickets privados para Discord, basado en Discord.js v1
 - Cierre, reapertura y transcripciones HTML.
 - Valoraciones por mensaje directo y publicación en un canal.
 - Banners independientes para panel, ticket abierto y ticket cerrado.
+- Interfaz sin emojis: decoración tipográfica, iconos sencillos y separadores.
+- Dirección visual de cafetería anime con ilustraciones de gatitas anime, aptas para todo público.
 - Registros configurables.
 
 ## Instalación en X Systems

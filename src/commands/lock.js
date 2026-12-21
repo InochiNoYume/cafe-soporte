@@ -30,27 +30,15 @@ module.exports = {
     ),
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({
-        content: client.t('messages.noPermission'),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
-
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
-
-    if (!ticket) {
-      return interaction.reply({
-        content: client.t('messages.notATicket'),
-        flags: MessageFlags.Ephemeral,
-      });
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.noPermission'));
     }
 
     if (ticket.status !== 'open') {
-      return interaction.reply({
-        content: client.t('messages.ticketAlreadyClosed'),
-        flags: MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
     }
 
     // Ensure we have a usable channel reference
@@ -58,10 +46,7 @@ module.exports = {
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
 
     if (!channel) {
-      return interaction.reply({
-        content: client.t('messages.channelNotFound'),
-        flags: MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.channelNotFound'));
     }
 
     const sub = interaction.options.getSubcommand();
@@ -69,18 +54,13 @@ module.exports = {
     // ── /lock lock ─────────────────────────────────────────────────────────────
     if (sub === 'lock') {
       if (ticket.locked) {
-        return interaction.reply({
-          content: client.t('messages.alreadyLocked'),
-          flags: MessageFlags.Ephemeral,
-        });
+        return interaction.editReply(client.t('messages.alreadyLocked'));
       }
 
       const reason = interaction.options.getString('reason') ?? null;
 
       // One permission edit per participant can outlast Discord's 3 s reply
       // window, so acknowledge first.
-      await interaction.deferReply();
-
       const updated = await withTicketActionLock(channel.id, 'lock', async () => {
         const fresh = await getTicketByChannel(interaction.channelId);
         if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
@@ -110,13 +90,8 @@ module.exports = {
     // ── /lock unlock ───────────────────────────────────────────────────────────
     if (sub === 'unlock') {
       if (!ticket.locked) {
-        return interaction.reply({
-          content: client.t('messages.notLocked'),
-          flags: MessageFlags.Ephemeral,
-        });
+        return interaction.editReply(client.t('messages.notLocked'));
       }
-
-      await interaction.deferReply();
 
       const updated = await withTicketActionLock(channel.id, 'unlock', async () => {
         const fresh = await getTicketByChannel(interaction.channelId);

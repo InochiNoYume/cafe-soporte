@@ -40,7 +40,7 @@ module.exports = {
         new EmbedBuilder()
           .setTitle(client.t('embeds.ratingReceived.title'))
           .setDescription(client.t('embeds.ratingReceived.description', { label }))
-          .setColor(0x57f287)
+          .setColor(client.config.embedColors?.ratingReceived || client.config.mainColor)
           .setTimestamp(),
       ],
       components: [],
@@ -66,7 +66,7 @@ module.exports = {
             { name: client.t('embeds.ratingPost.ratingField'), value: label,                       inline: true },
           )
           .setThumbnail(interaction.user.displayAvatarURL({ size: 128 }))
-          .setColor(0xfee75c)
+          .setColor(client.config.embedColors?.ratingPost || client.config.embedColors?.ratingRequest || client.config.mainColor)
           .setTimestamp();
 
         if (categoryName) {

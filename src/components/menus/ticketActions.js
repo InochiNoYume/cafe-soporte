@@ -12,7 +12,7 @@ module.exports = {
     }
 
     const action = interaction.values?.[0];
-    const isStaff = await client.isStaffIn(interaction.member, interaction.channelId);
+    const isStaff = await client.isStaffIn(interaction.member, interaction.channelId, ticket);
     if (!canUseTicketAction(client, ticket, action, isStaff)) {
       return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
     }

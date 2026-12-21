@@ -77,12 +77,21 @@ module.exports = {
         }
 
         client.logger.warn(`[Interactions] No handler for customId: ${customId}`);
+        await interaction.reply({
+          content: 'Esta acción ya no está disponible. Actualiza el mensaje e inténtalo de nuevo.',
+          flags: MessageFlags.Ephemeral,
+        }).catch(() => null);
       }
     } catch (err) {
       client.logger.error('[Interactions] Unhandled error:', err);
 
       const reply = { content: client.t('messages.internalError'), flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) {
+      // A deferred interaction still has an unedited original response. Edit it
+      // instead of sending a follow-up, otherwise Discord can leave the original
+      // "thinking" response visible indefinitely after a handler throws.
+      if (interaction.deferred && !interaction.replied) {
+        await interaction.editReply(reply).catch(() => null);
+      } else if (interaction.replied) {
         await interaction.followUp(reply).catch(() => null);
       } else {
         await interaction.reply(reply).catch(() => null);

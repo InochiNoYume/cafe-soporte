@@ -210,39 +210,37 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
 
 function buildTicketButtons(client, isClaimed = false, ticket = null) {
   const options = [];
-  const add = (label, value, description, emoji) => {
-    const option = { label, value, description };
-    if (emoji) option.emoji = emoji;
-    options.push(option);
+  const add = (label, value, description) => {
+    options.push({ label, value, description });
   };
 
   if (client.config.claimOption?.claimButton !== false) {
     if (isClaimed) {
-      add('Liberar ticket', 'unclaim', 'Devolver el ticket al equipo para que vuelva a estar disponible.', '🔓');
-      add('Transferir encargado', 'transfer', 'Asignar la atención a otro miembro autorizado.', '↗️');
+      add('Liberar ticket', 'unclaim', 'Devolver el ticket al equipo para que vuelva a estar disponible.');
+      add('Transferir encargado', 'transfer', 'Asignar la atención a otro miembro autorizado.');
     } else {
-      add('Reclamar ticket', 'claim', 'Asignarte como responsable de este ticket.', '🙋');
+      add('Reclamar ticket', 'claim', 'Asignarte como responsable de este ticket.');
     }
   }
 
   const enabledTypes = (client.config.ticketTypes ?? []).filter(type => type.enabled !== false);
   if (enabledTypes.length > 1) {
-    add('Cambiar tipo de ticket', 'move', 'Cambiar el tipo y el nombre del canal; permanece en la categoría común.', '📂');
+    add('Cambiar tipo de ticket', 'move', 'Cambiar el tipo y el nombre del canal; permanece en la categoría común.');
   }
 
   if (ticket?.locked) {
     add('Desbloquear conversación', 'unlock', 'Permitir que el creador y participantes vuelvan a escribir.', '🔓');
   } else {
-    add('Bloquear conversación', 'lock', 'Impedir que el creador y participantes envíen mensajes.', '🔒');
+    add('Bloquear conversación', 'lock', 'Impedir que el creador y participantes envíen mensajes.');
   }
 
-  add('Prioridad: baja', 'priority:low', 'Marcar el ticket con prioridad baja.', '🟢');
-  add('Prioridad: media', 'priority:medium', 'Marcar el ticket con prioridad media.', '🟡');
-  add('Prioridad: alta', 'priority:high', 'Marcar el ticket con prioridad alta.', '🟠');
-  add('Prioridad: urgente', 'priority:urgent', 'Marcar el ticket como urgente.', '🔴');
-  add('Añadir nota interna', 'note', 'Guardar una nota privada para el equipo.', '📝');
-  add('Añadir participante', 'participant:add', 'Dar acceso a otra persona al ticket.', '➕');
-  add('Quitar participante', 'participant:remove', 'Retirar el acceso de una persona al ticket.', '➖');
+  add('Prioridad: baja', 'priority:low', 'Marcar el ticket con prioridad baja.');
+  add('Prioridad: media', 'priority:medium', 'Marcar el ticket con prioridad media.');
+  add('Prioridad: alta', 'priority:high', 'Marcar el ticket con prioridad alta.');
+  add('Prioridad: urgente', 'priority:urgent', 'Marcar el ticket como urgente.');
+  add('Añadir nota interna', 'note', 'Guardar una nota privada para el equipo.');
+  add('Añadir participante', 'participant:add', 'Dar acceso a otra persona al ticket.');
+  add('Quitar participante', 'participant:remove', 'Retirar el acceso de una persona al ticket.');
 
   if (client.config.closeOption?.closeButton !== false) {
     add('Cerrar ticket', 'close', 'Finalizar la atención de este ticket.', '🔒');
@@ -273,7 +271,6 @@ function buildClosedButtons(client) {
       label: 'Reabrir ticket',
       value: 'reopen',
       description: 'Volver a abrir este ticket.',
-      emoji: '♻️',
     });
   }
 
@@ -281,7 +278,6 @@ function buildClosedButtons(client) {
     label: 'Eliminar ticket',
     value: 'delete',
     description: 'Eliminar el canal después de confirmar.',
-    emoji: '🗑️',
   });
 
   return new ActionRowBuilder().addComponents(
@@ -1638,7 +1634,6 @@ function buildRatingRow(ticketId) {
         // of a (translatable) embed description.
         .setCustomId(`tb_rate:${n}:${ticketId}`)
         .setLabel(String(n))
-        .setEmoji('⭐')
         .setStyle(ButtonStyle.Secondary)
     )
   );

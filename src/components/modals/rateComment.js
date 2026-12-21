@@ -17,23 +17,26 @@ module.exports = {
   customId: 'tb_modalRate',
 
   async execute(client, interaction) {
+    // Modal submissions are not component interactions: acknowledge them with
+    // deferReply/editReply, never update(), which is unavailable on this type.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const [, ratingStr, ticketIdStr] = interaction.customId.split(':');
     const rating   = parseInt(ratingStr,   10);
     const ticketId = parseInt(ticketIdStr, 10);
 
     if (isNaN(rating) || rating < 1 || rating > 5 || isNaN(ticketId)) {
-      return interaction.reply({ content: client.t('messages.notInvalidRating'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: client.t('messages.notInvalidRating') });
     }
 
     // Same rule as the rating buttons: re-checked here because a modal submit
     // is its own interaction.
     const ticket = await getTicketById(ticketId);
     if (!ticket || ticket.creator_id !== interaction.user.id) {
-      return interaction.reply({ content: client.t('messages.onlyCreatorCanRate'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: client.t('messages.onlyCreatorCanRate') });
     }
 
     if (await getRating(ticketId)) {
-      return interaction.reply({ content: client.t('messages.alreadyRated'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: client.t('messages.alreadyRated') });
     }
 
     const rawComment = interaction.fields.getTextInputValue('rate_comment')?.trim();
@@ -43,15 +46,14 @@ module.exports = {
       await addRating(ticketId, interaction.user.id, rating, comment);
     } catch (error) {
       client.logger.error(`[Rating] Could not save ticket #${ticketId}: ${error.message}`);
-      return interaction.reply({
+      return interaction.editReply({
         content: 'No se pudo guardar tu valoración. Comprueba si ya fue registrada e inténtalo nuevamente.',
-        flags: MessageFlags.Ephemeral,
       });
     }
 
     const label = formatRatingLabel(client, rating);
 
-    await interaction.update({
+    await interaction.editReply({
       embeds: [
         new EmbedBuilder()
           .setTitle(client.t('embeds.ratingReceived.title'))
@@ -60,7 +62,7 @@ module.exports = {
           .setTimestamp(),
       ],
       components: [],
-    }).catch(() => null);
+    }).catch(error => client.logger.warn(`[Rating] Could not acknowledge saved rating: ${error.message}`));
 
     const ratingsChannelId = client.config.ratingSystem?.ratingsChannelId;
     if (ratingsChannelId) {

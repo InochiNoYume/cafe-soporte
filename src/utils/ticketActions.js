@@ -351,13 +351,17 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     return kept;
   };
 
+  // Staff can inspect an unclaimed ticket, but only the creator can write
+  // until a staff member claims it.
   for (const roleId of existingRoles(staffRoles, 'staffRoles')) {
     overwrites.push({
-      id:    roleId,
-      allow: [
-        PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages,
-        PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles,
-        PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ManageMessages,
+      id: roleId,
+      allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
+      deny: [
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks,
+        PermissionFlagsBits.ManageMessages,
       ],
     });
   }
@@ -1145,37 +1149,160 @@ function getEffectiveStaffRoles(ticketType, cfg) {
 }
 
 /**
- * Claim a ticket for a staff member.
- *
- * Extracted from /claim so the slash command, the claim button and the web
- * dashboard all go through ONE implementation — the side effects (topic, embed,
- * category move) must not drift apart between entry points.
- *
- * The caller is responsible for the permission check and for rejecting a ticket
- * that is closed or already claimed.
+ * Capture and restore the explicit overwrites touched by a claim transition.
+ * If Discord or SQLite rejects the transition, the previous access state is
+ * restored instead of leaving a half-claimed ticket.
  */
-async function performClaim(client, channel, ticket, staffId) {
-  await db.claimTicket(ticket.channel_id, staffId);
-  if (!channel) return;
+function captureOverwrite(channel, id) {
+  const current = channel.permissionOverwrites.cache.get(id);
+  return current
+    ? { id, allow: current.allow.toArray(), deny: current.deny.toArray() }
+    : { id, allow: null, deny: null };
+}
 
-  // Fire-and-forget: Discord rate-limits topic edits hard (and a slow topic
-  // update must not hold up the reply).
-  updateChannelTopic(channel, ticket, { claimedBy: staffId }, client);
-  await refreshTicketMessage(channel, true, ticket, { claimedBy: staffId }, client);
-
-  const cfg = client.config.claimOption;
-  if (cfg?.categoryWhenClaimed) {
-    await channel.setParent(cfg.categoryWhenClaimed, { lockPermissions: false }).catch(() => null);
+async function restoreOverwrites(channel, snapshots) {
+  for (const snapshot of snapshots.reverse()) {
+    if (snapshot.allow === null) {
+      await channel.permissionOverwrites.delete(snapshot.id).catch(() => null);
+    } else {
+      await channel.permissionOverwrites.edit(snapshot.id, {
+        allow: snapshot.allow,
+        deny: snapshot.deny,
+      }).catch(() => null);
+    }
   }
 }
 
-/** Release a claimed ticket. Counterpart to performClaim. */
-async function performUnclaim(client, channel, ticket) {
-  await db.unclaimTicket(ticket.channel_id);
-  if (!channel) return;
+/**
+ * Apply the private, claimed-ticket access policy:
+ * - ordinary staff roles lose channel visibility;
+ * - the assigned staff member receives an explicit member overwrite;
+ * - creator permissions are untouched.
+ */
+async function applyClaimPermissions(client, channel, ticket, staffId) {
+  const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(ticket), client.config)
+    .filter(id => channel.guild.roles.cache.has(id));
+  const ids = [...roleIds, staffId];
+  const snapshots = ids.map(id => captureOverwrite(channel, id));
 
-  updateChannelTopic(channel, ticket, { claimedBy: null }, client);
-  await refreshTicketMessage(channel, false, ticket, { claimedBy: null }, client);
+  try {
+    for (const roleId of roleIds) {
+      await channel.permissionOverwrites.edit(roleId, {
+        ViewChannel: false,
+        SendMessages: false,
+      });
+    }
+    await channel.permissionOverwrites.edit(staffId, {
+      ViewChannel: true,
+      SendMessages: true,
+      ReadMessageHistory: true,
+      AttachFiles: true,
+      EmbedLinks: true,
+    });
+  } catch (error) {
+    await restoreOverwrites(channel, snapshots);
+    throw new Error(`No se pudieron aplicar los permisos de reclamación: ${error.message}`);
+  }
+
+  return snapshots;
+}
+
+/** Restore staff visibility as read-only and remove the assignee exception. */
+async function applyUnclaimPermissions(client, channel, ticket) {
+  const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(ticket), client.config)
+    .filter(id => channel.guild.roles.cache.has(id));
+  const ids = [...roleIds, ticket.claimed_by].filter(Boolean);
+  const snapshots = ids.map(id => captureOverwrite(channel, id));
+
+  try {
+    for (const roleId of roleIds) {
+      await channel.permissionOverwrites.edit(roleId, {
+        ViewChannel: true,
+        SendMessages: false,
+        ReadMessageHistory: true,
+      });
+    }
+    if (ticket.claimed_by) {
+      await channel.permissionOverwrites.delete(ticket.claimed_by).catch(async error => {
+        // A missing overwrite is harmless; other failures must abort the release.
+        if (error?.code !== 100 or error?.code !== 10003) throw error;
+      });
+    }
+  } catch (error) {
+    await restoreOverwrites(channel, snapshots);
+    throw new Error(`No se pudieron restaurar los permisos del ticket: ${error.message}`);
+  }
+
+  return snapshots;
+}
+
+const claimingChannels = new Set();
+const unclaimingChannels = new Set();
+
+/**
+ * Claim a ticket only after Discord access has been restricted successfully.
+ * SQLite is updated last; any failure restores the previous channel overwrites.
+ */
+async function performClaim(client, channel, ticket, staffId) {
+  if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
+  if (claimingChannels.has(ticket.channel_id)) throw new Error('La reclamación ya está en curso.');
+  claimingChannels.add(ticket.channel_id);
+
+  let snapshots = [];
+  try {
+    const fresh = await db.getTicketByChannel(ticket.channel_id);
+    if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+    if (fresh.claimed_by) throw new Error('El ticket ya fue reclamado por otro miembro.');
+
+    snapshots = await applyClaimPermissions(client, channel, fresh, staffId);
+    try {
+      await db.claimTicket(ticket.channel_id, staffId);
+    } catch (error) {
+      await restoreOverwrites(channel, snapshots);
+      throw error;
+    }
+
+    const updated = { ...fresh, claimed_by: staffId };
+    updateChannelTopic(channel, updated, { claimedBy: staffId }, client);
+    await refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client);
+
+    const cfg = client.config.claimOption;
+    if (cfg?.categoryWhenClaimed) {
+      await channel.setParent(cfg.categoryWhenClaimed, { lockPermissions: false });
+    }
+    return updated;
+  } finally {
+    claimingChannels.delete(ticket.channel_id);
+  }
+}
+
+/** Release a claimed ticket, restoring the team to read-only access. */
+async function performUnclaim(client, channel, ticket) {
+  if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
+  if (unclaimingChannels.has(ticket.channel_id)) throw new Error('La liberación ya está en curso.');
+  unclaimingChannels.add(ticket.channel_id);
+
+  let snapshots = [];
+  try {
+    const fresh = await db.getTicketByChannel(ticket.channel_id);
+    if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+    if (!fresh.claimed_by) throw new Error('El ticket no está reclamado.');
+
+    snapshots = await applyUnclaimPermissions(client, channel, fresh);
+    try {
+      await db.unclaimTicket(ticket.channel_id);
+    } catch (error) {
+      await restoreOverwrites(channel, snapshots);
+      throw error;
+    }
+
+    const updated = { ...fresh, claimed_by: null };
+    updateChannelTopic(channel, updated, { claimedBy: null }, client);
+    await refreshTicketMessage(channel, false, updated, { claimedBy: null }, client);
+    return updated;
+  } finally {
+    unclaimingChannels.delete(ticket.channel_id);
+  }
 }
 
 module.exports = {

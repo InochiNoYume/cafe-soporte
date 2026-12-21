@@ -1,6 +1,5 @@
 const {
   SlashCommandBuilder,
-  PermissionFlagsBits,
   MessageFlags,
 } = require('discord.js');
 const { buildTicketPanel } = require('../utils/panel');
@@ -9,10 +8,12 @@ const { getPanelMessage, savePanelMessage } = require('../database');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('setup')
-    .setDescription('Send the ticket panel to the configured channel.')
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    .setDescription('[ADMIN] Publica o actualiza el panel de tickets en el canal configurado.'),
 
   async execute(client, interaction) {
+    if (!client.isAdminUser(interaction.user)) {
+      return interaction.reply({ content: '⛔ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
+    }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const channelId = client.config.openTicketChannelId;

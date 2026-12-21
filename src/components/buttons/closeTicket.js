@@ -62,6 +62,12 @@ module.exports = {
       flags: MessageFlags.Ephemeral,
     });
 
-    await performClose(client, channel, ticket, interaction.user, null);
+    try {
+      await performClose(client, channel, ticket, interaction.user, null);
+    } catch (error) {
+      client.logger.error(`[CloseButton] ${error.message}`);
+      await interaction.editReply({ content: `No se pudo cerrar el ticket: ${error.message}` })
+        .catch(() => null);
+    }
   },
 };

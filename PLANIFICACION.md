@@ -58,15 +58,43 @@ Antes de añadir variables nuevas, se debe comprobar si la configuración actual
 
 ### Datos que deben entregar los managers
 
-- Tipos definitivos de tickets y sus nombres.
-- Categoría de Discord de cada tipo.
-- IDs de roles autorizados para cada tipo.
-- IDs de administradores y supervisores.
-- Canal del panel y canal de logs.
-- Preguntas, textos de ayuda y respuestas requeridas de cada formulario.
-- Horario de atención, si se activan SLA y recordatorios.
-- Motivos y reglas de cierre, reapertura y bloqueo.
-- Archivos de imagen definitivos para panel, apertura y cierre.
+La implementación se preparará para recibir estos datos sin tener que reescribir el bot. Los IDs pueden entregarse después; no deben publicarse tokens ni secretos.
+
+| Dato | Qué necesitamos exactamente | Ejemplo de formato (ficticio) |
+|---|---|---|
+| Tipos de ticket | Nombre visible y propósito de cada categoría | Soporte general — dudas sobre el servidor |
+| Categoría Discord | ID de la categoría donde se crearán los canales | `123456789012345678` |
+| Equipo responsable | Uno o varios roles que pueden ver y atender ese tipo | `ID_ROL_SOPORTE` |
+| Moderadores especializados | Roles autorizados para ese tipo, si son distintos del equipo | `ID_ROL_MODERACION` |
+| Administradores | IDs de usuarios o rol con autoridad global dentro del bot | ID de usuario/rol |
+| Supervisores | IDs de usuarios o rol, y qué excepciones tienen | Ver todos / intervenir / solo auditar |
+| Panel de tickets | ID del canal donde se publica el panel | ID de canal |
+| Registros | ID del canal donde se publican los logs | ID de canal |
+| Formulario | Preguntas exactas, orden, obligatoria/opcional y tipo de respuesta | Respuesta corta / párrafo |
+| Bienvenida | Texto que verá el usuario al abrir cada tipo | Mensaje por categoría |
+| Cierre y reapertura | Quién puede ejecutar cada acción y si exige motivo | Responsable / supervisor |
+| Transferencias | Quién puede transferir y a qué equipos/miembros | Solo supervisores / staff |
+| Participantes | Quién puede añadir o retirar usuarios | Staff asignado |
+| Prioridades y bloqueo | Niveles disponibles y quién puede cambiarlos | Baja / normal / alta |
+| Horarios | Zona horaria, días y horario de atención, si se desea SLA | America/Santiago |
+| Banners | Archivo aprobado para panel, ticket abierto y ticket cerrado | Tres imágenes independientes |
+
+**Plantilla de categorías para completar con los managers:**
+
+| Tipo | Nombre visible | ID categoría | Roles staff (IDs) | Roles moderadores (IDs) | Preguntas |
+|---|---|---|---|---|---|
+| Tipo 1 | Pendiente | Pendiente | Pendiente | Pendiente | Pendiente |
+| Tipo 2 | Pendiente | Pendiente | Pendiente | Pendiente | Pendiente |
+| Tipo 3 | Pendiente | Pendiente | Pendiente | Pendiente | Pendiente |
+
+También deben responder estas decisiones de permisos:
+
+1. ¿Los supervisores pueden ver todos los tickets, incluso los reclamados?
+2. ¿Los supervisores pueden escribir/intervenir en cualquier ticket?
+3. ¿El administrador del bot tendrá acceso global aunque no tenga rol de staff del tipo?
+4. ¿Al reclamar, el responsable será el único staff ordinario con acceso, además del usuario creador?
+5. ¿Quién puede liberar, transferir, cerrar, reabrir y eliminar?
+6. ¿Un ticket transferido elimina el acceso del encargado anterior inmediatamente?
 
 No se inventarán IDs ni se publicarán valores de ejemplo como si fueran IDs reales.
 
@@ -158,17 +186,61 @@ El ticket debe presentar un mensaje principal ordenado con:
 
 Las respuestas deben mostrarse completas dentro de los límites de Discord. Si el contenido excede los límites de un embed o mensaje, dividirlo en partes ordenadas sin perder respuestas.
 
-### Acciones previstas
+### Menú desplegable único de gestión del staff
+
+El mensaje principal del ticket tendrá un selector de acciones (String Select Menu) para el equipo, en lugar de dejar la gestión repartida en varias filas de botones. El selector debe estar en el mismo mensaje del embed principal, debajo de la información y las respuestas, y antes del banner inferior cuando la estructura de Discord lo permita. Si Discord exige componentes en el mensaje fuera del embed, se mantendrá esa relación visual sin fingir que el menú forma parte del contenido del embed.
+
+El menú se actualizará según el estado y la asignación:
+
+**Ticket abierto y sin asignar**
+- Reclamar ticket.
+- Transferir/asignar a otro miembro autorizado (si se habilita esta acción sin reclamar).
+- Cambiar categoría/tipo.
+- Añadir o quitar participantes.
+- Cambiar prioridad.
+- Añadir nota interna.
+- Bloquear/desbloquear, si está habilitado.
+- Cerrar ticket.
+
+**Ticket abierto y asignado**
+- Mostrar el responsable actual en el embed.
+- Transferir responsable.
+- Liberar ticket (si el responsable o un supervisor autorizado puede hacerlo).
+- Cambiar categoría/tipo.
+- Añadir o quitar participantes.
+- Cambiar prioridad.
+- Añadir nota interna.
+- Bloquear/desbloquear, si está habilitado.
+- Cerrar ticket.
+
+**Ticket cerrado**
+- Reabrir ticket.
+- Eliminar ticket, siempre con confirmación y permiso explícito.
+
+Las opciones se filtrarán por permisos, pero cada interacción volverá a validar la autorización en el servidor. Ocultar una opción no es una medida de seguridad. Las acciones destructivas o que alteran el acceso requerirán confirmación cuando corresponda.
+
+### Acciones previstas y reutilización
 
 - Reclamar y liberar.
-- Transferir.
+- Transferir responsable.
 - Cerrar y reabrir.
+- Cambiar tipo/categoría.
 - Bloquear y desbloquear, si la implementación actual lo soporta.
 - Añadir y quitar participantes.
 - Cambiar prioridad.
 - Añadir notas internas.
 
-Las notas internas nunca deben confundirse con mensajes visibles para el usuario. Cada acción tendrá autorización comprobada y registro de auditoría.
+Antes de implementar una acción se reutilizará su componente/servicio actual si ya existe; no se duplicará la lógica en el nuevo menú. Las notas internas nunca deben confundirse con mensajes visibles para el usuario. Cada acción tendrá autorización comprobada, respuesta de error y registro de auditoría.
+
+### Límites de Discord y comportamiento del selector
+
+- Discord permite un máximo de 25 opciones por selector y 5 filas de componentes por mensaje.
+- El menú debe tener placeholder claro, etiquetas breves y descripciones útiles.
+- Si el conjunto de acciones supera el límite, agrupar acciones relacionadas en submenús o dividirlas por contexto; no eliminar funciones silenciosamente.
+- Evitar mostrar acciones incompatibles con el estado actual.
+- Tras una acción, editar el mensaje principal para refrescar responsable, estado y opciones.
+- Manejar interacciones caducadas, doble clic y cambios simultáneos de estado sin confirmar operaciones duplicadas.
+- El mensaje principal y sus componentes deben sobrevivir a reinicios; las interacciones deben recuperar el ticket desde SQLite y comprobar su estado actual.
 
 ## 8. Banners e identidad visual
 
@@ -221,7 +293,23 @@ Evitar pings repetidos o innecesarios.
 - Ejecutar la suite de pruebas inicial y registrar resultados.
 - Identificar riesgos de compatibilidad y puntos que requieren migración.
 
-### Fase 2 — Modelo de roles y permisos
+### Fase 2 — Permisos reales de reclamación y transferencia
+- Aplicar overwrites reales en Discord al reclamar.
+- Garantizar acceso de conversación al creador y responsable.
+- Mantener al resto del staff ordinario fuera del canal reclamado.
+- Aplicar las excepciones de supervisores/administradores confirmadas.
+- Actualizar permisos al liberar o transferir y revertir/abortar si falla la operación.
+- Registrar la operación solo después de completar la actualización de permisos.
+
+### Fase 3 — Menú desplegable de acciones
+- Sustituir la gestión dispersa por un selector contextual dentro del mensaje principal.
+- Reutilizar los handlers existentes de reclamar, liberar, mover, cerrar, reabrir y eliminar.
+- Integrar las demás acciones disponibles (participantes, prioridad, bloqueo y notas) sin duplicar lógica.
+- Mostrar solo acciones válidas para estado, responsable y permisos.
+- Refrescar embed y menú después de cada acción.
+- Probar límites de componentes, interacciones simultáneas y reinicios.
+
+### Fase 4 — Panel y formularios
 - Formalizar IDs y reglas de acceso.
 - Implementar separación por tipo.
 - Implementar modo sin reclamar: creador escribe, staff autorizado observa.
@@ -233,26 +321,26 @@ Evitar pings repetidos o innecesarios.
 - Personalizar preguntas y validaciones.
 - Confirmar publicación y actualización del panel.
 
-### Fase 4 — Embeds y banners
+### Fase 5 — Embeds y banners
 - Diseñar el embed principal completo.
 - Mostrar responsable y estado.
 - Renderizar todas las preguntas y respuestas.
 - Añadir banner al final según estado.
 - Revisar diseño en móvil y escritorio.
 
-### Fase 5 — Acciones y notificaciones
+### Fase 6 — Acciones y notificaciones
 - Verificar cada botón y menú.
 - Aplicar autorización en cada interacción.
 - Configurar menciones al usuario y al rol correcto.
 - Añadir mensajes de transferencia, cierre y reapertura.
 
-### Fase 6 — Registros y estabilidad
+### Fase 7 — Registros y estabilidad
 - Revisar transcripciones y logs.
 - Validar persistencia SQLite.
 - Validar migraciones y recuperación tras reinicio.
 - Mejorar mensajes de error y diagnóstico.
 
-### Fase 7 — Pruebas y despliegue
+### Fase 8 — Pruebas y despliegue
 - Ejecutar pruebas automatizadas y pruebas de integración en un servidor de prueba.
 - Verificar permisos con usuarios de cada equipo.
 - Comprobar arranque con Node.js 24 y `index.js`.

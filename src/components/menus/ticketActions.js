@@ -70,7 +70,7 @@ module.exports = {
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
-      await editParticipantAccess(client, channel, ticket, { SendMessages: !shouldLock });
+      await editParticipantAccess(client, channel, ticket, { SendMessages: !shouldLock }, { strict: true });
       if (shouldLock) await lockTicket(ticket.channel_id);
       else await unlockTicket(ticket.channel_id);
 

@@ -397,6 +397,10 @@ function refusalText(client, refusal) {
 // select-menu picks or modal submits would each pass the check.
 const openingUsers = new Set();
 
+function openingKey(guildId, userId) {
+  return `${guildId}:${userId}`;
+}
+
 /**
  * Open a ticket: checks eligibility, creates the channel and the DB row.
  *
@@ -409,11 +413,12 @@ async function openTicket(client, guild, user, ticketType, answers = []) {
     return { channel: null, refusal: { key: 'messages.unknownTicketType' } };
   }
 
-  if (openingUsers.has(user.id)) {
+  const lockKey = openingKey(guild.id, user.id);
+  if (openingUsers.has(lockKey)) {
     return { channel: null, refusal: { key: 'messages.ticketOpenInProgress' } };
   }
 
-  openingUsers.add(user.id);
+  openingUsers.add(lockKey);
   try {
     const member = guild.members.cache?.get(user.id)
       ?? await guild.members.fetch(user.id).catch(() => null);
@@ -425,7 +430,7 @@ async function openTicket(client, guild, user, ticketType, answers = []) {
     const channel = await createTicketChannel(client, guild, user, ticketType, answers);
     return { channel, refusal: null };
   } finally {
-    openingUsers.delete(user.id);
+    openingUsers.delete(lockKey);
   }
 }
 

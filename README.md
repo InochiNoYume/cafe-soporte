@@ -30,11 +30,12 @@ Bot de atención mediante tickets privados para Discord, basado en Discord.js v1
 1. Selecciona **Node.js 24** como runtime.
 2. Instala las dependencias con `npm install` si el panel no lo hace automáticamente.
 3. Copia las variables de `.env.example` a la sección **Environment**.
-4. Configura como mínimo `TOKEN`, `CLIENT_ID`, `GUILD_ID`, `TICKETS_CATEGORY_ID` y `OPEN_TICKET_CHANNEL_ID`.
-5. Añade los IDs de los roles de atención y revisa los tipos de ticket en `config/config.example.jsonc`.
-6. Inicia el proceso con `npm start`.
+4. Configura `TOKEN`, `CLIENT_ID`, `GUILD_ID`, `TICKETS_CATEGORY_ID` y `OPEN_TICKET_CHANNEL_ID`.
+5. Configura también `STAFF_ROLE_IDS` (o los roles por tipo), `LOGS_CHANNEL_ID` y `RATINGS_CHANNEL_ID`: registros y valoraciones están activados por defecto. Si todavía no tienes esos canales, puedes establecer `LOGS_ENABLED=false` y/o `RATING_ENABLED=false`.
+6. Revisa los tipos de ticket en `config/config.example.jsonc` y comprueba que los IDs configurados pertenezcan a tu servidor.
+7. Inicia el proceso con `npm start`.
 
-No publiques el token del bot ni claves privadas. Los IDs de Discord no son secretos.
+**Importante:** si falta un canal o rol requerido por una función activada, el bot mantiene bloqueadas las interacciones de tickets hasta que corrijas la configuración y reinicies. No publiques el token del bot ni claves privadas. Los IDs de Discord no son secretos.
 
 ## Configuración
 
@@ -51,7 +52,7 @@ SQLite se guarda localmente. Antes de usar el bot en producción, confirma que e
 
 ## Pruebas
 
-Ejecuta `npm test` para la suite automatizada. Las pruebas automatizadas no sustituyen las pruebas reales de permisos, roles, canales, mensajes directos y persistencia en un servidor de Discord.
+Ejecuta `npm run check:menus` para comprobar los handlers de menús y ejecutar toda la suite automatizada con límite de tiempo. También puedes ejecutar `npm test`. Las pruebas automatizadas no sustituyen las pruebas reales de permisos, roles, canales, mensajes directos y persistencia en un servidor de Discord.
 
 ## Licencia y atribución
 

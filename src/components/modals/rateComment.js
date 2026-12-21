@@ -31,7 +31,15 @@ module.exports = {
     const rawComment = interaction.fields.getTextInputValue('rate_comment')?.trim();
     const comment    = rawComment ? rawComment : null;
 
-    await addRating(ticketId, interaction.user.id, rating, comment);
+    try {
+      await addRating(ticketId, interaction.user.id, rating, comment);
+    } catch (error) {
+      client.logger.error(`[Rating] Could not save ticket #${ticketId}: ${error.message}`);
+      return interaction.reply({
+        content: 'No se pudo guardar tu valoración. Comprueba si ya fue registrada e inténtalo nuevamente.',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
 
     const label = client.t(`ratings.${rating}`);
 

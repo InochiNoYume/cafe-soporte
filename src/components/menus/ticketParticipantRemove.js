@@ -21,7 +21,9 @@ module.exports = {
     }
 
     try {
-      await interaction.channel.permissionOverwrites.delete(userId);
+      const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+      if (!channel) return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
+      await channel.permissionOverwrites.delete(userId);
       return interaction.reply({ content: `Se retiró el acceso de <@${userId}>.`, flags: MessageFlags.Ephemeral });
     } catch (error) {
       client.logger.error('[TicketParticipants/Remove] ', error);

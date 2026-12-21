@@ -115,10 +115,11 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
  * modal answers and a custom description.
  */
 function ticketAnswersEmbed(client, { ticketType, answers, count }) {
+  const answerValues = Array.isArray(answers) ? answers : [];
   const fields = (ticketType.questions ?? []).slice(0, 5)
     .map((question, index) => ({
       name: String(question.label).slice(0, 256),
-      value: String(answers[index] ?? '').slice(0, 1024),
+      value: String(answerValues[index] ?? '').slice(0, 1024),
       inline: false,
     }))
     .filter(field => field.value.length > 0);

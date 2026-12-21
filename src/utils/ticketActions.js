@@ -375,7 +375,8 @@ async function openTicket(client, guild, user, ticketType, answers = []) {
 
   openingUsers.add(user.id);
   try {
-    const member = await guild.members.fetch(user.id).catch(() => null);
+    const member = guild.members.cache.get(user.id)
+      ?? await guild.members.fetch(user.id).catch(() => null);
     if (!member) return { channel: null, refusal: null };
 
     const refusal = await getOpenRefusal(client, member, ticketType);
@@ -429,15 +430,25 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     },
   ];
 
-  // The configured owner receives a direct member overwrite so they can inspect
-  // and test every ticket even when their account has no staff role. Only add
-  // the overwrite if that account is actually a member of this guild.
-  const ownerMember = client.ownerUserId && client.ownerUserId !== user.id
-    ? await guild.members.fetch(client.ownerUserId).catch(() => null)
-    : null;
+  // Resolve privileged members in parallel, using the guild cache first.
+  // Serial REST member fetches made ticket creation latency grow linearly with
+  // the number of configured administrators.
+  const ownerId = client.ownerUserId && client.ownerUserId !== user.id ? client.ownerUserId : null;
+  const adminIds = [...new Set(client.adminUserIds ?? [])]
+    .filter(id => id !== user.id && id !== ownerId);
+  const [ownerMember, adminMembers] = await Promise.all([
+    ownerId
+      ? Promise.resolve(guild.members.cache.get(ownerId) ?? guild.members.fetch(ownerId).catch(() => null))
+      : Promise.resolve(null),
+    Promise.all(adminIds.map(id =>
+      Promise.resolve(guild.members.cache.get(id) ?? guild.members.fetch(id).catch(() => null))
+    )),
+  ]);
+
+  // The configured owner receives a direct member overwrite if present in this guild.
   if (ownerMember) {
     overwrites.push({
-      id: client.ownerUserId,
+      id: ownerId,
       type: OverwriteType.Member,
       allow: [
         PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages,
@@ -448,11 +459,9 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   }
 
   // Configured ADMIN users keep access even without a Discord staff role.
-  for (const adminId of client.adminUserIds ?? []) {
-    if (adminId === user.id || adminId === client.ownerUserId) continue;
-    const adminMember = await guild.members.fetch(adminId).catch(() => null);
+  for (const adminMember of adminMembers) {
     if (adminMember) {
-      overwrites.push({ id: adminId, type: OverwriteType.Member, allow: [
+      overwrites.push({ id: adminMember.id, type: OverwriteType.Member, allow: [
         PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages,
         PermissionFlagsBits.SendMessagesInThreads, PermissionFlagsBits.ReadMessageHistory,
         PermissionFlagsBits.AttachFiles, PermissionFlagsBits.EmbedLinks,
@@ -594,16 +603,17 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   if (cfg.userNotifications?.enabled) {
     const { buildNotifyButton } = require('../components/buttons/notifyToggle');
     const notifyRow = new ActionRowBuilder().addComponents(buildNotifyButton(false, client));
-    await channel.send({
+    void channel.send({
       embeds: [{
         description: client.t('embeds.notifyOptIn.description'),
         color: parseInt(String(client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B,
       }],
       components: [notifyRow],
-    }).catch(() => null);
+    }).catch(error => client.logger.warn(`[TicketNotify] Could not send opt-in control: ${error.message}`));
   }
 
-  await sendTicketBanner(channel, client, 'open').catch(error =>
+  // Banner is decorative and must not delay the ticket-created acknowledgement.
+  void sendTicketBanner(channel, client, 'open').catch(error =>
     client.logger.warn(`[TicketBanner] Could not send open banner: ${error.message}`)
   );
 

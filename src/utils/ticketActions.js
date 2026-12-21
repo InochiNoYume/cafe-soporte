@@ -285,6 +285,9 @@ async function getOpenRefusal(client, member, ticketType = null) {
   const cfg     = client.config;
   const guildId = member.guild.id;
 
+  // The configured owner must be able to exercise every ticket path while testing.
+  if (client.isOwner?.(member)) return null;
+
   if (await db.isBlacklisted(member.id, guildId)) return { key: 'messages.blacklisted' };
 
   if (hasAnyRole(member, cfg.rolesWhoCanNotCreateTickets)) return { key: 'messages.cannotCreateTickets' };
@@ -385,6 +388,20 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
       ],
     },
   ];
+
+  // The configured owner receives a direct member overwrite so they can inspect
+  // and test every ticket even when their account has no staff role.
+  if (client.ownerUserId && client.ownerUserId !== user.id) {
+    overwrites.push({
+      id: client.ownerUserId,
+      type: OverwriteType.Member,
+      allow: [
+        PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.SendMessagesInThreads, PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles, PermissionFlagsBits.EmbedLinks,
+      ],
+    });
+  }
 
   const staffRoles = (ticketType.staffRoles?.length > 0)
     ? ticketType.staffRoles
@@ -1473,7 +1490,7 @@ async function getStaffMemberOverwriteIds(client, channel, ticket) {
   const ids = [];
   for (const overwrite of channel.permissionOverwrites.cache.values()) {
     if (overwrite.type !== OverwriteType.Member) continue;
-    if ([ticket.creator_id, client.user.id].includes(overwrite.id)) continue;
+    if ([ticket.creator_id, client.user.id, client.ownerUserId].includes(overwrite.id)) continue;
     const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
     if (member && client.isStaff(member, type)) ids.push(overwrite.id);
   }
@@ -1524,6 +1541,16 @@ async function applyClaimPermissions(client, channel, ticket, staffId) {
         SendMessagesInThreads: false,
       });
     }
+    if (client.ownerUserId && client.ownerUserId !== staffId) {
+      await channel.permissionOverwrites.edit(client.ownerUserId, {
+        ViewChannel: true,
+        SendMessages: true,
+        SendMessagesInThreads: true,
+        ReadMessageHistory: true,
+        AttachFiles: true,
+        EmbedLinks: true,
+      });
+    }
     await channel.permissionOverwrites.edit(staffId, {
       ViewChannel: true,
       SendMessages: true,
@@ -1565,6 +1592,16 @@ async function applyUnclaimPermissions(client, channel, ticket) {
     if (ticket.claimed_by && ticket.claimed_by !== ticket.creator_id &&
         channel.permissionOverwrites.cache.has(ticket.claimed_by)) {
       await channel.permissionOverwrites.delete(ticket.claimed_by);
+    }
+    if (client.ownerUserId && client.ownerUserId !== ticket.creator_id) {
+      await channel.permissionOverwrites.edit(client.ownerUserId, {
+        ViewChannel: true,
+        SendMessages: true,
+        SendMessagesInThreads: true,
+        ReadMessageHistory: true,
+        AttachFiles: true,
+        EmbedLinks: true,
+      });
     }
   } catch (error) {
     await restoreOverwrites(channel, snapshots);

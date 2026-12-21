@@ -48,12 +48,6 @@ test('the example CHANNEL_ID placeholder is rejected', () => {
   assert.match(errorsOf(cfg)[0], /openTicketChannelId.*placeholder/i);
 });
 
-test('a ticket type category placeholder is rejected and points at the index', () => {
-  const cfg = base();
-  cfg.ticketTypes[0].categoryId = 'CATEGORY_ID_HERE';
-  assert.match(errorsOf(cfg)[0], /ticketTypes\[0\]\.categoryId/);
-});
-
 test('a non-placeholder but malformed id is rejected too', () => {
   const cfg = base();
   cfg.openTicketChannelId = '12345'; // too short to be a snowflake

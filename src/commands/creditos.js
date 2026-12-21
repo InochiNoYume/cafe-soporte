@@ -3,13 +3,9 @@ const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js'
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('creditos')
-    .setDescription('[OWNERBOT] Muestra los créditos y la información de la plataforma.'),
+    .setDescription('Muestra los créditos y la información de la plataforma.'),
 
   async execute(client, interaction) {
-    if (!client.isOwner(interaction.user)) {
-      return interaction.reply({ content: '◇ Este comando es exclusivo de OWNERBOT.', flags: MessageFlags.Ephemeral });
-    }
-
     const embed = new EmbedBuilder()
       .setColor(client.config.mainColor || 0xB86B2B)
       .setAuthor({ name: 'CAFÉ SOPORTE · INFORMACIÓN' })

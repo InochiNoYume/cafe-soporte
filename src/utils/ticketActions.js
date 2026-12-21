@@ -312,9 +312,10 @@ async function removeStandaloneTicketBanners(channel, client) {
 
 // ─── Opening Message Refresh ──────────────────────────────────────────────────
 
-async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, client) {
+async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, client, knownOpeningMessage = null) {
   try {
-    const openingMsg = await findTicketMainMessage(channel, client);
+    // Reuse the component message so claim/release never scans ticket history.
+    const openingMsg = knownOpeningMessage ?? await findTicketMainMessage(channel, client);
 
     if (!openingMsg) {
       client.logger.warn('[refreshTicketMessage] Opening message not found.');
@@ -2167,23 +2168,18 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
   return updated;
 }
 
-const claimingChannels = new Set();
-const unclaimingChannels = new Set();
-
 /**
  * Claim a ticket only after Discord access has been restricted successfully.
  * SQLite is updated last; any failure restores the previous channel overwrites.
  */
-async function performClaim(client, channel, ticket, staffId) {
+async function performClaim(client, channel, ticket, staffId, mainMessage = null) {
   return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'claim', () =>
-    performClaimUnlocked(client, channel, ticket, staffId)
+    performClaimUnlocked(client, channel, ticket, staffId, mainMessage)
   );
 }
 
-async function performClaimUnlocked(client, channel, ticket, staffId) {
+async function performClaimUnlocked(client, channel, ticket, staffId, mainMessage = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
-  if (claimingChannels.has(ticket.channel_id)) throw new Error('La reclamación ya está en curso.');
-  claimingChannels.add(ticket.channel_id);
 
   let snapshots = [];
   try {
@@ -2196,7 +2192,9 @@ async function performClaimUnlocked(client, channel, ticket, staffId) {
       throw new Error(client.t('messages.onlyStaff'));
     }
 
+    const permissionStartedAt = Date.now();
     snapshots = await applyClaimPermissions(client, channel, fresh, staffId);
+    client.logger?.info?.(`[Claim] Permisos actualizados para #${fresh.id} en ${Date.now() - permissionStartedAt} ms.`);
     try {
       await db.claimTicket(ticket.channel_id, staffId);
     } catch (error) {
@@ -2205,26 +2203,29 @@ async function performClaimUnlocked(client, channel, ticket, staffId) {
     }
 
     const updated = { ...fresh, claimed_by: staffId };
-    await updateChannelTopic(channel, updated, { claimedBy: staffId }, client);
-    await refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client);
-
+    // Permission and database changes are committed. Presentation is best-effort
+    // and must not hold the interaction or ticket guard open.
+    void Promise.allSettled([
+      updateChannelTopic(channel, updated, { claimedBy: staffId }, client),
+      refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage),
+    ]).then(results => {
+      for (const result of results) if (result.status === 'rejected') {
+        client.logger?.warn?.(`[Claim] Presentación pendiente: ${result.reason?.message ?? result.reason}`);
+      }
+    });
     return updated;
-  } finally {
-    claimingChannels.delete(ticket.channel_id);
   }
 }
 
 /** Release a claimed ticket, restoring the team to read-only access. */
-async function performUnclaim(client, channel, ticket, actorId = null) {
+async function performUnclaim(client, channel, ticket, actorId = null, mainMessage = null) {
   return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'unclaim', () =>
-    performUnclaimUnlocked(client, channel, ticket, actorId)
+    performUnclaimUnlocked(client, channel, ticket, actorId, mainMessage)
   );
 }
 
-async function performUnclaimUnlocked(client, channel, ticket, actorId = null) {
+async function performUnclaimUnlocked(client, channel, ticket, actorId = null, mainMessage = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
-  if (unclaimingChannels.has(ticket.channel_id)) throw new Error('La liberación ya está en curso.');
-  unclaimingChannels.add(ticket.channel_id);
 
   let snapshots = [];
   try {
@@ -2239,7 +2240,9 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null) {
       }
     }
 
+    const permissionStartedAt = Date.now();
     snapshots = await applyUnclaimPermissions(client, channel, fresh);
+    client.logger?.info?.(`[Unclaim] Permisos restaurados para #${fresh.id} en ${Date.now() - permissionStartedAt} ms.`);
     try {
       await db.unclaimTicket(ticket.channel_id);
     } catch (error) {
@@ -2248,11 +2251,17 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null) {
     }
 
     const updated = { ...fresh, claimed_by: null };
-    await updateChannelTopic(channel, updated, { claimedBy: null }, client);
-    await refreshTicketMessage(channel, false, updated, { claimedBy: null }, client);
+    // Do not wait for cosmetic topic/embed updates after the release is committed.
+    // Use the select-menu's own message rather than paginating channel history.
+    void Promise.allSettled([
+      updateChannelTopic(channel, updated, { claimedBy: null }, client),
+      refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage),
+    ]).then(results => {
+      for (const result of results) if (result.status === 'rejected') {
+        client.logger?.warn?.(`[Unclaim] Presentación pendiente: ${result.reason?.message ?? result.reason}`);
+      }
+    });
     return updated;
-  } finally {
-    unclaimingChannels.delete(ticket.channel_id);
   }
 }
 

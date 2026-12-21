@@ -161,6 +161,18 @@ function applyEnvironmentOverrides(config, env = process.env) {
     }
   }
 
+  const ratingSystem = config.ratingSystem || (config.ratingSystem = {});
+  const ratingBooleanEnv = [
+    ['RATING_ENABLED', 'enabled'],
+    ['RATING_DM_USER', 'dmUser'],
+  ];
+  for (const [key, property] of ratingBooleanEnv) {
+    if (env[key] === undefined || String(env[key]).trim() === '') continue;
+    const value = String(env[key]).trim().toLowerCase();
+    if (!['true', 'false'].includes(value)) throw new Error(`${key} debe ser true o false.`);
+    ratingSystem[property] = value === 'true';
+  }
+
   const lists = [
     ['STAFF_ROLE_IDS', config, 'rolesWhoHaveAccessToTheTickets'],
     ['BLOCKED_CREATOR_ROLE_IDS', config, 'rolesWhoCanNotCreateTickets'],
@@ -206,6 +218,8 @@ function applyEnvironmentOverrides(config, env = process.env) {
     ['CAFE_COLOR_TICKET_CLOSED_DM', embedColors, 'ticketClosedDM'],
     ['CAFE_COLOR_TICKET_LOG', embedColors, 'ticketLog'],
     ['CAFE_COLOR_RATING_REQUEST', embedColors, 'ratingRequest'],
+    ['CAFE_COLOR_RATING_RECEIVED', embedColors, 'ratingReceived'],
+    ['CAFE_COLOR_RATING_POST', embedColors, 'ratingPost'],
     ['CAFE_COLOR_STATS', embedColors, 'stats'],
     ['CAFE_COLOR_USER_STATS', embedColors, 'userStats'],
     ['CAFE_COLOR_UPDATE_AVAILABLE', embedColors, 'updateAvailable'],

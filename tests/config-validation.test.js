@@ -18,6 +18,7 @@ const ID = '123456789012345678'; // a valid 18-digit snowflake
 const base = () => ({
   mainColor: '#5eb131',
   openTicketChannelId: ID,
+  ticketCategoryId: ID,
   rolesWhoHaveAccessToTheTickets: [ID],
   closeOption: {},
   ticketTypes: [{ codeName: 'support', name: 'Support', categoryId: ID }],

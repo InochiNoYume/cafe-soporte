@@ -45,3 +45,32 @@ test('a failed operation releases its ticket lock', async () => {
     'released',
   );
 });
+
+
+test('a queued action times out with a clear error and never runs later', async () => {
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const events = [];
+  const first = withTicketActionLock('ticket-timeout', 'slow', async () => {
+    events.push('first:start');
+    await pending;
+    events.push('first:end');
+  });
+  await new Promise(resolve => setImmediate(resolve));
+
+  await assert.rejects(
+    withTicketActionLock('ticket-timeout', 'queued', async () => {
+      events.push('queued:ran');
+    }, { queueTimeoutMs: 10 }),
+    /esperó demasiado/,
+  );
+
+  release();
+  await first;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['first:start', 'first:end']);
+  assert.equal(
+    await withTicketActionLock('ticket-timeout', 'retry', async () => 'available'),
+    'available',
+  );
+});

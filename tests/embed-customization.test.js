@@ -36,15 +36,25 @@ test('default panel distinguishes the Café Soporte bot from Cafetería Humilde 
   assert.match(embed.footer.text, /CAFETERÍA HUMILDE/);
 });
 
-test('Spanish and English locale strings contain no emoji pictographs', () => {
+test('all bot source and locale strings avoid emoji pictographs', () => {
+  const emojiPattern = /\\p{Extended_Pictographic}/u;
+  const srcDir = path.join(__dirname, '..', 'src');
   const localeDir = path.join(__dirname, '..', 'locales');
-  for (const file of fs.readdirSync(localeDir).filter(name => name.endsWith('.json'))) {
-    const source = fs.readFileSync(path.join(localeDir, file), 'utf8');
-    assert.doesNotMatch(source, /\\p{Extended_Pictographic}/u, `${file} must use typographic symbols instead of emoji`);
+  const collectFiles = directory => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const fullPath = path.join(directory, entry.name);
+    return entry.isDirectory() ? collectFiles(fullPath) : [fullPath];
+  });
+  const files = [
+    ...collectFiles(srcDir).filter(file => /\\.(?:js|jsx|json)$/.test(file)),
+    ...fs.readdirSync(localeDir).filter(file => file.endsWith('.json')).map(file => path.join(localeDir, file)),
+  ];
+  for (const file of files) {
+    const source = fs.readFileSync(file, 'utf8');
+    assert.doesNotMatch(source, emojiPattern, `${path.relative(path.join(__dirname, '..'), file)} must use typographic symbols instead of emoji`);
   }
 });
 
-test('ticket panel and controls use no emoji decorations', () => {
+test('ticket panel and controls do not attach emoji decorations', () => {
   const files = [
     '../src/utils/panel.js',
     '../src/utils/typeOption.js',
@@ -54,7 +64,7 @@ test('ticket panel and controls use no emoji decorations', () => {
   ];
   for (const file of files) {
     const source = fs.readFileSync(path.join(__dirname, file), 'utf8');
-    assert.doesNotMatch(source, /\\p{Extended_Pictographic}/u, `${file} must not contain emoji decorations`);
+    assert.doesNotMatch(source, /\\.setEmoji\\s*\\(/, `${file} must not attach emoji decorations`);
   }
 });
 

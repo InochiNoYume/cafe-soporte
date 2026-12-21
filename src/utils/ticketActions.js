@@ -700,7 +700,9 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 // staff releases a ticket and immediately submits the close-reason modal.
 const ticketActionLocks = new Map();
 
-async function withTicketActionLock(channelId, action, operation, { queueTimeoutMs = 12_000 } = {}) {
+const DEFAULT_TICKET_ACTION_QUEUE_TIMEOUT_MS = 14 * 60 * 1000;
+
+async function withTicketActionLock(channelId, action, operation, { queueTimeoutMs = DEFAULT_TICKET_ACTION_QUEUE_TIMEOUT_MS } = {}) {
   if (!channelId) throw new Error('No se pudo identificar el ticket para esta operación.');
 
   const previous = ticketActionLocks.get(channelId);
@@ -911,39 +913,58 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
 
   // 4. Update the persistent summary in place so questions and answers remain visible.
   const deleteRow = buildClosedButtons(client);
+  const closedBanner = buildTicketBanner(client, 'closed');
+  const bannerMarker = 'Café Soporte • Banner ticket:';
   if (mainTicketMessage) {
     const previousEmbed = mainTicketMessage.embeds[0];
     const fields = (previousEmbed.fields ?? []).filter(field =>
-      !['Estado', 'Motivo de cierre', 'Cerrado por'].includes(field.name)
+      !['ESTADO', 'Estado', 'estado', 'Motivo de cierre', 'MOTIVO DE CIERRE',
+        'Cerrado por', 'CERRADO POR', 'RESPONSABLE', 'Responsable', 'ENCARGADO',
+        'Encargado', 'ASSIGNEE', 'Tipo'].includes(field.name)
     );
-    fields.push({ name: 'Estado', value: 'Cerrado', inline: true });
-    fields.push({ name: 'Cerrado por', value: `<@${closer.id}>`, inline: true });
+    fields.push({ name: 'RESPONSABLE', value: ticket.claimed_by ? `<@${ticket.claimed_by}>` : 'Sin asignar', inline: true });
+    fields.push({ name: 'ESTADO', value: 'CERRADO', inline: true });
+    fields.push({ name: 'CERRADO POR', value: `<@${closer.id}>`, inline: true });
     fields.push({
-      name: 'Motivo de cierre',
+      name: 'MOTIVO DE CIERRE',
       value: String(reason || client.t('messages.noReasonGiven')).slice(0, 1024),
       inline: false,
     });
     const closedEmbed = EmbedBuilder.from(previousEmbed)
       .setTitle(client.t('embeds.ticketClosed.title'))
-       .setColor(parseInt(String(client.config.embedColors?.ticketClosed ?? '#6E473B').replace('#', ''), 16) || 0x6E473B)
+      .setColor(parseInt(String(client.config.embedColors?.ticketClosed ?? '#6E473B').replace('#', ''), 16) || 0x6E473B)
       .setFields(fields);
-    const preservedEmbeds = mainTicketMessage.embeds.slice(1).map(embed => EmbedBuilder.from(embed));
-    await mainTicketMessage.edit({ embeds: [closedEmbed, ...preservedEmbeds], components: [deleteRow] }).catch(async error => {
+    // Replace the old open-state banner in-place instead of posting a second banner.
+    const preservedEmbeds = mainTicketMessage.embeds.slice(1)
+      .filter(embed => !embed.footer?.text?.startsWith(bannerMarker))
+      .map(embed => EmbedBuilder.from(embed));
+    if (closedBanner) preservedEmbeds.push(closedBanner.embed);
+    const editPayload = {
+      embeds: [closedEmbed, ...preservedEmbeds],
+      components: [deleteRow],
+      attachments: [],
+      ...(closedBanner?.files.length ? { files: closedBanner.files } : {}),
+    };
+    try {
+      await mainTicketMessage.edit(editPayload);
+    } catch (error) {
       client.logger.error(`[performClose] Could not update the ticket summary: ${error.message}`);
       await channel.send({
-        embeds: [ticketClosedEmbed(client, { closer, reason }), ...preservedEmbeds],
+        embeds: [closedEmbed, ...preservedEmbeds],
         components: [deleteRow],
+        ...(closedBanner?.files.length ? { files: closedBanner.files } : {}),
       });
-    });
+    }
   } else {
     await channel.send({
-      embeds: [ticketClosedEmbed(client, { closer, reason })],
+      embeds: [
+        ticketClosedEmbed(client, { closer, reason }),
+        ...(closedBanner ? [closedBanner.embed] : []),
+      ],
       components: [deleteRow],
+      ...(closedBanner?.files.length ? { files: closedBanner.files } : {}),
     });
   }
-  await sendTicketBanner(channel, client, 'closed').catch(error =>
-    client.logger.warn(`[TicketBanner] Could not send closed banner: ${error.message}`)
-  );
 
   const duration = updatedTicket.closed_at - updatedTicket.created_at;
 
@@ -2109,4 +2130,5 @@ module.exports = {
   reconcileClosedTicketAccess,
   performTransfer,
   withTicketActionLock,
+  DEFAULT_TICKET_ACTION_QUEUE_TIMEOUT_MS,
 };

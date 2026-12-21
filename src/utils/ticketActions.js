@@ -887,16 +887,23 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     // persistent copies (stored on the transcript host, or embedded images
     // without a key) instead of the Discord CDN URLs, which are signed and
     // expire after ~24h.
-    const transcriptData = await transcriptAttachments(channel, client);
+    let transcriptMessages = null;
+    try {
+      transcriptMessages = await fetchAllMessages(channel);
+    } catch (error) {
+      client.logger.error('[performClose] Could not fetch transcript history:', error);
+    }
+    const transcriptData = await transcriptAttachments(channel, client, transcriptMessages);
     attachmentsForUpload = transcriptData.attachments;
     fallbackAttachmentUrls = transcriptData.fallbackAttachmentUrls;
 
     try {
-      transcriptHtml = await generateTranscript(channel, ticket, channel.guild.name, client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang, client.config.mainColor);
+      transcriptHtml = await generateTranscript(channel, ticket, channel.guild.name, client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang, client.config.mainColor, transcriptMessages);
       if (transcriptHtml && isMskConfigured()) {
         transcriptFallbackHtml = await generateTranscript(
           channel, ticket, channel.guild.name, client.config.transcriptDesign,
           fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
+          transcriptMessages,
         );
       } else {
         transcriptFallbackHtml = transcriptHtml;
@@ -1474,6 +1481,18 @@ function resolveAttachmentBudget(client) {
   return cap;
 }
 
+async function getTranscriptAttachmentBuffer(attachment, downloadCache) {
+  const key = String(attachment.id);
+  if (downloadCache.has(key)) return downloadCache.get(key);
+  const pending = (async () => {
+    const response = await fetch(attachment.url, { signal: AbortSignal.timeout(8_000) });
+    if (!response.ok) return null;
+    return Buffer.from(await response.arrayBuffer());
+  })();
+  downloadCache.set(key, pending);
+  return pending;
+}
+
 /**
  * Collect all attachments from the channel messages.
  * These are sent to the MSK API so premium users can download them from the
@@ -1483,7 +1502,7 @@ function resolveAttachmentBudget(client) {
  * @param {object} client
  * @returns {Promise<Array<{id: string, discordId: string, ext: string, name: string, data: Buffer, mimeType: string}>>}
  */
-async function collectAttachments(channel, client) {
+async function collectAttachments(channel, client, providedMessages = null, downloadCache = new Map()) {
   if (!isMskConfigured()) return [];
 
   const budget = resolveAttachmentBudget(client);
@@ -1494,7 +1513,7 @@ async function collectAttachments(channel, client) {
   try {
     const attachments = [];
     let totalBytes = 0;
-    const messages = await fetchAllMessages(channel);
+    const messages = providedMessages ?? await fetchAllMessages(channel);
 
       for (const msg of messages) {
         for (const att of msg.attachments.values()) {
@@ -1513,9 +1532,8 @@ async function collectAttachments(channel, client) {
             continue;
           }
           try {
-            const res    = await fetch(att.url, { signal: AbortSignal.timeout(8_000) });
-            if (!res.ok) continue;
-            const buffer = Buffer.from(await res.arrayBuffer());
+            const buffer = await getTranscriptAttachmentBuffer(att, downloadCache);
+            if (!buffer) continue;
             totalBytes  += buffer.length;
             attachments.push({
               id:        randomUUID(),
@@ -1550,10 +1568,10 @@ const INLINE_ATTACHMENT_BUDGET_BYTES = 5 * 1024 * 1024;
  * until the budget is used up. Images past the budget keep their CDN link.
  * @returns {Promise<Map<string, string>>}
  */
-async function collectInlineImages(channel, client) {
+async function collectInlineImages(channel, client, providedMessages = null, downloadCache = new Map()) {
   const inlineFiles = new Map();
   try {
-    const messages = await fetchAllMessages(channel);
+    const messages = providedMessages ?? await fetchAllMessages(channel);
 
     let totalBytes = 0;
     for (const msg of messages) {
@@ -1566,9 +1584,8 @@ async function collectInlineImages(channel, client) {
           continue;
         }
         try {
-          const res = await fetch(att.url, { signal: AbortSignal.timeout(8_000) });
-          if (!res.ok) continue;
-          const buffer = Buffer.from(await res.arrayBuffer());
+          const buffer = await getTranscriptAttachmentBuffer(att, downloadCache);
+          if (!buffer) continue;
           if (totalBytes + buffer.length > INLINE_ATTACHMENT_BUDGET_BYTES) continue;
           totalBytes += buffer.length;
           const type = (att.contentType ?? 'application/octet-stream').split(';')[0].trim().toLowerCase();
@@ -1588,12 +1605,15 @@ async function collectInlineImages(channel, client) {
  * Attachments for a transcript and the URL each one is shown with: the stored
  * copy on the transcript host with an API key, an embedded image without one.
  */
-async function transcriptAttachments(channel, client) {
-  const fallbackAttachmentUrls = await collectInlineImages(channel, client);
+async function transcriptAttachments(channel, client, messages = null) {
+  // Both transcript variants share one history snapshot and one attachment
+  // download cache. This avoids fetching every message and file twice on close.
+  const downloadCache = new Map();
+  const fallbackAttachmentUrls = await collectInlineImages(channel, client, messages, downloadCache);
   if (!isMskConfigured()) {
     return { attachments: [], attachmentUrls: fallbackAttachmentUrls, fallbackAttachmentUrls };
   }
-  const attachments = await collectAttachments(channel, client);
+  const attachments = await collectAttachments(channel, client, messages, downloadCache);
   // Hosted transcripts use permanent relative paths for uploaded files. Keep a
   // separate embedded map so an upload failure never ships broken relative links.
   const attachmentUrls = new Map(fallbackAttachmentUrls);
@@ -1638,18 +1658,25 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
   let attachmentsForUpload = [];
   let fallbackAttachmentUrls = new Map();
   try {
-    const transcriptData = await transcriptAttachments(channel, client);
+    let transcriptMessages = null;
+    try {
+      transcriptMessages = await fetchAllMessages(channel);
+    } catch (error) {
+      client.logger.error('[Delete] Could not fetch final transcript history:', error);
+    }
+    const transcriptData = await transcriptAttachments(channel, client, transcriptMessages);
     attachmentsForUpload = transcriptData.attachments;
     fallbackAttachmentUrls = transcriptData.fallbackAttachmentUrls;
     transcriptHtml = await generateTranscript(
       channel, ticket, channel.guild.name,
       client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang,
-      client.config.mainColor,
+      client.config.mainColor, transcriptMessages,
     );
     transcriptFallbackHtml = isMskConfigured()
       ? await generateTranscript(
           channel, ticket, channel.guild.name, client.config.transcriptDesign,
           fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
+          transcriptMessages,
         )
       : transcriptHtml;
   } catch (err) {

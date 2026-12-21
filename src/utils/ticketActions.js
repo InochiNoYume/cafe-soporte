@@ -1708,6 +1708,7 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
         transcriptHtml = await generateTranscript(
           channel, ticket, channel.guild.name, client.config.transcriptDesign,
           fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
+          transcriptMessages, transcriptSharedData,
         ).catch(err => {
           client.logger.error('[Delete] Could not build standalone transcript fallback:', err);
           return transcriptHtml;

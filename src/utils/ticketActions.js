@@ -1694,6 +1694,15 @@ async function grantSupervisorRoleAccess(client, channel) {
   }
 }
 
+async function reconcileClosedTicketAccess(client, channel, ticket) {
+  if (!channel || !ticket || ticket.status !== 'closed') return false;
+  const supervisorMemberIds = await getSupervisorMemberIds(client, channel);
+  const privilegedMemberIds = await getPrivilegedMemberIds(client, channel.guild, [ticket.creator_id]);
+  await grantSupervisorRoleAccess(client, channel);
+  await grantPrivilegedMemberAccess(channel, [...supervisorMemberIds, ...privilegedMemberIds]);
+  return true;
+}
+
 async function grantPrivilegedMemberAccess(channel, ids) {
   for (const id of ids) {
     await channel.permissionOverwrites.edit(id, {
@@ -1996,6 +2005,7 @@ module.exports = {
   getEffectiveStaffRoles,
   applyClaimPermissions,
   applyUnclaimPermissions,
+  reconcileClosedTicketAccess,
   performTransfer,
   withTicketActionLock,
 };

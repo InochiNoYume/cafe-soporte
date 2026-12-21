@@ -30,6 +30,24 @@ El tipo elegido se distingue en el nombre del canal. La plantilla predeterminada
 
 Los IDs se copian desde Discord con Developer Mode activado. Los roles múltiples se separan con comas.
 
+## Identidad visual Café Soporte
+
+La paleta oficial usa crema, miel, ámbar, cobre, café, verdes oliva/bosque y tonos oscuros. Los valores hexadecimales completos son:
+
+- Claros y acentos: `#FFF7E6`, `#F7D08A`, `#F2B857`, `#E89B42`, `#E09A48`, `#B86B2B`.
+- Cafés y verdes: `#6E473B`, `#5C3824`, `#586E38`, `#3B4D2B`, `#3B2216`.
+- Oscuros: `#35343B`, `#2C2645`, `#232227`, `#1A2238`, `#121115`.
+
+Los embeds usan esta distribución predeterminada: cobre para panel y apertura, café para cierre, verde oliva para reapertura, ámbar para registros, miel para valoraciones, verde bosque para estadísticas y ciruela para estadísticas individuales. Los banners son imágenes independientes; no se generan automáticamente a partir de estos colores.
+
+Puedes personalizar cada color desde X Systems → Environment, sin editar archivos:
+
+- `CAFE_COLOR_MAIN`, `CAFE_COLOR_PANEL`, `CAFE_COLOR_TICKET_OPENED`.
+- `CAFE_COLOR_TICKET_CLOSED`, `CAFE_COLOR_TICKET_REOPENED`, `CAFE_COLOR_TICKET_CLOSED_DM`.
+- `CAFE_COLOR_TICKET_LOG`, `CAFE_COLOR_RATING_REQUEST`, `CAFE_COLOR_STATS`, `CAFE_COLOR_USER_STATS`, `CAFE_COLOR_UPDATE_AVAILABLE`.
+
+Déjalas vacías para conservar la paleta oficial. Los valores personalizados deben ser hexadecimales, por ejemplo `#B86B2B`. Reinicia el bot después de cambiarlos.
+
 ## Presencia del bot por ENV
 
 Puedes configurar la presencia sin editar archivos:

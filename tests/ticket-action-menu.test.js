@@ -46,3 +46,20 @@ test('closed ticket menu only offers configured reopen and delete actions', () =
   const menu = values(buildClosedButtons(client()));
   assert.deepEqual(menu, ['reopen', 'delete']);
 });
+
+test('non-staff users can only use close/reopen when explicitly configured', () => {
+  const { canUseTicketAction } = require('../src/components/menus/ticketActions');
+  const client = {
+    config: {
+      closeOption: { whoCanCloseTicket: 'EVERYONE' },
+      reopenOption: { whoCanReopen: 'STAFFONLY' },
+    },
+  };
+  assert.equal(canUseTicketAction(client, { status: 'open' }, 'close', false), true);
+  assert.equal(canUseTicketAction(client, { status: 'open' }, 'claim', false), false);
+  assert.equal(canUseTicketAction(client, { status: 'closed' }, 'reopen', false), false);
+  client.config.reopenOption.whoCanReopen = 'EVERYONE';
+  assert.equal(canUseTicketAction(client, { status: 'closed' }, 'reopen', false), true);
+  assert.equal(canUseTicketAction(client, { status: 'open' }, 'reopen', false), false);
+  assert.equal(canUseTicketAction(client, { status: 'open' }, 'close', true), true);
+});

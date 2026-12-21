@@ -9,24 +9,18 @@ module.exports = {
   customId: 'tb_claim',
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    }
+    // Acknowledge before database or Discord API work to minimize perceived latency.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
-    if (ticket.status !== 'open') {
-      return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
-    }
+    if (ticket.status !== 'open') return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
     if (ticket.claimed_by) {
-      return interaction.reply({
-        content: client.t('messages.ticketAlreadyClaimed', { user: `<@${ticket.claimed_by}>` }),
-        flags: MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.ticketAlreadyClaimed', { user: `<@${ticket.claimed_by}>` }));
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
 

@@ -34,8 +34,8 @@ test('panel attribution is a separate embed and preserves both required MSK link
   const embed = panelAttributionEmbed(client()).toJSON();
   assert.equal(embed.title, 'Motor de tickets');
   assert.match(embed.description, /MSK Ticket Bot by MSK Scripts/);
-  assert.ok(embed.fields[0].value.includes('https://github.com/MSK-Scripts/discord_ticketbot'));
-  assert.ok(embed.fields[1].value.includes('https://www.msk-scripts.de/ticketbot'));
+  assert.match(embed.fields[0].value, /\]\(https:\/\/github\.com\/MSK-Scripts\/discord_ticketbot\)/);
+  assert.match(embed.fields[1].value, /\]\(https:\/\/www\.msk-scripts\.de\/ticketbot\)/);
 });
 
 test('default panel distinguishes the Café Soporte bot from Cafetería Humilde server', () => {

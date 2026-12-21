@@ -110,9 +110,7 @@ class TicketClient extends Client {
     this.db     = null;
     this.locale = null;
 
-    /** @type {string[]} Config fields still to be filled in. Non-empty means the
-     *  bot is up but the ticket flow is closed — see start() and
-     *  events/interactionCreate.js. */
+    /** @type {string[]} Environment settings still required before tickets can open. */
     this.configPending = [];
 
     // An 'error' event without a listener is thrown by EventEmitter and would
@@ -147,19 +145,13 @@ class TicketClient extends Client {
       process.exit(1);
     }
 
-    // An unfinished config is not a reason to refuse the boot. The bot comes up,
-    // the dashboard becomes reachable, and the operator fills in the ids there —
-    // for a hosted install that is the ONLY repair path, because the editor is
-    // part of the very dashboard a dead bot would not be serving.
-    //
-    // What it is a reason for: keeping the ticket flow shut until it is done.
-    // interactionCreate reads this list and answers instead of letting an
-    // interaction reach discord.js with a placeholder in its hands.
+    // Missing Discord IDs do not prevent the bot from connecting, but ticket
+    // interactions remain gated until the operator supplies valid env values.
     this.configPending = pending;
     if (pending.length > 0) {
       this.logger.warn('Configuration is not finished yet — the ticket flow stays closed:');
       pending.forEach(e => this.logger.warn(`  - ${e}`));
-      this.logger.warn('Open the dashboard and fill these in, the bot restarts itself afterwards.');
+      this.logger.warn('Configura las variables de entorno indicadas y reinicia el bot.');
     }
 
     // Tell the supervisor, which is what /api/bot/status reports and therefore

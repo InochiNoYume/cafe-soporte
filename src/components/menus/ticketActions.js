@@ -1,6 +1,6 @@
 const { ActionRowBuilder, UserSelectMenuBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const { getTicketByChannel, setPriority, lockTicket, unlockTicket } = require('../../database');
-const { updateChannelTopic, refreshTicketMessage, editParticipantAccess, restoreOverwrites, withTicketActionLock } = require('../../utils/ticketActions');
+const { updateChannelTopic, refreshTicketMessage, editParticipantAccess, restoreOverwrites, withTicketActionLock, scheduleTicketPresentation } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_ticketActions',
@@ -83,8 +83,10 @@ module.exports = {
           if (fresh.priority === priority) throw new Error('El ticket ya tiene esa prioridad.');
           await setPriority(fresh.channel_id, priority);
           const updated = { ...fresh, priority };
-          await updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client);
-          await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { priority }, client);
+          scheduleTicketPresentation(client, channel.id, 'Priority', [
+            () => updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client),
+            () => refreshTicketMessage(channel, !!fresh.claimed_by, updated, { priority }, client),
+          ]);
         });
         return interaction.editReply(`Prioridad actualizada: ${client.t(`priorities.${priority}`)}.`);
       } catch (error) {
@@ -121,7 +123,9 @@ module.exports = {
             throw error;
           }
           const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
-          await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { locked: updated.locked }, client);
+          scheduleTicketPresentation(client, channel.id, 'Lock', [
+            () => refreshTicketMessage(channel, !!fresh.claimed_by, updated, { locked: updated.locked }, client),
+          ]);
         });
         return interaction.editReply(shouldLock ? 'La conversación quedó bloqueada.' : 'La conversación quedó desbloqueada.');
       } catch (error) {

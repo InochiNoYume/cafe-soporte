@@ -52,7 +52,6 @@ module.exports = {
         } else {
           client.logger.warn('[Delete] Logs are disabled or LOGS_CHANNEL_ID is not configured.');
         }
-        client.logger.info(`[Delete] Channel ${interaction.channelId} deleted by ${interaction.user.tag}`);
       });
     } catch (err) {
       client.logger.error('[Delete] Failed to delete ticket:', err);

@@ -98,13 +98,16 @@
           "label": "Asunto de la consulta",
           "placeholder": "Resume tu consulta en pocas palabras",
           "style": "SHORT",                     // SHORT or PARAGRAPH
-          "minLength": 3,                       // Optional minimum; 0 means no minimum\n          "maxLength": 50,                      // Maximum answer length (1–1024)\n          "required": true                    // false lets the user leave this question blank
+          "minLength": 3,                       // Optional minimum; 0 means no minimum
+          "maxLength": 50,                      // Maximum answer length (1–1024)
+          "required": true                    // false lets the user leave this question blank
         },
         {
           "label": "Descripción",
           "placeholder": "Cuéntanos qué necesitas y agrega los detalles relevantes",
           "style": "PARAGRAPH",                 // SHORT or PARAGRAPH
-          "maxLength": 500,                     // Maximum answer length (1–1024)\n          "required": true                    // false lets the user leave this question blank
+          "maxLength": 500,                     // Maximum answer length (1–1024)
+          "required": true                    // false lets the user leave this question blank
         }
       ]
     },

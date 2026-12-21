@@ -50,16 +50,21 @@ module.exports = {
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
-      await withTicketActionLock(channel.id, 'priority change', async () => {
-        const fresh = await getTicketByChannel(interaction.channelId);
-        if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-        if (fresh.priority === priority) throw new Error('El ticket ya tiene esa prioridad.');
-        await setPriority(fresh.channel_id, priority);
-        const updated = { ...fresh, priority };
-        updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client);
-        await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { priority }, client);
-      });
-      return interaction.editReply(`Prioridad actualizada: ${client.t(`priorities.${priority}`)}.`);
+      try {
+        await withTicketActionLock(channel.id, 'priority change', async () => {
+          const fresh = await getTicketByChannel(interaction.channelId);
+          if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+          if (fresh.priority === priority) throw new Error('El ticket ya tiene esa prioridad.');
+          await setPriority(fresh.channel_id, priority);
+          const updated = { ...fresh, priority };
+          await updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client);
+          await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { priority }, client);
+        });
+        return interaction.editReply(`Prioridad actualizada: ${client.t(`priorities.${priority}`)}.`);
+      } catch (error) {
+        client.logger.error(`[TicketPriority] ${error.message}`);
+        return interaction.editReply(`No se pudo cambiar la prioridad: ${error.message}`);
+      }
     }
 
     if (action === 'lock' || action === 'unlock') {
@@ -75,25 +80,30 @@ module.exports = {
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
-      await withTicketActionLock(channel.id, shouldLock ? 'lock' : 'unlock', async () => {
-        const fresh = await getTicketByChannel(interaction.channelId);
-        if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-        if (!!fresh.locked === shouldLock) {
-          throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
-        }
-        await editParticipantAccess(client, channel, fresh, { SendMessages: !shouldLock }, { strict: true });
-        try {
-          if (shouldLock) await lockTicket(fresh.channel_id);
-          else await unlockTicket(fresh.channel_id);
-        } catch (error) {
-          await editParticipantAccess(client, channel, fresh, { SendMessages: shouldLock }, { strict: true })
-            .catch(rollbackError => client.logger.error(`[TicketLock] Permission rollback failed: ${rollbackError.message}`));
-          throw error;
-        }
-        const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
-        await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { locked: updated.locked }, client);
-      });
-      return interaction.editReply(shouldLock ? 'La conversación quedó bloqueada.' : 'La conversación quedó desbloqueada.');
+      try {
+        await withTicketActionLock(channel.id, shouldLock ? 'lock' : 'unlock', async () => {
+          const fresh = await getTicketByChannel(interaction.channelId);
+          if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+          if (!!fresh.locked === shouldLock) {
+            throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
+          }
+          await editParticipantAccess(client, channel, fresh, { SendMessages: !shouldLock }, { strict: true });
+          try {
+            if (shouldLock) await lockTicket(fresh.channel_id);
+            else await unlockTicket(fresh.channel_id);
+          } catch (error) {
+            await editParticipantAccess(client, channel, fresh, { SendMessages: shouldLock }, { strict: true })
+              .catch(rollbackError => client.logger.error(`[TicketLock] Permission rollback failed: ${rollbackError.message}`));
+            throw error;
+          }
+          const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
+          await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { locked: updated.locked }, client);
+        });
+        return interaction.editReply(shouldLock ? 'La conversación quedó bloqueada.' : 'La conversación quedó desbloqueada.');
+      } catch (error) {
+        client.logger.error(`[TicketLock] ${error.message}`);
+        return interaction.editReply(`No se pudo ${shouldLock ? 'bloquear' : 'desbloquear'} el ticket: ${error.message}`);
+      }
     }
 
     if (action === 'note') {

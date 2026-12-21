@@ -1265,7 +1265,9 @@ async function performClaim(client, channel, ticket, staffId) {
 
     const cfg = client.config.claimOption;
     if (cfg?.categoryWhenClaimed) {
-      await channel.setParent(cfg.categoryWhenClaimed, { lockPermissions: false });
+      await channel.setParent(cfg.categoryWhenClaimed, { lockPermissions: false }).catch(error => {
+        client.logger.warn(`[Claim] Permissions were applied, but the configured category move failed: ${error.message}`);
+      });
     }
     return updated;
   } finally {
@@ -1324,4 +1326,6 @@ module.exports = {
   refreshTicketMessage,
   updateChannelTopic,
   getEffectiveStaffRoles,
+  applyClaimPermissions,
+  applyUnclaimPermissions,
 };

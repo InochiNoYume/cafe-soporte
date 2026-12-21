@@ -7,14 +7,14 @@ module.exports = {
     .setDescription('[STAFF] Administra las notas internas del ticket.')
     .addSubcommand(sub =>
       sub.setName('add')
-         .setDescription('Add a note.')
+         .setDescription('Añade una nota interna.')
          .addStringOption(opt =>
-           opt.setName('text').setDescription('Content of the note').setRequired(true).setMaxLength(1000)
+           opt.setName('text').setDescription('Contenido de la nota interna.').setRequired(true).setMaxLength(1000)
          )
     )
     .addSubcommand(sub =>
       sub.setName('list')
-         .setDescription('Show all notes for this ticket.')
+         .setDescription('Muestra las notas internas del ticket.')
     ),
 
   async execute(client, interaction) {

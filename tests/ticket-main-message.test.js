@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner, buildTicketSummaryFields } = require('../src/utils/ticketActions');
+const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner, buildTicketSummaryFields, buildClosedTicketFields } = require('../src/utils/ticketActions');
 
 function collection(messages) {
   return {
@@ -174,4 +174,31 @@ test('ticket summary displays Sin asignar in its single RESPONSABLE field after 
     { name: 'Encargado', value: '<@former-staff>', inline: true },
   ], null, { locale: {} });
   assert.deepEqual(fields, [{ name: 'RESPONSABLE', value: 'Sin asignar', inline: true }]);
+});
+
+
+test('closing a legacy ticket normalizes state and assignee without duplicate fields', () => {
+  const existing = [
+    { name: 'SOLICITANTE', value: '<@creator>', inline: true },
+    { name: 'RESPONSABLE', value: 'Sin asignar', inline: true },
+    { name: 'ESTADO', value: 'ABIERTO', inline: true },
+    { name: 'PRIORIDAD', value: '◇ Media', inline: true },
+    { name: 'Encargado', value: '<@staff>', inline: true },
+    { name: 'Estado', value: 'Cerrado', inline: true },
+    { name: 'Tipo', value: 'Legacy type', inline: true },
+  ];
+  const fields = buildClosedTicketFields(
+    existing,
+    { claimed_by: 'staff', type: 'support' },
+    { id: 'closer' },
+    'Listo',
+    { config: { ticketTypes: [{ codeName: 'support', name: 'Ayuda general' }] }, t: () => 'Sin motivo' },
+  );
+  const names = fields.map(field => field.name);
+  assert.equal(names.filter(name => ['RESPONSABLE', 'Responsable', 'ENCARGADO', 'Encargado'].includes(name)).length, 1);
+  assert.equal(names.filter(name => ['ESTADO', 'Estado'].includes(name)).length, 1);
+  assert.equal(fields.find(field => field.name === 'ESTADO').value, 'CERRADO');
+  assert.equal(fields.find(field => field.name === 'RESPONSABLE').value, '<@staff>');
+  assert.equal(fields.find(field => field.name === 'TIPO').value, 'Ayuda general');
+  assert.equal(fields.find(field => field.name === 'MOTIVO DE CIERRE').value, 'Listo');
 });

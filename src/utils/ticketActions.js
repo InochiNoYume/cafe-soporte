@@ -8,6 +8,7 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  StringSelectMenuBuilder,
   EmbedBuilder,
   AttachmentBuilder,
   OverwriteType,
@@ -66,7 +67,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
       m.embeds.length > 0 &&
       m.components.length > 0 &&
       m.components[0].components.some(c =>
-        ['tb_close', 'tb_claim', 'tb_unclaim'].includes(c.customId)
+        ['tb_ticketActions', 'tb_close', 'tb_claim', 'tb_unclaim'].includes(c.customId)
       )
     );
 
@@ -97,7 +98,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
     if (claimedBy) fields.push({ name: CLAIM_FIELD, value: `<@${claimedBy}>`, inline: true });
 
     const newEmbed   = EmbedBuilder.from(oldEmbed).setDescription(newDescription).setFields(fields);
-    const newButtons = buildTicketButtons(client, isClaimed);
+    const newButtons = buildTicketButtons(client, isClaimed, { ...ticket, ...overrides });
 
     await openingMsg.edit({ embeds: [newEmbed], components: [newButtons] });
   } catch (err) {
@@ -107,51 +108,52 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
 
 // ─── Ticket Button Row ────────────────────────────────────────────────────────
 
-function buildTicketButtons(client, isClaimed = false) {
-  const cfg     = client.config;
-  const buttons = [];
+function buildTicketButtons(client, isClaimed = false, ticket = null) {
+  const options = [];
+  const add = (label, value, description, emoji) => {
+    const option = { label, value, description };
+    if (emoji) option.emoji = emoji;
+    options.push(option);
+  };
 
-  if (cfg.closeOption?.closeButton !== false) {
-    buttons.push(
-      new ButtonBuilder()
-        .setCustomId('tb_close')
-        .setLabel(client.t('buttons.close'))
-        .setEmoji(client.t('buttons.closeEmoji'))
-        .setStyle(ButtonStyle.Danger)
-    );
-  }
-
-  if (cfg.claimOption?.claimButton) {
+  if (client.config.claimOption?.claimButton !== false) {
     if (isClaimed) {
-      buttons.push(
-        new ButtonBuilder()
-          .setCustomId('tb_unclaim')
-          .setLabel(client.t('buttons.unclaim'))
-          .setEmoji(client.t('buttons.unclaimEmoji'))
-          .setStyle(ButtonStyle.Secondary)
-      );
+      add('Liberar ticket', 'unclaim', 'Devolver el ticket al equipo para que vuelva a estar disponible.', '🔓');
+      add('Transferir encargado', 'transfer', 'Asignar la atención a otro miembro autorizado.', '↗️');
     } else {
-      buttons.push(
-        new ButtonBuilder()
-          .setCustomId('tb_claim')
-          .setLabel(client.t('buttons.claim'))
-          .setEmoji(client.t('buttons.claimEmoji'))
-          .setStyle(ButtonStyle.Success)
-      );
+      add('Reclamar ticket', 'claim', 'Asignarte como responsable de este ticket.', '🙋');
     }
   }
 
-  if (cfg.ticketTypes?.filter(t => t.enabled !== false).length > 1) {
-    buttons.push(
-      new ButtonBuilder()
-        .setCustomId('tb_move')
-        .setLabel(client.t('buttons.move'))
-        .setEmoji(client.t('buttons.moveEmoji'))
-        .setStyle(ButtonStyle.Secondary)
-    );
+  const enabledTypes = (client.config.ticketTypes ?? []).filter(type => type.enabled !== false);
+  if (enabledTypes.length > 1) {
+    add('Cambiar categoría', 'move', 'Mover el ticket a otro equipo o categoría.', '📂');
   }
 
-  return new ActionRowBuilder().addComponents(buttons);
+  if (ticket?.locked) {
+    add('Desbloquear conversación', 'unlock', 'Permitir que el creador y participantes vuelvan a escribir.', '🔓');
+  } else {
+    add('Bloquear conversación', 'lock', 'Impedir que el creador y participantes envíen mensajes.', '🔒');
+  }
+
+  add('Prioridad: baja', 'priority:low', 'Marcar el ticket con prioridad baja.', '🟢');
+  add('Prioridad: media', 'priority:medium', 'Marcar el ticket con prioridad media.', '🟡');
+  add('Prioridad: alta', 'priority:high', 'Marcar el ticket con prioridad alta.', '🟠');
+  add('Prioridad: urgente', 'priority:urgent', 'Marcar el ticket como urgente.', '🔴');
+  add('Añadir nota interna', 'note', 'Guardar una nota privada para el equipo.', '📝');
+  add('Añadir participante', 'participant:add', 'Dar acceso a otra persona al ticket.', '➕');
+  add('Quitar participante', 'participant:remove', 'Retirar el acceso de una persona al ticket.', '➖');
+
+  if (client.config.closeOption?.closeButton !== false) {
+    add('Cerrar ticket', 'close', 'Finalizar la atención de este ticket.', '🔒');
+  }
+
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('tb_ticketActions')
+      .setPlaceholder('Acciones del ticket')
+      .addOptions(options.slice(0, 25))
+  );
 }
 
 // ─── Closed Button Row ──────────────────────────────────────────────────────────
@@ -163,28 +165,31 @@ function buildTicketButtons(client, isClaimed = false) {
  * offer the same delete/reopen controls.
  */
 function buildClosedButtons(client) {
-  const closedButtons = [];
-
+  const options = [];
   const reopenCfg = client.config.reopenOption ?? {};
+
   if (reopenCfg.enabled && reopenCfg.button !== false) {
-    closedButtons.push(
-      new ButtonBuilder()
-        .setCustomId('tb_reopen')
-        .setLabel(client.t('buttons.reopen'))
-        .setEmoji(client.t('buttons.reopenEmoji'))
-        .setStyle(ButtonStyle.Success)
-    );
+    options.push({
+      label: 'Reabrir ticket',
+      value: 'reopen',
+      description: 'Volver a abrir este ticket.',
+      emoji: '♻️',
+    });
   }
 
-  closedButtons.push(
-    new ButtonBuilder()
-      .setCustomId('tb_delete')
-      .setLabel(client.t('buttons.delete'))
-      .setEmoji(client.t('buttons.deleteEmoji'))
-      .setStyle(ButtonStyle.Danger)
-  );
+  options.push({
+    label: 'Eliminar ticket',
+    value: 'delete',
+    description: 'Eliminar el canal después de confirmar.',
+    emoji: '🗑️',
+  });
 
-  return new ActionRowBuilder().addComponents(closedButtons);
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('tb_ticketActions')
+      .setPlaceholder('Acciones del ticket cerrado')
+      .addOptions(options)
+  );
 }
 
 // ─── Open ─────────────────────────────────────────────────────────────────────
@@ -392,7 +397,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   updateChannelTopic(channel, ticket, {}, client); // fire-and-forget
 
   const embed   = ticketOpenedEmbed(client, { user, ticketType, priority, count: ticket.id, answers });
-  const buttons = buildTicketButtons(client, false);
+  const buttons = buildTicketButtons(client, false, ticket);
 
   let pingContent = '';
   if (cfg.pingRoleWhenOpened) {
@@ -664,7 +669,7 @@ async function performReopen(client, channel, ticket, reopener) {
   }
 
   // 4. Post reopened embed + fresh ticket button row
-  const buttons = buildTicketButtons(client, !!updated.claimed_by);
+  const buttons = buildTicketButtons(client, !!updated.claimed_by, updated);
   await channel.send({
     embeds:     [ticketReopenedEmbed(client, { reopener })],
     components: [buttons],

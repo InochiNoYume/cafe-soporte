@@ -35,6 +35,9 @@ module.exports = {
     if (!ticket) {
       return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
     }
+    if (ticket.status !== 'open') {
+      return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
+    }
 
     const priority = interaction.options.getString('level');
     if (ticket.priority === priority) {

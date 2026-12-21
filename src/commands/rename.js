@@ -7,7 +7,7 @@ module.exports = {
     .setDescription('[STAFF] Cambia el nombre del canal del ticket.')
     .addStringOption(opt =>
       opt.setName('name')
-         .setDescription('New channel name')
+         .setDescription('Nuevo nombre para el canal.')
          .setRequired(true)
          .setMinLength(2)
          .setMaxLength(100)

@@ -56,7 +56,7 @@ function panelEmbed(client) {
   const types = (client.config.ticketTypes ?? []).filter(type => type.enabled !== false).slice(0, 20);
   if (types.length) {
     embed.addFields(types.map(type => ({
-      name: `${type.emoji || '🎫'}  ${String(type.name || 'Solicitud').slice(0, 240)}`,
+      name: `◇  ${String(type.name || 'Solicitud').slice(0, 240)}`,
       value: String(type.description || 'Abre una solicitud para recibir atención.').slice(0, 1024),
       inline: true,
     })));
@@ -64,12 +64,12 @@ function panelEmbed(client) {
 
   embed.addFields(
     {
-      name: 'CÓMO FUNCIONA',
+      name: '◇  CÓMO FUNCIONA',
       value: '① Elige el tipo de ticket.\n② Responde las preguntas del formulario.\n③ Se abrirá un canal privado para continuar la atención.',
       inline: false,
     },
     {
-      name: 'ATENCIÓN PRIVADA',
+      name: '◇  ATENCIÓN PRIVADA',
       value: 'Tu solicitud y tus respuestas solo estarán disponibles para ti y el personal autorizado. Evita compartir contraseñas o datos sensibles.',
       inline: false,
     },
@@ -188,7 +188,7 @@ function ticketClosedDMEmbed(client, { count, type, closer, reason, transcriptUr
   if (transcriptUrl) {
     const e = client.locale.embeds?.ticketClosedDM ?? {};
     embed.addFields({
-      name:  `📄 ${e.transcript ?? 'Transcript'}`,
+      name:  `▤ ${e.transcript ?? 'Transcript'}`,
       value: `[${e.transcriptLink ?? 'Open'}](${transcriptUrl})`,
       inline: true,
     });
@@ -220,7 +220,7 @@ function ticketLogEmbed(client, { ticket, closer, reason, duration, transcriptUr
 
   if (transcriptUrl) {
     embed.addFields({
-      name:  `📄 ${f.transcript ?? 'Transcript'}`,
+      name:  `▤ ${f.transcript ?? 'Transcript'}`,
       value: `[${client.locale.embeds?.ticketLog?.transcriptLink ?? 'Open'}](${transcriptUrl})`,
       inline: true,
     });
@@ -254,7 +254,7 @@ function updateAvailableEmbed(client, { current, latest, url }) {
 function statsEmbed(client, stats) {
   const f = client.locale.embeds?.stats?.fields ?? {};
 
-  const avgRatingStr = stats.avgRating != null ? `${Number(stats.avgRating).toFixed(1)} ⭐` : '—';
+  const avgRatingStr = stats.avgRating != null ? `${Number(stats.avgRating).toFixed(1)}/5` : '—';
   const topStaffStr  = stats.topStaff.length > 0
     ? stats.topStaff.map((s, i) => `${i + 1}. <@${s.closed_by}> (${s.count})`).join('\n')
     : '—';
@@ -282,7 +282,7 @@ function userStatsEmbed(client, user, stats) {
     .setTimestamp();
 
   const avgRatingGiven = stats.ratingsGiven != null
-    ? `${Number(stats.ratingsGiven).toFixed(1)} ⭐ (${stats.ratingsGivenCount}x)`
+    ? `${Number(stats.ratingsGiven).toFixed(1)}/5 (${stats.ratingsGivenCount}x)`
     : '—';
 
   embed.addFields(
@@ -297,7 +297,7 @@ function userStatsEmbed(client, user, stats) {
   const hasStaffActivity = stats.closedAsStaff > 0 || stats.claimed > 0;
   if (hasStaffActivity) {
     const avgStaffRating = stats.staffRating != null
-      ? `${Number(stats.staffRating).toFixed(1)} ⭐ (${stats.staffRatingCount}x)`
+      ? `${Number(stats.staffRating).toFixed(1)}/5 (${stats.staffRatingCount}x)`
       : '—';
 
     embed.addFields(

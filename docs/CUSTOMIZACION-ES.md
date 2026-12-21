@@ -12,6 +12,25 @@ Cada entrada de `ticketTypes` incluye `enabled`:
 
 No elimines un tipo solo para pausarlo. Desactívalo desde el editor de configuración.
 
+### Panel de apertura
+
+Se recomienda `panel.interactionType: "BUTTON"` para que cada persona vea un selector privado con los tipos que realmente puede abrir. La comprobación de acceso se vuelve a ejecutar al seleccionar el tipo y al crear el ticket. El modo `SELECT_MENU` publica los nombres de todos los tipos habilitados directamente en el panel; aunque el bot rechaza una selección no autorizada, no oculta esos nombres por usuario.
+
+El comando `/setup` publica el panel en `openTicketChannelId`. Si `panel.autoUpdateOnStart` está activo, el bot actualiza ese mismo mensaje después de reiniciar; no crea uno nuevo.
+
+### Preguntas y formularios
+
+Cada tipo puede definir hasta **5 preguntas** (límite de los modales de Discord). Cada pregunta admite:
+
+- `label`: texto visible, entre 1 y 45 caracteres.
+- `placeholder`: ayuda dentro del campo, hasta 100 caracteres.
+- `style`: `SHORT` o `PARAGRAPH`.
+- `required`: `true` por defecto; `false` permite dejar la respuesta vacía.
+- `minLength`: mínimo opcional entre 0 y 1024.
+- `maxLength`: máximo entre 1 y 1024 (por defecto 500).
+
+El bot valida la definición al iniciar y vuelve a comprobar las preguntas obligatorias al recibir el formulario. Las respuestas vacías opcionales no se muestran como campos en el embed del ticket.
+
 ## Textos de embeds
 
 Los campos opcionales dentro de `embedText` reemplazan el texto traducido por defecto. Déjalos vacíos para conservar la traducción del idioma elegido.

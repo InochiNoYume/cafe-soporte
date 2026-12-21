@@ -755,15 +755,12 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     client.logger.warn(`[performClose] Could not refresh auxiliary controls: ${error.message}`);
   }
 
-  // 2. Generate the transcript. It is uploaded to the MSK service only when a
-  //    real API key is configured; otherwise (or when the upload fails) it is
-  //    attached to the log channel as an HTML file.
-  //    closeOption.transcriptToUser: false keeps it staff-only — the creator's
-  //    close DM then carries neither the link nor the file.
-  const transcriptToUser = cfg.transcriptToUser !== false;
+  // 2. Generate the transcript for the configured staff log channel only.
+  // Transcripts are never included in DMs, regardless of legacy configuration.
+
   let transcriptHtml        = null;
   let transcriptUrl         = null;
-  let transcriptFile        = null; // attached to the log (and DM, if allowed) when there is no URL
+  let transcriptFile        = null; // delivered exclusively to the configured log channel
   let transcriptUploadError = null;
   let transcriptFallbackHtml = null;
   let attachmentsForUpload = [];
@@ -929,17 +926,12 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
       const dmPayload = {
         embeds: [ticketClosedDMEmbed(client, {
           count: ticket.id, type: ticket.type, closer, reason,
-          transcriptUrl: transcriptToUser ? transcriptUrl : null,
+          transcriptUrl: null,
         })],
       };
 
-      const sendFile = transcriptToUser && transcriptFile;
-      if (sendFile) dmPayload.files = [transcriptFile];
-
       await creator.user.send(dmPayload);
-      client.logger.info(
-        `[performClose] DM sent to ${creator.user.tag}${sendFile ? ' (with transcript file)' : ''}`
-      );
+      client.logger.info(`[performClose] Close notification DM sent to ${creator.user.tag} (without transcript).`);
     } catch (err) {
       client.logger.warn(`[performClose] Could not DM creator (${ticket.creator_id}): ${err.message}`);
     }

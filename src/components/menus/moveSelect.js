@@ -41,11 +41,13 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
     }
 
-    // Acknowledge the selection and remove the select-menu
-    await interaction.update({ content: client.t('messages.movingTo', { type: newType.name }), components: [] });
-
-    await performMove(client, channel, ticket, newType, interaction.user);
-
-    await interaction.editReply({ content: client.t('messages.movedTo', { type: newType.name }) });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      await performMove(client, channel, ticket, newType, interaction.user);
+      await interaction.editReply({ content: client.t('messages.movedTo', { type: newType.name }) });
+    } catch (error) {
+      client.logger.error('[Move] ', error);
+      await interaction.editReply(`No se pudo cambiar el tipo: ${error.message}`);
+    }
   },
 };

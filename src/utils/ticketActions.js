@@ -297,7 +297,12 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
       ? latestTicket.claimed_by
       : (overrides.claimedBy !== undefined ? overrides.claimedBy : currentTicket.claimed_by);
     const currentlyClaimed = latestTicket ? Boolean(latestTicket.claimed_by) : isClaimed;
-    const displayTicket = { ...currentTicket, ...overrides, priority, claimed_by: claimedBy };
+    // A fresh database row is authoritative for every state field. Applying
+    // stale overrides after it can resurrect an old lock/type value when two
+    // independent presentation refreshes finish out of order.
+    const displayTicket = latestTicket
+      ? { ...latestTicket, priority, claimed_by: claimedBy }
+      : { ...ticket, ...overrides, priority, claimed_by: claimedBy };
 
     const oldEmbed      = openingMsg.embeds[0];
     const priorityLabel = client.t(`priorities.${priority}`);

@@ -301,12 +301,19 @@ function sanitizeExamplePlaceholders(value) {
 
 /** Deep-merge objects; arrays and scalar values replace the defaults. */
 function mergeConfig(base, override) {
+  const forbiddenKeys = new Set(['__proto__', 'prototype', 'constructor']);
   for (const [key, value] of Object.entries(override)) {
+    if (forbiddenKeys.has(key)) {
+      throw new Error(`CONFIG_JSON contiene una clave no permitida: "${key}".`);
+    }
     if (value && typeof value === 'object' && !Array.isArray(value) &&
-        base[key] && typeof base[key] === 'object' && !Array.isArray(base[key])) {
+        Object.hasOwn(base, key) && base[key] && typeof base[key] === 'object' &&
+        !Array.isArray(base[key])) {
       mergeConfig(base[key], value);
     } else {
-      base[key] = value;
+      Object.defineProperty(base, key, {
+        value, enumerable: true, configurable: true, writable: true,
+      });
     }
   }
   return base;

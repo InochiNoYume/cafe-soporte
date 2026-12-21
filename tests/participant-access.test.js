@@ -84,9 +84,37 @@ test('a failed lock or unlock database write can restore exact participant overw
 
   await restoreOverwrites(channel, snapshots);
 
-  assert.deepEqual(edits, [
-    { id: 'guest', perms: { allow: ['ViewChannel'], deny: ['SendMessages', 'AttachFiles'] } },
+  assert.deepEqual(edits.sort((a, b) => a.id.localeCompare(b.id)), [
     { id: 'creator', perms: { allow: ['ViewChannel', 'ReadMessageHistory'], deny: ['SendMessages'] } },
+    { id: 'guest', perms: { allow: ['ViewChannel'], deny: ['SendMessages', 'AttachFiles'] } },
   ]);
   assert.deepEqual(deleted, ['new-user']);
+});
+
+
+test('permission rollback starts independent Discord edits concurrently', async () => {
+  let active = 0;
+  let maxActive = 0;
+  const channel = {
+    permissionOverwrites: {
+      edit: async () => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        await new Promise(resolve => setImmediate(resolve));
+        active--;
+      },
+      delete: async () => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        await new Promise(resolve => setImmediate(resolve));
+        active--;
+      },
+    },
+  };
+  await restoreOverwrites(channel, [
+    { id: 'one', allow: ['ViewChannel'], deny: [] },
+    { id: 'two', allow: ['ViewChannel'], deny: [] },
+    { id: 'three', allow: null, deny: null },
+  ]);
+  assert.ok(maxActive > 1, 'rollback should not serialize independent REST operations');
 });

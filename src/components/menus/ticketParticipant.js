@@ -2,19 +2,6 @@ const { MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../../database');
 const { withTicketActionLock } = require('../../utils/ticketActions');
 
-async function authorize(client, interaction) {
-  if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-    await interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    return null;
-  }
-  const ticket = await getTicketByChannel(interaction.channelId);
-  if (!ticket || ticket.status !== 'open') {
-    await interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
-    return null;
-  }
-  return ticket;
-}
-
 module.exports = {
   customId: 'tb_participantAdd',
   async execute(client, interaction) {

@@ -14,7 +14,7 @@ module.exports = {
     .addSubcommand(sub =>
       sub.setName('remove')
          .setDescription('[ADMIN] Quita a una persona de la lista negra.')
-         .addUserOption(o => o.setName('user').setDescription('User').setRequired(true))
+         .addUserOption(o => o.setName('user').setDescription('Persona que deseas retirar').setRequired(true))
     )
     .addSubcommand(sub =>
       sub.setName('list')

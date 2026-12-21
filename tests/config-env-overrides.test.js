@@ -20,7 +20,7 @@ const base = () => ({
   closeOption: { closeTicketCategoryId: '' },
   ticketTypes: [
     { codeName: 'support', staffRoles: [], cantAccess: [], requiredRoles: [] },
-    { codeName: 'custom', staffRoles: [], cantAccess: [], requiredRoles: [] },
+    { codeName: 'report', staffRoles: [], cantAccess: [], requiredRoles: [] },\n    { codeName: 'request', staffRoles: [], cantAccess: [], requiredRoles: [] },
   ],
 });
 
@@ -174,4 +174,20 @@ test('Café Soporte palette ENV rejects malformed hex colors', () => {
 test('presence ENV rejects invalid boolean and interval values', () => {
   assert.throws(() => applyEnvironmentOverrides(base(), { BOT_PRESENCE_ENABLED: 'yes' }), /true o false/);
   assert.throws(() => applyEnvironmentOverrides(base(), { BOT_PRESENCE_INTERVAL_MINUTES: '0' }), /entre 1 y 1440/);
+});
+
+test('banner image URLs can be configured through ENV and must be direct HTTPS image links', () => {
+  const config = applyEnvironmentOverrides(base(), {
+    CAFE_PANEL_BANNER_URL: 'https://cdn.example.com/panel.webp',
+    CAFE_TICKET_OPEN_BANNER_URL: 'https://cdn.example.com/open.png',
+    CAFE_TICKET_CLOSED_BANNER_URL: 'https://cdn.example.com/closed.jpg',
+  });
+  assert.equal(config.panel.banner.url, 'https://cdn.example.com/panel.webp');
+  assert.equal(config.panel.banner.enabled, true);
+  assert.equal(config.ticketBanners.open.url, 'https://cdn.example.com/open.png');
+  assert.equal(config.ticketBanners.open.enabled, true);
+  assert.equal(config.ticketBanners.closed.url, 'https://cdn.example.com/closed.jpg');
+  assert.equal(config.ticketBanners.closed.enabled, true);
+  assert.throws(() => applyEnvironmentOverrides(base(), { CAFE_PANEL_BANNER_URL: 'http://cdn.example.com/panel.png' }), /HTTPS/);
+  assert.throws(() => applyEnvironmentOverrides(base(), { CAFE_PANEL_BANNER_URL: 'https://example.com/gallery' }), /enlace HTTPS directo/);
 });

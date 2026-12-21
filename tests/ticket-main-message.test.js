@@ -224,7 +224,7 @@ test('claim/release presentation reuses the originating interaction message with
   let fetchCalls = 0;
   let editCalls = 0;
   const mainMessage = {
-    embeds: [new EmbedBuilder().setDescription('**Prioridad:** Media').addFields({ name: 'Usuario', value: '<@creator>' })],
+    embeds: [new EmbedBuilder().setDescription('**Prioridad:** Media').addFields({ name: 'Usuario', value: '<@creator>' }).toJSON()],
     components: [],
     async edit(payload) { editCalls++; this.lastPayload = payload; return this; },
   };

@@ -71,6 +71,8 @@
     "ticketReopened": "#586E38",
     "ticketLog": "#E89B42",
     "ratingRequest": "#F2B857",
+    "ratingReceived": "#586E38",
+    "ratingPost": "#F2B857",
     "ticketClosedDM": "#6E473B",
     "stats": "#3B4D2B",
     "userStats": "#2C2645",
@@ -189,7 +191,7 @@
 
   // ─── Rating System ───────────────────────────────────────────────────────────
   "ratingSystem": {
-    "enabled": false,                         // Enable after configuring the ratings channel
+    "enabled": true,                          // Enable rating requests after configuring the ratings channel
     "dmUser": true,                           // Send rating request via DM
     "ratingsChannelId": "RATINGS_CHANNEL_ID_HERE",  // Channel where ratings are posted publicly
     "commentRoles": ["ROLE_ID"]               // Role IDs allowed to use the "Comment Feedback" message

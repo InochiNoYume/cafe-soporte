@@ -61,7 +61,7 @@ module.exports = {
 
       // One permission edit per participant can outlast Discord's 3 s reply
       // window, so acknowledge first.
-      const updated = await withTicketActionLock(channel.id, 'lock', async () => {
+      await withTicketActionLock(channel.id, 'lock', async () => {
         const fresh = await getTicketByChannel(interaction.channelId);
         if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
         if (fresh.locked) throw new Error('El ticket ya está bloqueado.');
@@ -92,7 +92,7 @@ module.exports = {
         return interaction.editReply(client.t('messages.notLocked'));
       }
 
-      const updated = await withTicketActionLock(channel.id, 'unlock', async () => {
+      await withTicketActionLock(channel.id, 'unlock', async () => {
         const fresh = await getTicketByChannel(interaction.channelId);
         if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
         if (!fresh.locked) throw new Error('El ticket ya está desbloqueado.');

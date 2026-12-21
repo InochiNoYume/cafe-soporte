@@ -41,7 +41,7 @@ module.exports = {
         reason:  interaction.options.getString('reason') ?? null,
         addedBy: interaction.user.id,
       });
-      return interaction.reply(client.t('messages.blacklistAdded', { user: `<@${user.id}>` }));
+      return interaction.reply({ content: client.t('messages.blacklistAdded', { user: `<@${user.id}>` }), flags: MessageFlags.Ephemeral });
     }
 
     if (sub === 'remove') {
@@ -52,7 +52,7 @@ module.exports = {
         });
       }
       await removeFromBlacklist(user.id, interaction.guildId);
-      return interaction.reply(client.t('messages.blacklistRemoved', { user: `<@${user.id}>` }));
+      return interaction.reply({ content: client.t('messages.blacklistRemoved', { user: `<@${user.id}>` }), flags: MessageFlags.Ephemeral });
     }
 
     if (sub === 'list') {

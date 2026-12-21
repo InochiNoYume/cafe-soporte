@@ -256,7 +256,7 @@ class TicketClient extends Client {
   /** Only IDs listed in ADMIN_USER_IDS, plus the configured owner, are bot admins. */
   isAdminUser(user) {
     const userId = user?.user?.id || user?.id;
-    return Boolean(userId && (this.isOwner(user) || this.adminUserIds.has(userId)));
+    return Boolean(userId && (this.isOwner(user) || this.adminUserIds?.has(userId)));
   }
 
   isSupervisor(member) {

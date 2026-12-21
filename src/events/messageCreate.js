@@ -15,11 +15,14 @@ async function sendStaffReplyNotification({ client, message, ticket, now = Date.
   if (ticket.last_notify_sent && now - ticket.last_notify_sent <= NOTIFY_COOLDOWN_MS) return false;
 
   const creator = await fetchCreator(ticket.creator_id);
-  if (!creator?.user) return false;
+  // Accept either a GuildMember or a User. Fetching through client.users also
+  // allows DMs when the ticket creator has since left the guild.
+  const recipient = creator?.user ?? creator;
+  if (typeof recipient?.send !== 'function') return false;
 
   const link = `https://discord.com/channels/${message.guildId}/${ticket.channel_id}`;
   try {
-    await creator.user.send({
+    await recipient.send({
       embeds: [{
         title: client.t('messages.staffReplyTitle'),
         description: client.t('messages.staffReplyBody', { type: ticket.type, link }),
@@ -88,8 +91,8 @@ module.exports = {
         client,
         message,
         ticket,
-        fetchCreator: userId => message.guild.members.fetch(userId).catch(error => {
-          client.logger.warn(`[TicketNotify] No se pudo localizar al creador ${userId}: ${error.message}`);
+        fetchCreator: userId => client.users.fetch(userId).catch(error => {
+          client.logger.warn(`[TicketNotify] No se pudo localizar al usuario ${userId}: ${error.message}`);
           return null;
         }),
         persistSent: setLastNotifySent,

@@ -49,28 +49,34 @@ function panelEmbed(client) {
   const embed = new EmbedBuilder()
     .setAuthor({ name: 'CAFÉ SOPORTE  /  CENTRO DE ATENCIÓN' })
     .setTitle(configuredText(client, 'panelTitle', '¿En qué podemos ayudarte?'))
-    .setDescription(description)
+    .setDescription(`${description}\n\nSelecciona una opción en el menú inferior para iniciar tu solicitud.`)
     .setColor(configuredColor(client, 'panel', client.config.mainColor))
-    .setFooter({ text: footer });
+    .setFooter({ text: footer })
+    .setTimestamp();
 
   const types = (client.config.ticketTypes ?? []).filter(type => type.enabled !== false).slice(0, 20);
   if (types.length) {
-    embed.addFields(types.map(type => ({
-      name: `◇  ${String(type.name || 'Solicitud').slice(0, 240)}`,
+    embed.addFields({
+      name: 'TIPOS DE SOLICITUD',
+      value: 'Cada opción dirige tu consulta al equipo correspondiente.',
+      inline: false,
+    });
+    embed.addFields(types.map((type, index) => ({
+      name: `${String(index + 1).padStart(2, '0')}  /  ${String(type.name || 'Solicitud').slice(0, 230)}`,
       value: String(type.description || 'Abre una solicitud para recibir atención.').slice(0, 1024),
-      inline: true,
+      inline: false,
     })));
   }
 
   embed.addFields(
     {
-      name: '◇  CÓMO FUNCIONA',
-      value: '① Elige el tipo de ticket.\n② Responde las preguntas del formulario.\n③ Se abrirá un canal privado para continuar la atención.',
+      name: 'PROCESO DE ATENCIÓN',
+      value: '01  Selecciona el tipo de solicitud.\n02  Completa el formulario, si corresponde.\n03  Continúa la conversación en tu canal privado.',
       inline: false,
     },
     {
-      name: '◇  ATENCIÓN PRIVADA',
-      value: 'Tu solicitud y tus respuestas solo estarán disponibles para ti y el personal autorizado. Evita compartir contraseñas o datos sensibles.',
+      name: 'PRIVACIDAD',
+      value: 'El contenido será visible únicamente para ti y el personal autorizado. No compartas contraseñas ni información sensible.',
       inline: false,
     },
   );
@@ -80,15 +86,16 @@ function panelEmbed(client) {
 
 function panelAttributionEmbed(client) {
   return new EmbedBuilder()
-    .setAuthor({ name: 'CAFÉ SOPORTE  /  ATRIBUCIÓN' })
+    .setAuthor({ name: 'CAFÉ SOPORTE  /  INFORMACIÓN DEL SOFTWARE' })
     .setTitle('Motor de tickets')
     .setDescription('Este sistema utiliza **MSK Ticket Bot by MSK Scripts**. Se conserva este aviso de atribución y los enlaces al proyecto original y al sitio oficial.')
     .setColor(configuredColor(client, 'panel', client.config.mainColor))
     .addFields(
-      { name: 'Proyecto original', value: '[MSK Ticket Bot by MSK Scripts](https://github.com/MSK-Scripts/discord_ticketbot)', inline: false },
-      { name: 'Sitio oficial', value: '[MSK Scripts](https://www.msk-scripts.de/ticketbot)', inline: false },
+      { name: 'PROYECTO ORIGINAL', value: '[MSK Ticket Bot by MSK Scripts](https://github.com/MSK-Scripts/discord_ticketbot)', inline: true },
+      { name: 'SITIO OFICIAL', value: '[MSK Scripts](https://www.msk-scripts.de/ticketbot)', inline: true },
     )
-    .setFooter({ text: 'Aviso de atribución del software' });
+    .setFooter({ text: 'Atribución del software · Café Soporte' })
+    .setTimestamp();
 }
 
 function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers }) {
@@ -134,18 +141,24 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   }
 
   const embed = new EmbedBuilder()
+    .setAuthor({ name: 'CAFÉ SOPORTE  /  REGISTRO DE SOLICITUD' })
     .setTitle(configuredText(client, 'ticketOpenedTitle', client.t('embeds.ticketOpened.title'), { count, type: ticketType.name }))
     .setDescription(description)
     .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
     .setTimestamp()
-    .setFooter({ text: configuredText(client, 'ticketOpenedFooter', `Ticket #${count} • ${ticketType.name}`, { count, type: ticketType.name }) });
+    .setFooter({ text: configuredText(client, 'ticketOpenedFooter', `SOLICITUD #${count}  ·  ${ticketType.name}`, { count, type: ticketType.name }) });
 
-  // Keep ticket ownership and state explicit at the top of the embed.
+  if (typeof user.displayAvatarURL === 'function') {
+    embed.setThumbnail(user.displayAvatarURL({ extension: 'png', size: 128 }));
+  }
+
+  // Keep the operational details in a compact, consistent metadata row.
   embed.addFields(
-    { name: 'Usuario', value: `<@${user.id}>`, inline: true },
-    { name: 'Encargado', value: 'Sin asignar', inline: true },
-    { name: 'Estado', value: 'Abierto', inline: true },
-    { name: 'Tipo', value: ticketType.name, inline: true },
+    { name: 'SOLICITANTE', value: `<@${user.id}>`, inline: true },
+    { name: 'RESPONSABLE', value: 'Sin asignar', inline: true },
+    { name: 'ESTADO', value: 'ABIERTO', inline: true },
+    { name: 'TIPO DE SOLICITUD', value: ticketType.name, inline: true },
+    { name: 'PRIORIDAD', value: priorityLabel, inline: true },
   );
 
   return embed;

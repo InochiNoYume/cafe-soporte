@@ -109,9 +109,20 @@ class TicketClient extends Client {
     this.config = null;
     this.db     = null;
     // Privileged identities are explicit environment allowlists.
-    this.ownerUserId = String(process.env.BOT_OWNER_ID || '').trim();
-    this.adminUserIds = new Set(String(process.env.ADMIN_USER_IDS || '')
-      .split(',').map(id => id.trim()).filter(Boolean));
+    const snowflakePattern = /^\\d{17,20}$/;
+    const configuredOwnerId = String(process.env.BOT_OWNER_ID || '').trim();
+    this.ownerUserId = configuredOwnerId && snowflakePattern.test(configuredOwnerId)
+      ? configuredOwnerId
+      : '';
+    if (configuredOwnerId && !this.ownerUserId) {
+      this.logger.warn('[Access] BOT_OWNER_ID no es un ID de Discord válido (17–20 dígitos); se ignorará.');
+    }
+    const configuredAdminIds = String(process.env.ADMIN_USER_IDS || '')
+      .split(',').map(id => id.trim()).filter(Boolean);
+    this.adminUserIds = new Set(configuredAdminIds.filter(id => snowflakePattern.test(id)));
+    if (configuredAdminIds.length !== this.adminUserIds.size) {
+      this.logger.warn('[Access] ADMIN_USER_IDS contiene IDs inválidos; se ignorarán.');
+    }
     this.locale = null;
 
     /** @type {string[]} Environment settings still required before tickets can open. */

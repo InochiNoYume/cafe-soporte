@@ -416,10 +416,14 @@ Al comenzar cada fase, actualizar este documento con:
 - Riesgos y decisiones pendientes.
 
 **Seguimiento actual (20-12-2026):**
-- Fase 1 — Auditoría técnica: en progreso. Se revisaron los handlers principales, el ciclo de vida de tickets, comprobación de staff, configuración y capa de base de datos.
-- Hallazgo bloqueante: la reclamación no actualiza overwrites del canal; además, el equipo recibe permiso de escritura desde la creación.
-- Fase 2 — Permisos: pendiente de implementación y de confirmar excepciones de supervisores/administradores.
-- Fase 3 — Menú desplegable unificado: especificación documentada; pendiente de implementación.
-- Fases restantes: pendientes.
+- Fase 1 — Auditoría técnica: completada a nivel de revisión de código. Se revisaron los handlers principales, el ciclo de vida de tickets, comprobación de staff, configuración, registro de componentes y capa de base de datos.
+- Fase 2 — Permisos: en implementación en la PR #8. Incluye modo de solo lectura antes de reclamar, aislamiento de roles y overwrites individuales al reclamar, liberación, transferencia, protección de hilos y reconciliación de tickets abiertos al iniciar el bot.
+- Fase 3 — Menú desplegable unificado: implementado en la PR #8 para reclamar, liberar, transferir, cambiar tipo, cerrar, reabrir, eliminar, prioridad, bloqueo, notas y participantes.
+- Fase 5 — Embeds y banners: en implementación en la PR #8. El resumen mantiene usuario, encargado, estado, tipo y respuestas; los banners de estado son opcionales y se publican después del menú. Falta incorporar los archivos gráficos aprobados.
+- Fase 6 — Acciones y notificaciones: en implementación en la PR #8. Se incluyen menciones al creador y al equipo del tipo, y respuestas de interacción posteriores a la operación.
+- Fase 8 — Pruebas y despliegue: pendiente de resultados de GitHub Actions y pruebas de integración en un servidor de prueba.
+- PR de implementación: https://github.com/InochiNoYume/cafe-soporte/pull/8 (Draft, sin fusionar).
+- Configuración de entorno: reservada para la fase final, como acordó el propietario del proyecto.
+- Datos pendientes: excepciones de supervisores/administradores y archivos gráficos definitivos.
 
-No se declara ninguna fase completada hasta ejecutar las pruebas correspondientes.
+Los cambios de la PR #8 no se consideran terminados ni desplegables hasta que CI pase, se revisen los resultados y se completen las decisiones pendientes.

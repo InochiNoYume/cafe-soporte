@@ -36,17 +36,46 @@ function formatDuration(ms) {
 }
 
 function panelEmbed(client) {
-  const description = configuredText(client, 'panelDescription', client.t('embeds.panel.description'));
-  const footer = configuredText(client, 'panelFooter', client.t('embeds.panel.footer'));
-  return new EmbedBuilder()
-    .setTitle(configuredText(client, 'panelTitle', client.t('embeds.panel.title')))
+  const description = configuredText(
+    client,
+    'panelDescription',
+    'Bienvenido al centro de atención de **Café Soporte**. Selecciona el motivo de tu solicitud en el menú inferior y completa el formulario correspondiente. Nuestro equipo recibirá la información para atenderte.'
+  );
+  const footer = configuredText(
+    client,
+    'panelFooter',
+    'CAFÉ SOPORTE  •  Atención organizada, privada y personalizada'
+  );
+  const embed = new EmbedBuilder()
+    .setAuthor({ name: 'CAFÉ SOPORTE  /  CENTRO DE ATENCIÓN' })
+    .setTitle(configuredText(client, 'panelTitle', '¿En qué podemos ayudarte?'))
     .setDescription(description)
     .setColor(configuredColor(client, 'panel', client.config.mainColor))
-    .setFooter({
-      text: footer,
-      iconURL: null
-    })
-    .setTimestamp();
+    .setFooter({ text: footer });
+
+  const types = (client.config.ticketTypes ?? []).filter(type => type.enabled !== false).slice(0, 20);
+  if (types.length) {
+    embed.addFields(types.map(type => ({
+      name: `${type.emoji || '🎫'}  ${String(type.name || 'Solicitud').slice(0, 240)}`,
+      value: String(type.description || 'Abre una solicitud para recibir atención.').slice(0, 1024),
+      inline: true,
+    })));
+  }
+
+  embed.addFields(
+    {
+      name: 'CÓMO FUNCIONA',
+      value: '① Elige el tipo de ticket.\n② Responde las preguntas del formulario.\n③ Se abrirá un canal privado para continuar la atención.',
+      inline: false,
+    },
+    {
+      name: 'ATENCIÓN PRIVADA',
+      value: 'Tu solicitud y tus respuestas solo estarán disponibles para ti y el personal autorizado. Evita compartir contraseñas o datos sensibles.',
+      inline: false,
+    },
+  );
+
+  return embed;
 }
 
 function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers }) {

@@ -106,18 +106,30 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
     { name: 'Tipo', value: ticketType.name, inline: true },
   );
 
-  // Always show answers as fields when questions are defined
-  if (hasAnswers) {
-    ticketType.questions.forEach((q, i) => {
-      // Discord limits: field name 256, value 1024 characters. A longer question
-      // maxLength in the config made addFields throw after the channel existed.
-      if (answers[i]) {
-        embed.addFields({ name: String(q.label).slice(0, 256), value: answers[i], inline: false });
-      }
-    });
-  }
-
   return embed;
+}
+
+/**
+ * Keeps form answers in a separate embed so the ticket summary and all answers
+ * stay below Discord's 6,000-character per-embed limit, even with five long
+ * modal answers and a custom description.
+ */
+function ticketAnswersEmbed(client, { ticketType, answers, count }) {
+  const fields = (ticketType.questions ?? []).slice(0, 5)
+    .map((question, index) => ({
+      name: String(question.label).slice(0, 256),
+      value: String(answers[index] ?? '').slice(0, 1024),
+      inline: false,
+    }))
+    .filter(field => field.value.length > 0);
+
+  if (fields.length === 0) return null;
+
+  return new EmbedBuilder()
+    .setTitle('Respuestas del formulario')
+    .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
+    .addFields(fields)
+    .setFooter({ text: `Ticket #${count} · Respuestas` });
 }
 
 function ticketClosedEmbed(client, { closer, reason }) {
@@ -274,6 +286,7 @@ module.exports = {
   formatDuration,
   panelEmbed,
   ticketOpenedEmbed,
+  ticketAnswersEmbed,
   ticketClosedEmbed,
   ticketClosedDMEmbed,
   ticketReopenedEmbed,

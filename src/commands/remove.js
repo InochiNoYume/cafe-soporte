@@ -7,7 +7,7 @@ module.exports = {
     .setName('remove')
     .setDescription('[STAFF] Quita a una persona del ticket.')
     .addUserOption(opt =>
-      opt.setName('user').setDescription('The user to remove').setRequired(true)
+      opt.setName('user').setDescription('Persona que deseas retirar.').setRequired(true)
     ),
 
   async execute(client, interaction) {

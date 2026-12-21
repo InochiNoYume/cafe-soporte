@@ -267,7 +267,7 @@ class TicketClient extends Client {
 
   isStaff(member, ticketType = null) {
     if (!member) return false;
-    if (this.isOwner(member) || this.isSupervisor(member)) return true;
+    if (this.isOwner(member) || this.isAdminUser(member) || this.isSupervisor(member)) return true;
     if (member.permissions.has('Administrator')) return true;
 
     const roles = (ticketType?.staffRoles?.length > 0)

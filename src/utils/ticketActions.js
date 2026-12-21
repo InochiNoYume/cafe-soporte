@@ -1563,18 +1563,7 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
     transcriptFile = buildTranscriptFile(client, ticket, transcriptHtml);
   }
 
-  // Post to the log channel with the (replaced) transcript link, or the file.
-  if ((transcriptUrl || transcriptFile) && client.config.logs && client.config.logsChannelId) {
-    const logChannel = await channel.guild.channels.fetch(client.config.logsChannelId).catch(() => null);
-    if (logChannel) {
-      const updated  = await db.getTicketByChannel(channel.id) ?? ticket;
-      const duration = (updated.closed_at ?? Date.now()) - updated.created_at;
-      await logChannel.send({
-        embeds: [ticketLogEmbed(client, { ticket: updated, closer: deleter, reason: ticket.close_reason, duration, transcriptUrl })],
-        ...(transcriptFile ? { files: [transcriptFile] } : {}),
-      }).catch(() => null);
-    }
-  }
+  // The delete-confirm handler posts one complete deletion log, regardless of transcript availability.
 
   return transcriptUrl;
 }

@@ -42,19 +42,19 @@ test('claiming updates the persistent assignee field', async () => {
   const channel = makeChannel([]);
   await refreshTicketMessage(channel, true, { priority: 'medium' }, { claimedBy: '123' }, makeClient(pl));
   const fields = channel.state.edited.embeds[0].toJSON().fields;
-  assert.deepEqual(fields, [{ name: 'Encargado', value: '<@123>', inline: true }]);
+  assert.deepEqual(fields, [{ name: 'RESPONSABLE', value: '<@123>', inline: true }]);
 });
 
 test('refresh replaces a legacy English claim field with the assignee field', async () => {
   const channel = makeChannel([{ name: '🙋 Claimed by', value: '<@1>', inline: true }]);
   await refreshTicketMessage(channel, true, { priority: 'medium' }, { claimedBy: '123' }, makeClient(pl));
   const fields = channel.state.edited.embeds[0].toJSON().fields;
-  assert.deepEqual(fields, [{ name: 'Encargado', value: '<@123>', inline: true }]);
+  assert.deepEqual(fields, [{ name: 'RESPONSABLE', value: '<@123>', inline: true }]);
 });
 
 test('unclaiming keeps the assignee field and marks the ticket unassigned', async () => {
   const channel = makeChannel([{ name: '🙋 Przejęte przez', value: '<@123>', inline: true }]);
   await refreshTicketMessage(channel, false, { priority: 'medium' }, { claimedBy: null }, makeClient(pl));
   const fields = channel.state.edited.embeds[0].toJSON().fields ?? [];
-  assert.deepEqual(fields, [{ name: 'Encargado', value: 'Sin asignar', inline: true }]);
+  assert.deepEqual(fields, [{ name: 'RESPONSABLE', value: 'Sin asignar', inline: true }]);
 });

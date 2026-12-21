@@ -45,9 +45,18 @@ module.exports = {
     try {
       await addRating(ticketId, interaction.user.id, rating, comment);
     } catch (error) {
+      // The UNIQUE(ticket_id) constraint is the final arbiter when two modal
+      // submissions race. Report the losing submission as already rated rather
+      // than a generic database failure.
+      const code = String(error.code ?? error.errno ?? '');
+      const message = String(error.message ?? '');
+      if (code === '23505' || code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+          code === 'ER_DUP_ENTRY' || /unique constraint|duplicate entry/i.test(message)) {
+        return interaction.editReply({ content: client.t('messages.alreadyRated') });
+      }
       client.logger.error(`[Rating] Could not save ticket #${ticketId}: ${error.message}`);
       return interaction.editReply({
-        content: 'No se pudo guardar tu valoración. Comprueba si ya fue registrada e inténtalo nuevamente.',
+        content: 'No se pudo guardar tu valoración. Inténtalo nuevamente más tarde.',
       });
     }
 

@@ -4,7 +4,7 @@ const { getTicketByChannel, addNote, getNotes } = require('../database');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('note')
-    .setDescription('Manage staff notes for this ticket.')
+    .setDescription('[STAFF] Administra las notas internas del ticket.')
     .addSubcommand(sub =>
       sub.setName('add')
          .setDescription('Add a note.')

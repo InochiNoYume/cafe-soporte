@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner } = require('../src/utils/ticketActions');
+const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner, buildTicketSummaryFields } = require('../src/utils/ticketActions');
 
 function collection(messages) {
   return {
@@ -148,4 +148,30 @@ test('disabled ticket banner does not add an empty embed', () => {
     logger: { warn() {} },
   }, 'open');
   assert.equal(banner, null);
+});
+
+
+test('ticket summary keeps exactly one RESPONSABLE field after assignment', () => {
+  const existing = [
+    { name: 'SOLICITANTE', value: '<@creator>', inline: true },
+    { name: 'RESPONSABLE', value: 'Sin asignar', inline: true },
+    { name: 'ESTADO', value: 'ABIERTO', inline: true },
+    { name: 'PRIORIDAD', value: '◇ Media', inline: true },
+    { name: 'Encargado', value: '<@old-staff>', inline: true },
+    { name: 'Tipo', value: 'Ayuda general', inline: true },
+  ];
+  const fields = buildTicketSummaryFields(existing, 'new-staff', { locale: {} });
+  const assignees = fields.filter(field => ['RESPONSABLE', 'Responsable', 'ENCARGADO', 'Encargado', 'ASSIGNEE'].includes(field.name));
+  assert.equal(assignees.length, 1);
+  assert.equal(assignees[0].name, 'RESPONSABLE');
+  assert.equal(assignees[0].value, '<@new-staff>');
+  assert.equal(fields.some(field => field.name === 'Tipo'), false);
+});
+
+test('ticket summary displays Sin asignar in its single RESPONSABLE field after unclaim', () => {
+  const fields = buildTicketSummaryFields([
+    { name: 'RESPONSABLE', value: '<@former-staff>', inline: true },
+    { name: 'Encargado', value: '<@former-staff>', inline: true },
+  ], null, { locale: {} });
+  assert.deepEqual(fields, [{ name: 'RESPONSABLE', value: 'Sin asignar', inline: true }]);
 });

@@ -1676,7 +1676,7 @@ async function getStaffMemberOverwriteIds(client, channel, ticket) {
     // A staff member explicitly added with /add has a direct ViewChannel
     // allow overwrite. Preserve that participant exception when the ticket is
     // claimed; only ordinary staff access inherited from their role is revoked.
-    if (overwrite.allow?.has(PermissionFlagsBits.ViewChannel)) continue;
+    if (overwrite.allow?.toArray?.().includes('ViewChannel')) continue;
     const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
     if (member && !client.isSupervisor?.(member) && !client.isAdminUser?.(member) && client.isStaff(member, type)) ids.push(overwrite.id);
   }

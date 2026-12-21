@@ -18,7 +18,7 @@ test('startup hierarchy check only warns for roles the bot actually edits', () =
   process.env.GUILD_ID = 'guild';
   const warnings = [];
   const roles = new Map([
-    ['staff', { id: 'staff', name: 'Staff', position: 5 }],
+    ['staff', { id: 'staff', name: 'Staff', position: 15 }],
     ['blocked', { id: 'blocked', name: 'Blocked', position: 99 }],
     ['required', { id: 'required', name: 'Required', position: 98 }],
   ]);

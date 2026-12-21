@@ -168,19 +168,31 @@ function formatDate(date, locale = 'en-GB') {
   }).format(date);
 }
 
+const MAX_TRANSCRIPT_MESSAGES = 50_000;
+
 async function fetchAllMessages(channel) {
   const messages = [];
-  let lastId;
+  const visitedCursors = new Set();
+  let before;
 
   while (true) {
     const options = { limit: 100 };
-    if (lastId) options.before = lastId;
+    if (before) options.before = before;
 
     const batch = await channel.messages.fetch(options);
-    if (batch.size === 0) break;
+    if (!batch?.size) break;
 
     messages.push(...batch.values());
-    lastId = batch.last().id;
+    if (messages.length > MAX_TRANSCRIPT_MESSAGES) {
+      throw new Error(`Transcript exceeds the safety limit of ${MAX_TRANSCRIPT_MESSAGES.toLocaleString()} messages.`);
+    }
+
+    const oldest = batch.last()?.id;
+    if (!oldest || visitedCursors.has(oldest)) {
+      throw new Error('Transcript pagination stopped because Discord returned a repeated message cursor.');
+    }
+    visitedCursors.add(oldest);
+    before = oldest;
 
     if (batch.size < 100) break;
   }
@@ -933,4 +945,4 @@ async function generateTranscript(channel, ticketInfo, guildName, design = 'mode
   return design === 'classic' ? renderClassic(ctx) : renderModern(ctx);
 }
 
-module.exports = { generateTranscript };
+module.exports = { generateTranscript, fetchAllMessages };

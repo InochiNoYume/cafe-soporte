@@ -2182,8 +2182,7 @@ async function performClaimUnlocked(client, channel, ticket, staffId, mainMessag
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
 
   let snapshots = [];
-  try {
-    const fresh = await db.getTicketByChannel(ticket.channel_id);
+  const fresh = await db.getTicketByChannel(ticket.channel_id);
     if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
     if (fresh.claimed_by) throw new Error('El ticket ya fue reclamado por otro miembro.');
     const staffMember = channel.guild.members.cache?.get(staffId)
@@ -2214,7 +2213,6 @@ async function performClaimUnlocked(client, channel, ticket, staffId, mainMessag
       }
     });
     return updated;
-  }
 }
 
 /** Release a claimed ticket, restoring the team to read-only access. */
@@ -2228,8 +2226,7 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
 
   let snapshots = [];
-  try {
-    const fresh = await db.getTicketByChannel(ticket.channel_id);
+  const fresh = await db.getTicketByChannel(ticket.channel_id);
     if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
     if (!fresh.claimed_by) throw new Error('El ticket no está reclamado.');
     if (actorId) {
@@ -2262,7 +2259,6 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
       }
     });
     return updated;
-  }
 }
 
 module.exports = {

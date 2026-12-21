@@ -21,7 +21,7 @@ process.env.DATABASE_URL = 'sqlite::memory:';
 process.env.MSK_API_KEY  = 'YOUR_MSK_API_KEY_HERE';
 const db = require('../src/database');
 const { configuredKey, isMskConfigured } = require('../src/utils/mskApi');
-const { performClose } = require('../src/utils/ticketActions');
+const { performClose, buildTranscriptFile } = require('../src/utils/ticketActions');
 
 const GUILD = 'g1';
 let nextChannel = 1;
@@ -122,4 +122,18 @@ test('by default the close DM carries the transcript file', async () => {
 
   assert.equal(sent.dm.length, 1);
   assert.equal(sent.dm[0].files?.length, 1);
+});
+
+test('transcript file fallback is attached below Discord upload size limit', () => {
+  const file = buildTranscriptFile({ logger: { warn() {} } }, { id: 44 }, '<html>small</html>');
+  assert.ok(file);
+  assert.equal(file.name, 'transcript-44.html');
+});
+
+test('oversized transcript is not sent as a Discord attachment', () => {
+  const warnings = [];
+  const html = 'x'.repeat(9 * 1024 * 1024 + 1);
+  const file = buildTranscriptFile({ logger: { warn: message => warnings.push(message) } }, { id: 45 }, html);
+  assert.equal(file, null);
+  assert.match(warnings[0], /too large to attach/);
 });

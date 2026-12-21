@@ -28,7 +28,7 @@
     }
   },
 
-  // Optional state banners are sent after the ticket action menu.
+  // The open banner is embedded in the ticket's main message, above its action menu. The closed-state banner remains separate.
   // HTTPS URLs are configured through X Systems Environment; local files remain a fallback.
   "ticketBanners": {
     "open": {

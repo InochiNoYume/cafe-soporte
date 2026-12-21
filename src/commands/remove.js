@@ -27,9 +27,6 @@ module.exports = {
         if (user.id === ticket.creator_id) throw new Error(client.t('messages.cannotRemoveCreator'));
         if (user.id === ticket.claimed_by) throw new Error('Transfiere o libera el ticket antes de retirar al encargado.');
         const member = await interaction.guild.members.fetch(user.id).catch(() => null);
-        if (member && client.isStaff(member, client.ticketTypeOf(ticket))) {
-          throw new Error('No puedes retirar el acceso de un miembro del equipo mediante /remove.');
-        }
         await channel.permissionOverwrites.delete(user.id);
       });
       return interaction.editReply(client.t('messages.userRemoved', { user: `<@${user.id}>` }));

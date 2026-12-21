@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../database');
+const { withTicketActionLock } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -35,13 +36,20 @@ module.exports = {
     }
 
     try {
-      await interaction.channel.setName(newName);
+      await withTicketActionLock(interaction.channelId, 'rename', async () => {
+        const fresh = await getTicketByChannel(interaction.channelId);
+        if (!fresh || fresh.status !== 'open') {
+          throw new Error(client.t('messages.ticketAlreadyClosed'));
+        }
+        await interaction.channel.setName(newName);
+      });
       return interaction.editReply(client.t('messages.ticketRenamed', { name: newName }));
     } catch (err) {
       client.logger.warn(`[Rename] Could not rename channel: ${err.message}`);
-      return interaction.editReply(
-        'No se pudo cambiar el nombre del canal. Comprueba los permisos del bot o inténtalo más tarde.'
-      );
+      const message = /acción en curso/i.test(err.message)
+        ? err.message
+        : 'No se pudo cambiar el nombre del canal. Comprueba los permisos del bot o inténtalo más tarde.';
+      return interaction.editReply(message);
     }
   },
 };

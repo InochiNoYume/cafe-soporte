@@ -26,12 +26,17 @@ module.exports = {
       try { return interaction.fields.getTextInputValue(`q_${i}`) ?? ''; } catch { return ''; }
     });
 
-    const invalidRequired = (ticketType.questions ?? []).slice(0, 5).find((question, index) =>
-      question.required !== false && !String(answers[index] ?? '').trim()
-    );
-    if (invalidRequired) {
+    const invalidQuestion = (ticketType.questions ?? []).slice(0, 5).find((question, index) => {
+      const answer = String(answers[index] ?? '').trim();
+      if (!answer) return question.required !== false;
+      const minLength = Number.isInteger(question.minLength) ? question.minLength : 0;
+      return answer.length < minLength;
+    });
+    if (invalidQuestion) {
+      const isRequired = invalidQuestion.required !== false;
+      const reason = isRequired ? 'es obligatoria' : `debe contener al menos ${invalidQuestion.minLength} caracteres`;
       return interaction.reply({
-        content: `La pregunta «${invalidRequired.label}» es obligatoria. Completa ese campo e inténtalo nuevamente.`,
+        content: `La pregunta «${invalidQuestion.label}» ${reason}. Revisa el formulario e inténtalo nuevamente.`,
         flags: MessageFlags.Ephemeral,
       });
     }

@@ -72,9 +72,9 @@ test('captureFinalTranscript closes the row even when transcripts are disabled',
   const channelId = await newOpenTicket();
   const ticket = await db.getTicketByChannel(channelId);
 
-  const url = await captureFinalTranscript(fakeClient(), { id: channelId }, ticket, { id: 'staff1' });
+  const result = await captureFinalTranscript(fakeClient(), { id: channelId }, ticket, { id: 'staff1' });
 
-  assert.equal(url, null);
+  assert.deepEqual(result, { transcriptUrl: null, transcriptFile: null });
   const row = await db.getTicketByChannel(channelId);
   assert.equal(row.status, 'closed');
   assert.equal(row.closed_by, 'staff1');

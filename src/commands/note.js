@@ -18,25 +18,24 @@ module.exports = {
     ),
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
 
     const sub = interaction.options.getSubcommand();
 
     if (sub === 'add') {
       await addNote(ticket.id, interaction.user.id, interaction.options.getString('text'));
-      return interaction.reply({ content: client.t('messages.noteAdded'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.noteAdded'));
     }
 
     if (sub === 'list') {
       const notes = await getNotes(ticket.id); // chronological (oldest first)
       if (notes.length === 0) {
-        return interaction.reply({ content: client.t('messages.notesEmpty'), flags: MessageFlags.Ephemeral });
+        return interaction.editReply(client.t('messages.notesEmpty'));
       }
 
       // Respect Discord embed limits: max 25 fields AND ~6000 total characters.
@@ -78,7 +77,7 @@ module.exports = {
         });
       }
 
-      return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ embeds: [embed] });
     }
   },
 };

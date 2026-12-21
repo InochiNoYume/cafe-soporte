@@ -5,7 +5,7 @@ const { withTicketActionLock } = require('../utils/ticketActions');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('remove')
-    .setDescription('Remove a user from the ticket.')
+    .setDescription('[STAFF] Quita a una persona del ticket.')
     .addUserOption(opt =>
       opt.setName('user').setDescription('The user to remove').setRequired(true)
     ),

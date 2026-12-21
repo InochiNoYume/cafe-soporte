@@ -150,6 +150,15 @@ test('the open-ticket limit is enforced', async () => {
   assert.deepEqual(refusal.vars, { limit: '1' });
 });
 
+test('the one-open-ticket rule also applies to the configured bot owner', async () => {
+  await db.createTicket({ channelId: 'owner-lim1', guildId: GUILD, creatorId: 'owner-busy', type: 'support' });
+  const client = fakeClient();
+  client.isOwner = () => true;
+  const refusal = await getOpenRefusal(client, fakeMember('owner-busy'), null);
+  assert.equal(refusal.key, 'messages.ticketLimitReached');
+  assert.deepEqual(refusal.vars, { limit: '1' });
+});
+
 test('concurrent opens by one user create only one ticket', async () => {
   let created = 0;
   let releaseCreate;

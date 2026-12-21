@@ -2,18 +2,29 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { withTicketActionLock } = require('../src/utils/ticketActions');
 
-test('only one state-changing operation can run on the same ticket at a time', async () => {
+test('state-changing operations on the same ticket are queued in order', async () => {
   let release;
   const pending = new Promise(resolve => { release = resolve; });
-  const first = withTicketActionLock('ticket-1', 'claim', async () => pending);
+  const events = [];
+  const first = withTicketActionLock('ticket-1', 'unclaim', async () => {
+    events.push('unclaim:start');
+    await pending;
+    events.push('unclaim:end');
+    return 'released';
+  });
   await new Promise(resolve => setImmediate(resolve));
 
-  await assert.rejects(
-    withTicketActionLock('ticket-1', 'close', async () => true),
-    /otra operación en curso/,
-  );
+  const second = withTicketActionLock('ticket-1', 'close', async () => {
+    events.push('close:start');
+    return 'closed';
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['unclaim:start']);
+
   release();
-  assert.equal(await first, undefined);
+  assert.equal(await first, 'released');
+  assert.equal(await second, 'closed');
+  assert.deepEqual(events, ['unclaim:start', 'unclaim:end', 'close:start']);
 });
 
 test('different tickets can be processed concurrently', async () => {

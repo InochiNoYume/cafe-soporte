@@ -681,18 +681,43 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 // staff releases a ticket and immediately submits the close-reason modal.
 const ticketActionLocks = new Map();
 
-async function withTicketActionLock(channelId, action, operation) {
+async function withTicketActionLock(channelId, action, operation, { queueTimeoutMs = 12_000 } = {}) {
   if (!channelId) throw new Error('No se pudo identificar el ticket para esta operación.');
 
   const previous = ticketActionLocks.get(channelId);
+  let cancelledWhileQueued = false;
   const current = (previous ? previous.catch(() => undefined) : Promise.resolve())
-    .then(operation);
+    .then(() => {
+      // A queued action that already timed out must never run later in the
+      // background, after the user has been told to retry.
+      if (cancelledWhileQueued) {
+        throw new Error('El ticket sigue ocupado por otra operación. La acción en espera se canceló; vuelve a intentarlo.');
+      }
+      return operation();
+    });
   ticketActionLocks.set(channelId, current);
 
-  try {
-    return await current;
-  } finally {
+  // Cleanup belongs to the queued promise itself, not to the caller's wait.
+  // If the caller times out, keep the queue entry until its predecessor settles
+  // so a later action cannot bypass an operation that is still running.
+  const cleanup = () => {
     if (ticketActionLocks.get(channelId) === current) ticketActionLocks.delete(channelId);
+  };
+  current.then(cleanup, cleanup);
+
+  if (!previous) return current;
+
+  let timer;
+  const queueTimeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      cancelledWhileQueued = true;
+      reject(new Error('El ticket está ocupado y tu acción esperó demasiado. La acción se canceló; vuelve a intentarlo.'));
+    }, Math.max(1, queueTimeoutMs));
+  });
+  try {
+    return await Promise.race([current, queueTimeout]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

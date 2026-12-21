@@ -83,51 +83,61 @@
   "ticketTypes": [
     {
       "codeName": "support",
-      "enabled": true,                      // false hides this type without deleting its configuration
-      "name": "Soporte general",                        // Displayed in the menu
-      "description": "Consultas, ayuda y problemas generales.",
-      "emoji": "💡",                            // The emoji of the type (can be blank)
-      "color": "",                              // Hex color or "" to use mainColor
-      "priority": "medium",                     // Predefined priority for new tickets of this type: "low", "medium", "high" or "urgent"
-      "ticketNameOption": "",                   // Template: USERNAME, USERID, TICKETCOUNT or "" for default
-      "customDescription": "Gracias por contactar con Café Soporte. Nuestro equipo te atenderá lo antes posible.",
-      "cantAccess": [],                         // Role IDs that cannot open this ticket type 
-      "requiredRoles": [],                      // Role IDs allowed to open this type, at least one is needed. [] = everyone (e.g. ["SPONSOR_ROLE_ID"] for sponsor-only support)
-      "staffRoles": [],                         // Type-specific staff roles (overrides global rolesWhoHaveAccessToTheTickets)
-      "askQuestions": true,                     // If the bot should ask the reason of the ticket
-      "questions": [
-        {
-          "label": "Asunto de la consulta",
-          "placeholder": "Resume tu consulta en pocas palabras",
-          "style": "SHORT",                     // SHORT or PARAGRAPH
-          "minLength": 3,                       // Optional minimum; 0 means no minimum
-          "maxLength": 50,                      // Maximum answer length (1–1024)
-          "required": true                    // false lets the user leave this question blank
-        },
-        {
-          "label": "Descripción",
-          "placeholder": "Cuéntanos qué necesitas y agrega los detalles relevantes",
-          "style": "PARAGRAPH",                 // SHORT or PARAGRAPH
-          "maxLength": 500,                     // Maximum answer length (1–1024)
-          "required": true                    // false lets the user leave this question blank
-        }
-      ]
-    },
-    {
-      "codeName": "custom",
       "enabled": true,
-      "name": "Otra consulta",
-      "description": "Otras solicitudes o consultas.",
-      "emoji": "⌨️",
-      "color": "",
-      "priority": "high",                       // Predefined priority: "low", "medium", "high" or "urgent"
+      "name": "Ayuda general",
+      "description": "Consultas y orientación sobre el servicio.",
+      "emoji": "💬",
+      "color": "#B86B2B",
+      "priority": "medium",
       "ticketNameOption": "",
-      "customDescription": "Describe tu solicitud para que el equipo de Café Soporte pueda orientarte.",
+      "customDescription": "Cuéntanos qué necesitas y el equipo de Café Soporte te orientará.",
       "cantAccess": [],
       "requiredRoles": [],
       "staffRoles": [],
-      "askQuestions": false,
-      "questions": []
+      "askQuestions": true,
+      "questions": [
+        { "label": "¿En qué necesitas ayuda?", "placeholder": "Resume tu consulta", "style": "SHORT", "minLength": 3, "maxLength": 100, "required": true },
+        { "label": "Cuéntanos los detalles", "placeholder": "Incluye el contexto necesario", "style": "PARAGRAPH", "maxLength": 700, "required": true }
+      ]
+    },
+    {
+      "codeName": "report",
+      "enabled": true,
+      "name": "Reportar un problema",
+      "description": "Informa de un error o de algo que no está funcionando.",
+      "emoji": "🛠️",
+      "color": "#6E473B",
+      "priority": "high",
+      "ticketNameOption": "",
+      "customDescription": "Gracias por reportar el problema. El equipo revisará la información.",
+      "cantAccess": [],
+      "requiredRoles": [],
+      "staffRoles": [],
+      "askQuestions": true,
+      "questions": [
+        { "label": "¿Qué problema encontraste?", "placeholder": "Describe el problema", "style": "SHORT", "minLength": 3, "maxLength": 100, "required": true },
+        { "label": "¿Dónde ocurre y cuándo?", "placeholder": "Indica el lugar, momento y pasos para reproducirlo si corresponde", "style": "PARAGRAPH", "maxLength": 700, "required": true },
+        { "label": "¿Tienes una captura o enlace?", "placeholder": "Pega un enlace si tienes uno (opcional)", "style": "SHORT", "maxLength": 300, "required": false }
+      ]
+    },
+    {
+      "codeName": "request",
+      "enabled": true,
+      "name": "Solicitud o consulta",
+      "description": "Propón algo o solicita orientación sobre un trámite o servicio.",
+      "emoji": "📩",
+      "color": "#586E38",
+      "priority": "medium",
+      "ticketNameOption": "",
+      "customDescription": "Gracias por enviar tu solicitud. Nuestro equipo la revisará.",
+      "cantAccess": [],
+      "requiredRoles": [],
+      "staffRoles": [],
+      "askQuestions": true,
+      "questions": [
+        { "label": "¿Qué necesitas solicitar?", "placeholder": "Resume tu solicitud", "style": "SHORT", "minLength": 3, "maxLength": 100, "required": true },
+        { "label": "Explica tu solicitud", "placeholder": "Agrega detalles, motivos o contexto", "style": "PARAGRAPH", "maxLength": 700, "required": true }
+      ]
     }
   ],
 

@@ -41,6 +41,22 @@ function claimedByLabel(client) {
   return client?.locale?.embeds?.ticketLog?.fields?.claimed ?? 'Claimed by';
 }
 
+/** Locate the persistent ticket summary message, including messages from older versions. */
+async function findTicketMainMessage(channel, client) {
+  const messages = await channel.messages.fetch({ limit: 50 });
+  return messages.find(message => {
+    if (message.author.id !== client.user.id || message.embeds.length === 0) return false;
+    const fields = message.embeds[0].fields ?? [];
+    const hasSummaryFields = fields.some(field => ['Usuario', 'Encargado'].includes(field.name));
+    const hasTicketControls = message.components.some(row =>
+      row.components.some(component =>
+        ['tb_ticketActions', 'tb_close', 'tb_claim', 'tb_unclaim'].includes(component.customId)
+      )
+    );
+    return hasSummaryFields || hasTicketControls;
+  }) ?? null;
+}
+
 // ─── Channel Topic ────────────────────────────────────────────────────────────
 
 async function updateChannelTopic(channel, ticket, overrides = {}, client) {
@@ -96,15 +112,7 @@ async function sendTicketBanner(channel, client, state) {
 
 async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, client) {
   try {
-    const messages   = await channel.messages.fetch({ limit: 50 });
-    const openingMsg = messages.find(m =>
-      m.author.id === client.user.id &&
-      m.embeds.length > 0 &&
-      m.components.length > 0 &&
-      m.components[0].components.some(c =>
-        ['tb_ticketActions', 'tb_close', 'tb_claim', 'tb_unclaim'].includes(c.customId)
-      )
-    );
+    const openingMsg = await findTicketMainMessage(channel, client);
 
     if (!openingMsg) {
       client.logger.warn('[refreshTicketMessage] Opening message not found.');
@@ -524,14 +532,20 @@ async function performClose(client, channel, ticket, closer, reason) {
 async function performCloseInner(client, channel, ticket, closer, reason) {
   const cfg = client.config.closeOption ?? {};
 
-  // 1. Disable all ticket buttons immediately
+  // 1. Keep the main ticket summary and its state menu; disable auxiliary controls.
+  let mainTicketMessage = null;
   try {
-    const recent      = await channel.messages.fetch({ limit: 20 });
-    const withButtons = recent.filter(
-      m => m.author.id === client.user.id && m.components.length > 0
+    const recent = await channel.messages.fetch({ limit: 50 });
+    mainTicketMessage = await findTicketMainMessage(channel, client);
+    const auxiliary = recent.filter(message =>
+      message.author.id === client.user.id &&
+      message.components.length > 0 &&
+      message.id !== mainTicketMessage?.id
     );
-    await Promise.all(withButtons.map(m => m.edit({ components: [] }).catch(() => null)));
-  } catch { /* ignore */ }
+    await Promise.all(auxiliary.map(message => message.edit({ components: [] }).catch(() => null)));
+  } catch (error) {
+    client.logger.warn(`[performClose] Could not refresh auxiliary controls: ${error.message}`);
+  }
 
   // 2. Generate the transcript. It is uploaded to the MSK service only when a
   //    real API key is configured; otherwise (or when the upload fails) it is
@@ -589,13 +603,31 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   await db.closeTicket(channel.id, closer.id, reason, transcriptHtml);
   const updatedTicket = await db.getTicketByChannel(channel.id);
 
-  // 4. Post closed embed + delete button (+ optional reopen button)
+  // 4. Update the persistent summary in place so questions and answers remain visible.
   const deleteRow = buildClosedButtons(client);
-
-  await channel.send({
-    embeds:     [ticketClosedEmbed(client, { closer, reason })],
-    components: [deleteRow],
-  }).catch(() => null);
+  if (mainTicketMessage) {
+    const previousEmbed = mainTicketMessage.embeds[0];
+    const fields = (previousEmbed.fields ?? []).filter(field =>
+      !['Estado', 'Motivo de cierre', 'Cerrado por'].includes(field.name)
+    );
+    fields.push({ name: 'Estado', value: 'Cerrado', inline: true });
+    fields.push({ name: 'Cerrado por', value: `<@${closer.id}>`, inline: true });
+    fields.push({
+      name: 'Motivo de cierre',
+      value: String(reason || client.t('messages.noReasonGiven')).slice(0, 1024),
+      inline: false,
+    });
+    const closedEmbed = EmbedBuilder.from(previousEmbed)
+      .setTitle(client.t('embeds.ticketClosed.title'))
+      .setColor(0xED4245)
+      .setFields(fields);
+    await mainTicketMessage.edit({ embeds: [closedEmbed], components: [deleteRow] });
+  } else {
+    await channel.send({
+      embeds: [ticketClosedEmbed(client, { closer, reason })],
+      components: [deleteRow],
+    });
+  }
   await sendTicketBanner(channel, client, 'closed').catch(error =>
     client.logger.warn(`[TicketBanner] Could not send closed banner: ${error.message}`)
   );
@@ -724,12 +756,30 @@ async function performReopen(client, channel, ticket, reopener) {
     );
   }
 
-  // 4. Post reopened embed + fresh ticket button row
+  // 4. Restore the same summary message and its contextual action menu.
   const buttons = buildTicketButtons(client, !!updated.claimed_by, updated);
-  await channel.send({
-    embeds:     [ticketReopenedEmbed(client, { reopener })],
-    components: [buttons],
-  }).catch(() => null);
+  const mainMessage = await findTicketMainMessage(channel, client);
+  if (mainMessage) {
+    const previousEmbed = mainMessage.embeds[0];
+    const fields = (previousEmbed.fields ?? [])
+      .filter(field => !['Motivo de cierre', 'Cerrado por'].includes(field.name))
+      .map(field => field.name === 'Estado'
+        ? { name: field.name, value: 'Abierto', inline: field.inline }
+        : field);
+    if (!fields.some(field => field.name === 'Estado')) {
+      fields.push({ name: 'Estado', value: 'Abierto', inline: true });
+    }
+    const reopenedEmbed = EmbedBuilder.from(previousEmbed)
+      .setTitle(client.t('embeds.ticketOpened.title'))
+      .setColor(parseInt(String(client.config.mainColor ?? '#D98BB8').replace('#', ''), 16) || 0xD98BB8)
+      .setFields(fields);
+    await mainMessage.edit({ embeds: [reopenedEmbed], components: [buttons] });
+  } else {
+    await channel.send({
+      embeds: [ticketReopenedEmbed(client, { reopener })],
+      components: [buttons],
+    });
+  }
   await sendTicketBanner(channel, client, 'open').catch(error =>
     client.logger.warn(`[TicketBanner] Could not send reopened banner: ${error.message}`)
   );

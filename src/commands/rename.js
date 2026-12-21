@@ -37,7 +37,7 @@ module.exports = {
     // Reply first — setName can be slow due to Discord rate-limits (2/10min per channel)
     await interaction.reply(
       client.t('messages.ticketRenamed', { name: newName }) +
-      '\n> ⚠️ *Discord limitiert Umbenennungen auf 2 pro 10 Minuten – der neue Name erscheint in Kürze.*'
+      '\n> ⚠️ Discord limita los cambios de nombre a 2 cada 10 minutos; el nuevo nombre aparecerá en breve.'
     );
 
     await interaction.channel.setName(newName).catch(err => {

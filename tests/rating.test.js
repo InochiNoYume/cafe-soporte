@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 process.env.DATABASE_URL = 'sqlite::memory:';
 const db = require('../src/database');
 const rateButton = require('../src/components/buttons/rateTicket');
+const { formatRatingLabel } = require('../src/components/modals/rateComment');
 
 const GUILD = 'g1';
 
@@ -46,4 +47,21 @@ test('anyone else is refused', async () => {
 
   assert.equal(i.calls.modal, 0);
   assert.equal(i.calls.reply[0].content, 'messages.onlyCreatorCanRate');
+});
+
+
+test('rating labels show exactly the selected number of filled stars', () => {
+  const labels = ['Muy malo', 'Malo', 'Regular', 'Bueno', 'Excelente'];
+  const client = { t: key => labels[Number(key.split('.').pop()) - 1] };
+  for (let rating = 1; rating <= 5; rating++) {
+    const label = formatRatingLabel(client, rating);
+    assert.equal((label.match(/★/g) ?? []).length, rating);
+    assert.equal((label.match(/☆/g) ?? []).length, 5 - rating);
+    assert.ok(label.endsWith(labels[rating - 1]));
+  }
+});
+
+test('rating labels reject values outside the supported range', () => {
+  assert.throws(() => formatRatingLabel({ t: () => 'x' }, 0), /entre 1 y 5/);
+  assert.throws(() => formatRatingLabel({ t: () => 'x' }, 6), /entre 1 y 5/);
 });

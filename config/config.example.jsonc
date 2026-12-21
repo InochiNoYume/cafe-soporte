@@ -151,7 +151,7 @@
   "rolesWhoCanNotCreateTickets": [],
 
   // ─── Ping on Open ────────────────────────────────────────────────────────────
-  "pingRoleWhenOpened": false,
+  "pingRoleWhenOpened": true,
   "roleToPingWhenOpenedId": ["ROLE_ID_TEAM"],
 
   // ─── Logging ─────────────────────────────────────────────────────────────────

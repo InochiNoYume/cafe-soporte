@@ -99,3 +99,18 @@ test('example placeholders are sanitized and JSON overrides merge recursively', 
     nested: { b: 3 }, list: [2],
   }), { nested: { a: 1, b: 3 }, list: [2] });
 });
+
+test('loadConfig uses repository defaults plus environment without config.jsonc', () => {
+  const { loadConfig } = require('../src/config');
+  const config = loadConfig({
+    OPEN_TICKET_CHANNEL_ID: ID_A,
+    STAFF_ROLE_IDS: ID_B,
+    TICKET_TYPE_SUPPORT_CATEGORY_ID: ID_A,
+    CONFIG_JSON: JSON.stringify({ mainColor: '#123456', closeOption: { dmUser: false } }),
+  });
+  assert.equal(config.openTicketChannelId, ID_A);
+  assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, [ID_B]);
+  assert.equal(config.ticketTypes.find(type => type.codeName === 'support').categoryId, ID_A);
+  assert.equal(config.mainColor, '#123456');
+  assert.equal(config.closeOption.dmUser, false);
+});

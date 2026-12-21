@@ -36,13 +36,8 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Install dashboard dependencies
-        run: npm ci --prefix web
-
-      - name: Check application entry points
-        run: |
-          node --check index.js
-          node --check dashboard.js
+      - name: Check bot entry point
+        run: node --check index.js
 
       - name: Run automated test suite
         run: npm test

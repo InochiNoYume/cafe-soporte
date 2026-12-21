@@ -172,11 +172,28 @@ async function refreshTicketPanel(client) {
     client.logger.warn(`[Panel] Attribution channel ${attributionChannelId} is unavailable.`);
     return;
   }
-  const recent = await attributionChannel.messages.fetch({ limit: 50 }).catch(() => null);
-  const attributionMessage = recent?.find(item =>
-    item.author?.id === client.user.id &&
-    item.embeds?.some(embed => embed.title === 'Motor de tickets')
-  );
+  let attributionMessage = null;
+  let before;
+  const visited = new Set();
+  try {
+    while (true) {
+      const options = { limit: 100 };
+      if (before) options.before = before;
+      const batch = await attributionChannel.messages.fetch(options);
+      if (!batch.size) break;
+      attributionMessage = batch.find(item =>
+        item.author?.id === client.user.id &&
+        item.embeds?.some(embed => embed.title === 'Motor de tickets')
+      ) ?? null;
+      if (attributionMessage) break;
+      const oldest = batch.last()?.id;
+      if (!oldest || visited.has(oldest) || batch.size < 100) break;
+      visited.add(oldest);
+      before = oldest;
+    }
+  } catch (error) {
+    client.logger.warn(`[Panel] Could not search attribution history: ${error.message}`);
+  }
   if (attributionMessage) {
     await attributionMessage.edit({ embeds: [attributionEmbed], components: [] })
       .catch(err => client.logger.warn(`[Panel] Attribution refresh failed: ${err.message}`));

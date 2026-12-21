@@ -1,8 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-// __dirname = <project>/src  →  ../config = <project>/config  ✓
-const CONFIG_PATH  = path.resolve(__dirname, '../config/config.jsonc');
+// Defaults are shipped in the repository; runtime configuration comes from env.
 const EXAMPLE_PATH = path.resolve(__dirname, '../config/config.example.jsonc');
 
 /**
@@ -201,41 +200,61 @@ function applyEnvironmentOverrides(config, env = process.env) {
   return config;
 }
 
-function loadConfig() {
-  if (!fs.existsSync(CONFIG_PATH)) {
-    if (fs.existsSync(EXAMPLE_PATH)) {
-      fs.copyFileSync(EXAMPLE_PATH, CONFIG_PATH);
-      // Deliberately NOT exiting here. The freshly copied example is all
-      // placeholders, so inspectConfig() reports it as `pending` and the bot
-      // comes up with its ticket flow closed — which is the state the operator
-      // can actually repair from, because the config editor lives in the bot's
-      // own dashboard. Exiting instead (as this did until 09.09.2026) also burnt
-      // one of the supervisor's five restart attempts on a first start that was
-      // never going to succeed.
-      console.warn('[Config] config.jsonc not found — created from example. Fill in your IDs to open the ticket flow.');
-    } else {
-      console.error('[Config] config.jsonc not found and no example available. Exiting.');
-      process.exit(1);
-    }
+/** Replaces sample-only Discord IDs with empty values before validation. */
+function sanitizeExamplePlaceholders(value) {
+  const isPlaceholder = item => typeof item === 'string' &&
+    /(?:_HERE$|^ROLE_ID(?:_|$)|^CHANNEL_ID(?:_|$)|^CATEGORY_ID(?:_|$)|^LOG_CHANNEL_ID(?:_|$))/.test(item);
+  if (Array.isArray(value)) return value.filter(item => !isPlaceholder(item)).map(sanitizeExamplePlaceholders);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeExamplePlaceholders(item)]));
   }
-
-  const raw      = fs.readFileSync(CONFIG_PATH, 'utf-8');
-  const stripped = stripJsonComments(raw);
-  try {
-    return applyEnvironmentOverrides(JSON.parse(stripped));
-  } catch (err) {
-    console.error('');
-    describeParseError(stripped, err).forEach(l => console.error(l));
-    console.error('');
-    console.error('[Config] Most common causes:');
-    console.error('[Config]   • a missing comma between two entries');
-    console.error('[Config]   • one comma too many (e.g. after the last entry)');
-    console.error('[Config]   • an unclosed "quote" or a missing { } / [ ] bracket');
-    console.error('[Config] Fix the spot marked with ^ above, then restart the bot.');
-    process.exit(1);
-  }
+  return isPlaceholder(value) ? '' : value;
 }
 
+/** Deep-merge objects; arrays and scalar values replace the defaults. */
+function mergeConfig(base, override) {
+  for (const [key, value] of Object.entries(override)) {
+    if (value && typeof value === 'object' && !Array.isArray(value) &&
+        base[key] && typeof base[key] === 'object' && !Array.isArray(base[key])) {
+      mergeConfig(base[key], value);
+    } else {
+      base[key] = value;
+    }
+  }
+  return base;
+}
+
+/**
+ * Load repository defaults and apply environment-only configuration.
+ * CONFIG_JSON is an optional advanced override for settings without a dedicated
+ * environment variable. No config.jsonc file is created or required.
+ */
+function loadConfig(env = process.env) {
+  if (!fs.existsSync(EXAMPLE_PATH)) {
+    throw new Error('No se encontró config/config.example.jsonc; faltan los valores predeterminados.');
+  }
+  const raw = fs.readFileSync(EXAMPLE_PATH, 'utf-8');
+  const stripped = stripJsonComments(raw);
+  let config;
+  try {
+    config = sanitizeExamplePlaceholders(JSON.parse(stripped));
+  } catch (error) {
+    throw new Error(`No se pudieron cargar los valores predeterminados: ${error.message}`);
+  }
+  if (env.CONFIG_JSON && String(env.CONFIG_JSON).trim()) {
+    let override;
+    try {
+      override = JSON.parse(String(env.CONFIG_JSON));
+    } catch (error) {
+      throw new Error(`CONFIG_JSON no contiene JSON válido: ${error.message}`);
+    }
+    if (!override || typeof override !== 'object' || Array.isArray(override)) {
+      throw new Error('CONFIG_JSON debe ser un objeto JSON.');
+    }
+    mergeConfig(config, override);
+  }
+  return applyEnvironmentOverrides(config, env);
+}
 /**
  * Sort every configuration problem into the two buckets that decide whether the
  * bot is allowed to boot.
@@ -504,4 +523,4 @@ function validateConfig(config) {
 // stripJsonComments is exported so the dashboard can validate an edited
 // config.jsonc with exactly the same parser the bot boots with — a file the
 // dashboard accepts must never be one the bot then refuses to start on.
-module.exports = { loadConfig, inspectConfig, validateConfig, stripJsonComments, describeParseError, parseEnvIdList, applyEnvironmentOverrides };
+module.exports = { loadConfig, inspectConfig, validateConfig, stripJsonComments, describeParseError, parseEnvIdList, applyEnvironmentOverrides, sanitizeExamplePlaceholders, mergeConfig };

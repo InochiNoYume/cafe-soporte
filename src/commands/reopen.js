@@ -5,7 +5,7 @@ const { performReopen } = require('../utils/ticketActions');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('reopen')
-    .setDescription('[STAFF] Reabre un ticket cerrado.'),
+    .setDescription('[STAFF/SUPERVISOR] Reabre un ticket cerrado.'),
 
   async execute(client, interaction) {
     const ticket = await getTicketByChannel(interaction.channelId);

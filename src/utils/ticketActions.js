@@ -376,6 +376,9 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
       allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
       deny: [
         PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.SendMessagesInThreads,
+        PermissionFlagsBits.CreatePublicThreads,
+        PermissionFlagsBits.CreatePrivateThreads,
         PermissionFlagsBits.AttachFiles,
         PermissionFlagsBits.EmbedLinks,
         PermissionFlagsBits.ManageMessages,
@@ -738,8 +741,21 @@ async function performMove(client, channel, ticket, newType, movedBy) {
     for (const roleId of newStaffRoles) {
       if (!channel.guild.roles.cache.has(roleId)) continue;
       await channel.permissionOverwrites.edit(roleId, fresh.claimed_by
-        ? { ViewChannel: false, SendMessages: false }
-        : { ViewChannel: true, SendMessages: false, ReadMessageHistory: true });
+        ? {
+            ViewChannel: false,
+            SendMessages: false,
+            SendMessagesInThreads: false,
+            CreatePublicThreads: false,
+            CreatePrivateThreads: false,
+          }
+        : {
+            ViewChannel: true,
+            SendMessages: false,
+            SendMessagesInThreads: false,
+            CreatePublicThreads: false,
+            CreatePrivateThreads: false,
+            ReadMessageHistory: true,
+          });
     }
 
     for (const roleId of oldDenied.filter(id => !newDenied.includes(id))) {
@@ -1161,7 +1177,11 @@ async function editParticipantAccess(client, channel, ticket, perms) {
       const member = await channel.guild.members.fetch(id).catch(() => null);
       if (member && client.isStaff(member, ticketType)) continue;
     }
-    await channel.permissionOverwrites.edit(id, perms).catch(err =>
+    const participantPerms = { ...perms };
+    if (Object.prototype.hasOwnProperty.call(perms, 'SendMessages')) {
+      participantPerms.SendMessagesInThreads = perms.SendMessages;
+    }
+    await channel.permissionOverwrites.edit(id, participantPerms).catch(err =>
       client.logger.warn(`[Tickets] Permission edit for ${id} failed: ${err.message}`)
     );
   }
@@ -1233,6 +1253,9 @@ async function applyClaimPermissions(client, channel, ticket, staffId) {
       await channel.permissionOverwrites.edit(roleId, {
         ViewChannel: false,
         SendMessages: false,
+        SendMessagesInThreads: false,
+        CreatePublicThreads: false,
+        CreatePrivateThreads: false,
       });
     }
     await channel.permissionOverwrites.edit(staffId, {
@@ -1262,6 +1285,7 @@ async function applyUnclaimPermissions(client, channel, ticket) {
       await channel.permissionOverwrites.edit(roleId, {
         ViewChannel: true,
         SendMessages: false,
+        SendMessagesInThreads: false,
         ReadMessageHistory: true,
       });
     }
@@ -1307,6 +1331,7 @@ async function performTransfer(client, channel, ticket, newStaffId) {
     await channel.permissionOverwrites.edit(newStaffId, {
       ViewChannel: true,
       SendMessages: true,
+      SendMessagesInThreads: true,
       ReadMessageHistory: true,
       AttachFiles: true,
       EmbedLinks: true,

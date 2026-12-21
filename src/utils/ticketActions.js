@@ -712,10 +712,10 @@ async function performMove(client, channel, ticket, newType, movedBy) {
 
   const cfg = client.config;
   const oldType = (cfg.ticketTypes ?? []).find(type => type.codeName === fresh.type);
-  const oldStaffRoles = getEffectiveStaffRoles(oldType, cfg);
-  const newStaffRoles = getEffectiveStaffRoles(newType, cfg);
-  const oldDenied = oldType?.cantAccess ?? [];
-  const newDenied = newType.cantAccess ?? [];
+  const oldStaffRoles = getEffectiveStaffRoles(oldType, cfg).filter(id => channel.guild.roles.cache.has(id));
+  const newStaffRoles = getEffectiveStaffRoles(newType, cfg).filter(id => channel.guild.roles.cache.has(id));
+  const oldDenied = (oldType?.cantAccess ?? []).filter(id => channel.guild.roles.cache.has(id));
+  const newDenied = (newType.cantAccess ?? []).filter(id => channel.guild.roles.cache.has(id));
 
   // A claimed ticket may only move to a type whose team also includes the
   // current assignee. Otherwise that person could retain channel access while

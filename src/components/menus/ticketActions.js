@@ -1,6 +1,6 @@
 const { ActionRowBuilder, UserSelectMenuBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const { getTicketByChannel, setPriority, lockTicket, unlockTicket } = require('../../database');
-const { updateChannelTopic, refreshTicketMessage, editParticipantAccess } = require('../../utils/ticketActions');
+const { updateChannelTopic, refreshTicketMessage, editParticipantAccess, withTicketActionLock } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_ticketActions',
@@ -50,10 +50,15 @@ module.exports = {
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
-      await setPriority(ticket.channel_id, priority);
-      const updated = { ...ticket, priority };
-      updateChannelTopic(channel, updated, { priority, claimedBy: ticket.claimed_by ?? null }, client);
-      await refreshTicketMessage(channel, !!ticket.claimed_by, updated, { priority }, client);
+      await withTicketActionLock(channel.id, 'priority change', async () => {
+        const fresh = await getTicketByChannel(interaction.channelId);
+        if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+        if (fresh.priority === priority) throw new Error('El ticket ya tiene esa prioridad.');
+        await setPriority(fresh.channel_id, priority);
+        const updated = { ...fresh, priority };
+        updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client);
+        await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { priority }, client);
+      });
       return interaction.editReply(`Prioridad actualizada: ${client.t(`priorities.${priority}`)}.`);
     }
 
@@ -70,18 +75,24 @@ module.exports = {
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
-      await editParticipantAccess(client, channel, ticket, { SendMessages: !shouldLock }, { strict: true });
-      try {
-        if (shouldLock) await lockTicket(ticket.channel_id);
-        else await unlockTicket(ticket.channel_id);
-      } catch (error) {
-        await editParticipantAccess(client, channel, ticket, { SendMessages: shouldLock }, { strict: true })
-          .catch(rollbackError => client.logger.error(`[TicketLock] Permission rollback failed: ${rollbackError.message}`));
-        throw error;
-      }
-
-      const updated = { ...ticket, locked: shouldLock ? 1 : 0 };
-      await refreshTicketMessage(channel, !!ticket.claimed_by, updated, { locked: updated.locked }, client);
+      await withTicketActionLock(channel.id, shouldLock ? 'lock' : 'unlock', async () => {
+        const fresh = await getTicketByChannel(interaction.channelId);
+        if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+        if (!!fresh.locked === shouldLock) {
+          throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
+        }
+        await editParticipantAccess(client, channel, fresh, { SendMessages: !shouldLock }, { strict: true });
+        try {
+          if (shouldLock) await lockTicket(fresh.channel_id);
+          else await unlockTicket(fresh.channel_id);
+        } catch (error) {
+          await editParticipantAccess(client, channel, fresh, { SendMessages: shouldLock }, { strict: true })
+            .catch(rollbackError => client.logger.error(`[TicketLock] Permission rollback failed: ${rollbackError.message}`));
+          throw error;
+        }
+        const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
+        await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { locked: updated.locked }, client);
+      });
       return interaction.editReply(shouldLock ? 'La conversación quedó bloqueada.' : 'La conversación quedó desbloqueada.');
     }
 

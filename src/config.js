@@ -179,6 +179,13 @@ function applyEnvironmentOverrides(config, env = process.env) {
     target.enabled = true;
   }
 
+  const logEnabledRaw = env.LOGS_ENABLED;
+  if (logEnabledRaw !== undefined && String(logEnabledRaw).trim() !== '') {
+    const value = String(logEnabledRaw).trim().toLowerCase();
+    if (!['true', 'false'].includes(value)) throw new Error('LOGS_ENABLED debe ser true o false.');
+    config.logs = value === 'true';
+  }
+
   const ratingSystem = config.ratingSystem || (config.ratingSystem = {});
   const ratingBooleanEnv = [
     ['RATING_ENABLED', 'enabled'],
@@ -407,6 +414,22 @@ function inspectConfig(config) {
     fatal.push(`Field "mainColor" must be a hex color like "#2ee676", got "${config.mainColor}".`);
   }
 
+  if (config.logs !== undefined && typeof config.logs !== 'boolean') {
+    fatal.push('Field "logs" must be a boolean.');
+  }
+  if (config.ratingSystem !== undefined) {
+    if (!config.ratingSystem || typeof config.ratingSystem !== 'object' || Array.isArray(config.ratingSystem)) {
+      fatal.push('Field "ratingSystem" must be an object.');
+    } else {
+      if (config.ratingSystem.enabled !== undefined && typeof config.ratingSystem.enabled !== 'boolean') {
+        fatal.push('Field "ratingSystem.enabled" must be a boolean.');
+      }
+      if (config.ratingSystem.dmUser !== undefined && typeof config.ratingSystem.dmUser !== 'boolean') {
+        fatal.push('Field "ratingSystem.dmUser" must be a boolean.');
+      }
+    }
+  }
+
   if (config.embedText !== undefined) {
     if (!config.embedText || typeof config.embedText !== 'object' || Array.isArray(config.embedText)) {
       fatal.push('Field "embedText" must be an object.');
@@ -525,8 +548,17 @@ function inspectConfig(config) {
 
   checkId(config.openTicketChannelId, 'openTicketChannelId');
   checkId(config.ticketCategoryId, 'ticketCategoryId');
-  if (config.logs)                 checkId(config.logsChannelId, 'logsChannelId');
-  if (config.ratingSystem?.enabled) checkId(config.ratingSystem.ratingsChannelId, 'ratingSystem.ratingsChannelId');
+  if (config.logs) {
+    if (!config.logsChannelId) pending.push('logsChannelId is required when logs are enabled; set LOGS_CHANNEL_ID.');
+    else checkId(config.logsChannelId, 'logsChannelId');
+  }
+  if (config.ratingSystem?.enabled) {
+    if (!config.ratingSystem.ratingsChannelId) {
+      pending.push('ratingSystem.ratingsChannelId is required when ratings are enabled; set RATINGS_CHANNEL_ID or disable RATING_ENABLED.');
+    } else {
+      checkId(config.ratingSystem.ratingsChannelId, 'ratingSystem.ratingsChannelId');
+    }
+  }
 
   checkIdList(config.rolesWhoHaveAccessToTheTickets, 'rolesWhoHaveAccessToTheTickets');
   checkIdList(config.rolesWhoCanNotCreateTickets, 'rolesWhoCanNotCreateTickets');

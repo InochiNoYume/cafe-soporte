@@ -5,7 +5,7 @@ const { generateTranscript } = require('../utils/transcript');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('transcript')
-    .setDescription('[STAFF] Genera la transcripción HTML del ticket.'),
+    .setDescription('[STAFF/SUPERVISOR] Genera la transcripción HTML del ticket.'),
 
   async execute(client, interaction) {
     if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {

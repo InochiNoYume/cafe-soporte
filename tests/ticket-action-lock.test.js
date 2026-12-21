@@ -74,3 +74,32 @@ test('a queued action times out with a clear error and never runs later', async 
     'available',
   );
 });
+
+
+test('the default action queue wait stays within Discord interaction lifetime', () => {
+  const { DEFAULT_TICKET_ACTION_QUEUE_TIMEOUT_MS } = require('../src/utils/ticketActions');
+  assert.equal(DEFAULT_TICKET_ACTION_QUEUE_TIMEOUT_MS, 14 * 60 * 1000);
+  assert.ok(DEFAULT_TICKET_ACTION_QUEUE_TIMEOUT_MS > 12_000);
+});
+
+test('a queued action waits beyond the former 12-second limit by default', async () => {
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const events = [];
+  const first = withTicketActionLock('ticket-long-wait', 'slow-close', async () => {
+    events.push('first:start');
+    await pending;
+    events.push('first:end');
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const second = withTicketActionLock('ticket-long-wait', 'next-action', async () => {
+    events.push('second:run');
+    return 'done';
+  });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.deepEqual(events, ['first:start']);
+  release();
+  await first;
+  assert.equal(await second, 'done');
+  assert.deepEqual(events, ['first:start', 'first:end', 'second:run']);
+});

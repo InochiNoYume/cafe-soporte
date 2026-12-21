@@ -25,7 +25,7 @@ module.exports = {
           const transcript = await captureFinalTranscript(client, interaction.channel, ticket, interaction.user);
           transcriptUrl = transcript.transcriptUrl;
           transcriptFile = transcript.transcriptFile;
-        } else if (ticket.transcript && /^\\s*</.test(ticket.transcript)) {
+        } else if (ticket.transcript && /^\s*</.test(ticket.transcript)) {
           // Closed tickets already have a transcript snapshot in SQLite.
           // Include it in the deletion audit rather than silently dropping it.
           transcriptFile = buildTranscriptFile(client, ticket, ticket.transcript);

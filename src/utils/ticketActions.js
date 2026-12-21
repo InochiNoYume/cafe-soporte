@@ -45,24 +45,29 @@ function claimedByLabel(client) {
 /** Locate the persistent ticket summary message, including messages from older versions. */
 async function findTicketMainMessage(channel, client) {
   let before;
-  while (true) {
-    const options = { limit: 100 };
-    if (before) options.before = before;
-    const messages = await channel.messages.fetch(options);
-    const found = messages.find(message => {
-      if (message.author.id !== client.user.id || message.embeds.length === 0) return false;
-      const fields = message.embeds[0].fields ?? [];
-      const hasSummaryFields = fields.some(field => ['Usuario', 'Encargado'].includes(field.name));
-      const hasTicketControls = message.components.some(row =>
-        row.components.some(component =>
-          ['tb_ticketActions', 'tb_close', 'tb_claim', 'tb_unclaim'].includes(component.customId)
-        )
-      );
-      return hasSummaryFields || hasTicketControls;
-    });
-    if (found) return found;
-    if (messages.size < 100) return null;
-    before = messages.last().id;
+  try {
+    while (true) {
+      const options = { limit: 100 };
+      if (before) options.before = before;
+      const messages = await channel.messages.fetch(options);
+      const found = messages.find(message => {
+        if (message.author.id !== client.user.id || message.embeds.length === 0) return false;
+        const fields = message.embeds[0].fields ?? [];
+        const hasSummaryFields = fields.some(field => ['Usuario', 'Encargado'].includes(field.name));
+        const hasTicketControls = message.components.some(row =>
+          row.components.some(component =>
+            ['tb_ticketActions', 'tb_close', 'tb_claim', 'tb_unclaim'].includes(component.customId)
+          )
+        );
+        return hasSummaryFields || hasTicketControls;
+      });
+      if (found) return found;
+      if (messages.size < 100) return null;
+      before = messages.last().id;
+    }
+  } catch (error) {
+    client.logger?.warn?.(`[TicketMessage] Could not locate the main ticket message: ${error.message}`);
+    return null;
   }
 }
 

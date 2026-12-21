@@ -21,6 +21,7 @@ const { generateTranscript } = require('./transcript');
 const { uploadTranscript, isMskConfigured } = require('./mskApi');
 const {
   ticketOpenedEmbed,
+  ticketAnswersEmbed,
   ticketClosedEmbed,
   ticketClosedDMEmbed,
   ticketReopenedEmbed,

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { findTicketMainMessage, findTicketAuxiliaryMessages } = require('../src/utils/ticketActions');
+const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner } = require('../src/utils/ticketActions');
 
 function collection(messages) {
   return {
@@ -124,4 +124,28 @@ test('auxiliary controls scan stops once the persistent summary is reached', asy
 
   assert.deepEqual(found, [auxiliary]);
   assert.equal(calls, 1);
+});
+
+
+test('open ticket banner is built as an embed that can share the main controls message', () => {
+  const client = {
+    config: {
+      mainColor: '#B86B2B',
+      ticketBanners: { open: { enabled: true, url: 'https://cdn.example/banner.png' } },
+    },
+    logger: { warn() {} },
+  };
+  const banner = buildTicketBanner(client, 'open');
+  assert.ok(banner);
+  assert.equal(banner.embed.data.image.url, 'https://cdn.example/banner.png');
+  assert.equal(banner.files.length, 0);
+  assert.match(banner.embed.data.footer.text, /Ticket Abierto/);
+});
+
+test('disabled ticket banner does not add an empty embed', () => {
+  const banner = buildTicketBanner({
+    config: { ticketBanners: { open: { enabled: false, url: '' } } },
+    logger: { warn() {} },
+  }, 'open');
+  assert.equal(banner, null);
 });

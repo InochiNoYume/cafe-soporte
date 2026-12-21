@@ -34,15 +34,15 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.renameEmpty'), flags: MessageFlags.Ephemeral });
     }
 
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       await interaction.channel.setName(newName);
-      return interaction.reply(client.t('messages.ticketRenamed', { name: newName }));
+      return interaction.editReply(client.t('messages.ticketRenamed', { name: newName }));
     } catch (err) {
       client.logger.warn(`[Rename] Could not rename channel: ${err.message}`);
-      return interaction.reply({
-        content: 'No se pudo cambiar el nombre del canal. Comprueba los permisos del bot o inténtalo más tarde.',
-        flags: MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(
+        'No se pudo cambiar el nombre del canal. Comprueba los permisos del bot o inténtalo más tarde.'
+      );
     }
   },
 };

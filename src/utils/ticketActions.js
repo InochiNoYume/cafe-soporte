@@ -748,8 +748,8 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
 
 /**
  * Reopen a previously closed ticket.
- * Restores the creator's channel access, moves the channel back to its type's
- * category, renames it (drops the "closed-" prefix) and posts a fresh button row.
+ * Restores the creator's channel access, keeps the channel in the shared category,
+ * renames it (drops the "closed-" prefix) and posts a fresh button row.
  *
  * @param {object} client
  * @param {import('discord.js').TextChannel} channel
@@ -757,7 +757,6 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
  * @param {import('discord.js').User} reopener
  */
 async function performReopen(client, channel, ticket, reopener) {
-  const cfg = client.config;
   const fresh = await db.getTicketByChannel(channel.id);
   if (!fresh || fresh.status !== 'closed') {
     throw new Error('El ticket ya no está cerrado o ya fue reabierto.');

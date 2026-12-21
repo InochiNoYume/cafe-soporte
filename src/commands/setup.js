@@ -5,6 +5,26 @@ const {
 const { buildTicketPanel } = require('../utils/panel');
 const { getPanelMessage, savePanelMessage } = require('../database');
 
+async function findBotEmbedMessage(channel, botId, title) {
+  let before;
+  const visited = new Set();
+  while (true) {
+    const options = { limit: 100 };
+    if (before) options.before = before;
+    const batch = await channel.messages.fetch(options);
+    if (!batch.size) return null;
+    const found = batch.find(message =>
+      message.author?.id === botId &&
+      message.embeds?.some(embed => embed.title === title)
+    );
+    if (found) return found;
+    const oldest = batch.last()?.id;
+    if (!oldest || visited.has(oldest) || batch.size < 100) return null;
+    visited.add(oldest);
+    before = oldest;
+  }
+}
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('setup')
@@ -74,14 +94,12 @@ module.exports = {
         throw new Error(`El canal de atribución configurado (${attributionChannelId}) no existe o no admite mensajes.`);
       }
 
-      const attributionMessages = await attributionChannel.messages.fetch({ limit: 50 }).catch(error => {
+      let existingAttribution = null;
+      try {
+        existingAttribution = await findBotEmbedMessage(attributionChannel, client.user.id, 'Motor de tickets');
+      } catch (error) {
         client.logger.warn('[Setup] Could not inspect attribution channel: ' + error.message);
-        return null;
-      });
-      const existingAttribution = attributionMessages?.find(message =>
-        message.author?.id === client.user.id &&
-        message.embeds?.some(embed => embed.title === 'Motor de tickets')
-      );
+      }
       if (existingAttribution) {
         await existingAttribution.edit({ embeds: [attributionEmbed], components: [] });
       } else {
@@ -91,14 +109,13 @@ module.exports = {
       // When moving attribution to a dedicated channel, remove the old notice
       // from the panel channel only after the new destination has been updated.
       if (attributionChannel.id !== channel.id) {
-        const oldAttributions = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-        for (const message of oldAttributions?.values?.() ?? []) {
-          if (message.author?.id === client.user.id &&
-              message.embeds?.some(embed => embed.title === 'Motor de tickets')) {
-            await message.delete().catch(error =>
-              client.logger.warn('[Setup] Could not remove old attribution notice: ' + error.message)
-            );
+        let oldAttribution = null;
+        try {
+          while ((oldAttribution = await findBotEmbedMessage(channel, client.user.id, 'Motor de tickets'))) {
+            await oldAttribution.delete();
           }
+        } catch (error) {
+          client.logger.warn('[Setup] Could not remove every old attribution notice: ' + error.message);
         }
       }
       if (previousMessageToDelete) {

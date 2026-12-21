@@ -21,7 +21,7 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.ticketNotClosed'), flags: MessageFlags.Ephemeral });
     }
 
-    if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' && !(await client.isStaffIn(interaction.member, interaction.channelId))) {
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
       return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
     }
 

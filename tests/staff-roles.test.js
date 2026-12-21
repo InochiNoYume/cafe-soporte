@@ -62,3 +62,11 @@ test('isStaffIn resolves the ticket type from the channel', async () => {
   assert.equal(await client.isStaffIn(member(['tech']), 'not-a-ticket'), true);
   assert.equal(await client.isStaffIn(member(['member']), 'not-a-ticket'), false);
 });
+
+test('isStaffIn reuses a supplied ticket instead of querying by channel again', async () => {
+  const knownTicket = { channel_id: 'not-in-db', type: 'tech', status: 'open' };
+  // A global-only staff member must not gain access to a type-specific ticket.
+  // If knownTicket were ignored, the missing DB row would fall back to isAnyStaff.
+  assert.equal(await client.isStaffIn(member(['staff']), 'not-in-db', knownTicket), false);
+  assert.equal(await client.isStaffIn(member(['tech']), 'not-in-db', knownTicket), true);
+});

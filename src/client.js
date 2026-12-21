@@ -109,7 +109,7 @@ class TicketClient extends Client {
     this.config = null;
     this.db     = null;
     // Privileged identities are explicit environment allowlists.
-    const snowflakePattern = /^\\d{17,20}$/;
+    const snowflakePattern = /^\d{17,20}$/;
     const configuredOwnerId = String(process.env.BOT_OWNER_ID || '').trim();
     this.ownerUserId = configuredOwnerId && snowflakePattern.test(configuredOwnerId)
       ? configuredOwnerId

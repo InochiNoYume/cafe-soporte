@@ -37,9 +37,14 @@ module.exports = {
 
     await interaction.reply({ content: client.t('messages.reopeningTicket'), flags: MessageFlags.Ephemeral });
 
-    // Disable the closed-message buttons so they can't be pressed again
-    await interaction.message.edit({ components: [] }).catch(() => null);
-
-    await performReopen(client, channel, ticket, interaction.user);
+    try {
+      await performReopen(client, channel, ticket, interaction.user);
+      // Disable the old controls only after the reopen has succeeded.
+      await interaction.message.edit({ components: [] }).catch(() => null);
+      await interaction.editReply({ content: 'El ticket se reabrió correctamente.' }).catch(() => null);
+    } catch (error) {
+      client.logger.error(`[ReopenButton] ${error.message}`);
+      await interaction.editReply({ content: `No se pudo reabrir el ticket: ${error.message}` }).catch(() => null);
+    }
   },
 };

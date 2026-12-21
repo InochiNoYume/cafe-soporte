@@ -8,18 +8,16 @@ module.exports = {
     .setDescription('[STAFF/SUPERVISOR] Libera un ticket que tienes asignado.'),
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
     if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.notATicket'));
     }
     if (!ticket.claimed_by) {
-      return interaction.reply({ content: client.t('messages.notClaimed'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.notClaimed'));
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) return interaction.editReply(client.t('messages.onlyStaff'));
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
     try {

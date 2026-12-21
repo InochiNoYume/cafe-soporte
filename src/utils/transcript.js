@@ -246,20 +246,22 @@ async function buildAvatarMap(messages) {
     }
   }
 
-  // Fetch all in parallel
+  // Bound concurrent CDN requests: a long ticket can contain thousands of
+  // unique authors. Keep the transcript complete while avoiding a request burst.
+  const MAX_TRANSCRIPT_AVATARS = 300;
+  const FETCH_CONCURRENCY = 10;
   const entries = [...authorMap.entries()];
-  const results = await Promise.allSettled(
-    entries.map(([, url]) => fetchAsDataUri(url))
-  );
+  const selected = entries.slice(0, MAX_TRANSCRIPT_AVATARS);
+  const avatarMap = new Map(entries.slice(MAX_TRANSCRIPT_AVATARS).map(([id]) => [id, PLACEHOLDER_AVATAR]));
 
-  const avatarMap = new Map();
-  entries.forEach(([id], i) => {
-    const result = results[i];
-    avatarMap.set(
-      id,
-      result.status === 'fulfilled' ? result.value : PLACEHOLDER_AVATAR
-    );
-  });
+  for (let i = 0; i < selected.length; i += FETCH_CONCURRENCY) {
+    const batch = selected.slice(i, i + FETCH_CONCURRENCY);
+    const results = await Promise.allSettled(batch.map(([, url]) => fetchAsDataUri(url)));
+    batch.forEach(([id], index) => {
+      const result = results[index];
+      avatarMap.set(id, result.status === 'fulfilled' ? result.value : PLACEHOLDER_AVATAR);
+    });
+  }
 
   return avatarMap;
 }

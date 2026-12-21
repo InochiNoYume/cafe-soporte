@@ -904,7 +904,7 @@ async function performMove(client, channel, ticket, newType, movedBy) {
     await db.setType(channel.id, newType.codeName);
   } catch (error) {
     await restoreOverwrites(channel, snapshots);
-    throw new Error(`No se pudo cambiar la categoría y los permisos se restauraron: ${error.message}`);
+    throw new Error(`No se pudieron actualizar los permisos del tipo de ticket; se restauraron los anteriores: ${error.message}`);
   }
 
   const updated = { ...fresh, type: newType.codeName };

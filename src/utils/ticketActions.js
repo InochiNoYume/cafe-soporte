@@ -748,56 +748,25 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 // stop a double close (which would otherwise produce two transcripts, two DMs and
 // two rating requests).
 // Serialize every state-changing operation per ticket. Separate guards for
-// claim/close used to allow cross-action races (for example claim vs close).
-// Per-ticket promise queue. A second action waits for the current one instead
-// of failing with an unhandled "operation in progress" error. This matters when
-// staff releases a ticket and immediately submits the close-reason modal.
+// Immediate per-ticket guard: actions never wait in a promise queue.
+// If another operation is still changing Discord permissions or ticket state,
+// reject the new interaction immediately so it can be retried without hanging.
 const ticketActionLocks = new Map();
 
-const DEFAULT_TICKET_ACTION_QUEUE_TIMEOUT_MS = 14 * 60 * 1000;
-
-async function withTicketActionLock(channelId, action, operation, { queueTimeoutMs = DEFAULT_TICKET_ACTION_QUEUE_TIMEOUT_MS } = {}) {
+async function withTicketActionLock(channelId, action, operation) {
   if (!channelId) throw new Error('No se pudo identificar el ticket para esta operación.');
-
-  const previous = ticketActionLocks.get(channelId);
-  let cancelledWhileQueued = false;
-  const predecessor = previous ? previous.catch(() => undefined) : Promise.resolve();
-  const current = predecessor.then(() => {
-    // A queued action that already timed out must never run later in the
-    // background, after the user has been told to retry.
-    if (cancelledWhileQueued) {
-      throw new Error('El ticket sigue ocupado por otra operación. La acción en espera se canceló; vuelve a intentarlo.');
-    }
-    return operation();
-  });
-  ticketActionLocks.set(channelId, current);
-
-  // Cleanup belongs to the queued promise itself, not to the caller's wait.
-  // If the caller times out, keep the queue entry until its predecessor settles
-  // so a later action cannot bypass an operation that is still running.
-  const cleanup = () => {
-    if (ticketActionLocks.get(channelId) === current) ticketActionLocks.delete(channelId);
-  };
-  current.then(cleanup, cleanup);
-
-  if (previous) {
-    let timer;
-    const queueTimeout = new Promise((_, reject) => {
-      timer = setTimeout(() => {
-        cancelledWhileQueued = true;
-        reject(new Error('El ticket está ocupado y tu acción esperó demasiado. La acción en espera se canceló; vuelve a intentarlo.'));
-      }, Math.max(1, queueTimeoutMs));
-    });
-    try {
-      // Bound only time spent WAITING behind another operation. Once this
-      // action reaches the front, let its work finish without a false timeout.
-      await Promise.race([predecessor, queueTimeout]);
-    } finally {
-      clearTimeout(timer);
-    }
+  const activeAction = ticketActionLocks.get(channelId);
+  if (activeAction) {
+    throw new Error(`Ya hay una acción en curso en este ticket (${activeAction}). Espera un momento y vuelve a intentarlo.`);
   }
 
-  return current;
+  ticketActionLocks.set(channelId, action);
+  try {
+    return await operation();
+  } finally {
+    // Only the action that acquired the guard may release it.
+    if (ticketActionLocks.get(channelId) === action) ticketActionLocks.delete(channelId);
+  }
 }
 
 const closingChannels = new Set();
@@ -2225,5 +2194,4 @@ module.exports = {
   reconcileClosedTicketAccess,
   performTransfer,
   withTicketActionLock,
-  DEFAULT_TICKET_ACTION_QUEUE_TIMEOUT_MS,
 };

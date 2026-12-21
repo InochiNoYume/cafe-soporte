@@ -1353,6 +1353,9 @@ async function performTransfer(client, channel, ticket, newStaffId) {
       await channel.permissionOverwrites.edit(roleId, {
         ViewChannel: false,
         SendMessages: false,
+        SendMessagesInThreads: false,
+        CreatePublicThreads: false,
+        CreatePrivateThreads: false,
       });
     }
     for (const memberId of staffMemberIds) {

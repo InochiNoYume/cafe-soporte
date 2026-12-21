@@ -59,7 +59,7 @@ module.exports = {
               embeds: [{
                 title: client.t('messages.staffReplyTitle'),
                 description: client.t('messages.staffReplyBody', { type: ticket.type, link }),
-                color: 0x5865f2,
+                color: parseInt(String(client.config.embedColors?.ticketOpened ?? client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B,
                 timestamp: new Date().toISOString(),
               }],
             }).catch(() => null);

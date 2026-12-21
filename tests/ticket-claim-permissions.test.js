@@ -12,7 +12,12 @@ function setup() {
   const channel = {
     guild: { roles: { cache: new Map(roleIds.map(id => [id, { id }])) } },
     permissionOverwrites: {
-      cache: new Map(),
+      cache: new Map([
+        ['staff-member', {
+          allow: { toArray: () => ['ViewChannel', 'SendMessages'] },
+          deny: { toArray: () => [] },
+        }],
+      ]),
       edit: async (id, permissions) => {
         calls.push({ id, permissions });
         return true;

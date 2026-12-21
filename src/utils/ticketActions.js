@@ -751,14 +751,31 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
  */
 async function performReopen(client, channel, ticket, reopener) {
   const cfg = client.config;
+  const fresh = await db.getTicketByChannel(channel.id);
+  if (!fresh || fresh.status !== 'closed') {
+    throw new Error('El ticket ya no está cerrado o ya fue reabierto.');
+  }
+  ticket = fresh;
 
-  // 1. Restore the participants' access; a ticket locked before the close stays
-  //    read-only for them.
-  await editParticipantAccess(client, channel, ticket, { ViewChannel: true, SendMessages: !ticket.locked });
+  // 1. Restore participant access strictly. If SQLite cannot reopen the ticket,
+  // restore the closed-state overwrites so permissions and DB stay consistent.
+  const participantSnapshots = await editParticipantAccess(
+    client, channel, ticket,
+    { ViewChannel: true, SendMessages: !ticket.locked },
+    { strict: true },
+  );
 
-  // 2. Update DB (clears closed_by/closed_at/close_reason, status → open)
-  await db.reopenTicket(channel.id);
-  const updated = await db.getTicketByChannel(channel.id);
+  let updated;
+  try {
+    await db.reopenTicket(channel.id);
+    updated = await db.getTicketByChannel(channel.id);
+    if (!updated || updated.status !== 'open') {
+      throw new Error('La base de datos no confirmó la reapertura del ticket.');
+    }
+  } catch (error) {
+    await restoreOverwrites(channel, participantSnapshots);
+    throw error;
+  }
 
   // 3. The ticket remains in the one shared ticket category.
 

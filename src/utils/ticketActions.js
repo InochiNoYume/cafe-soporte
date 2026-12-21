@@ -2077,17 +2077,24 @@ async function applyUnclaimPermissions(client, channel, ticket) {
  * Channel permissions are changed first; SQLite is updated only after Discord
  * accepts every overwrite. A failed transition restores the previous overwrites.
  */
-async function performTransfer(client, channel, ticket, newStaffId) {
+async function performTransfer(client, channel, ticket, newStaffId, actorId = null) {
   return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'transfer', () =>
-    performTransferUnlocked(client, channel, ticket, newStaffId)
+    performTransferUnlocked(client, channel, ticket, newStaffId, actorId)
   );
 }
 
-async function performTransferUnlocked(client, channel, ticket, newStaffId) {
+async function performTransferUnlocked(client, channel, ticket, newStaffId, actorId = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
   const fresh = await db.getTicketByChannel(ticket.channel_id);
   if (!fresh || fresh.status !== 'open' || !fresh.claimed_by) {
     throw new Error('Solo se puede transferir un ticket abierto y reclamado.');
+  }
+  if (actorId) {
+    const actor = channel.guild.members.cache?.get(actorId)
+      ?? await channel.guild.members.fetch(actorId).catch(() => null);
+    if (!actor || !(await client.isStaffIn(actor, channel.id, fresh))) {
+      throw new Error(client.t('messages.onlyStaff'));
+    }
   }
   if (fresh.claimed_by === newStaffId) throw new Error('Ese miembro ya es el encargado.');
   const targetMember = channel.guild.members.cache?.get(newStaffId)

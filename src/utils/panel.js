@@ -51,12 +51,13 @@ function buildTicketPanel(client) {
   }
 
   // ── Interaction type ─────────────────────────────────────────────────────
-  const interactionType = client.config.panel?.interactionType ?? 'BUTTON';
-  const types           = client.config.ticketTypes.filter(t => t.enabled !== false);
+  const types = client.config.ticketTypes.filter(t => t.enabled !== false);
 
   let row;
 
-  if (interactionType === 'SELECT_MENU' && types.length > 1) {
+  // A dropdown is the primary panel interaction whenever there is more than
+  // one ticket type. This keeps the choice visible and avoids an extra click.
+  if (types.length > 1) {
     // Show the select menu directly in the panel — no button click needed.
     // The handler (tb_panelSelect) resets the menu after every use so Discord
     // never caches a previously selected value.

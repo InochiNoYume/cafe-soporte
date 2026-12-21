@@ -24,19 +24,14 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
     }
 
-    // interaction.channel can be null for modal submissions if the channel
-    // is not cached — always fetch to guarantee a valid channel object.
+    // Acknowledge first; channel fetches can exceed Discord's 3-second deadline.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
 
     if (!channel) {
-      return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: client.t('messages.channelNotFound') });
     }
-
-    await interaction.reply({
-      content: client.t('messages.closingTicket'),
-      flags: MessageFlags.Ephemeral,
-    });
 
     try {
       const closed = await performClose(client, channel, ticket, interaction.user, reason);

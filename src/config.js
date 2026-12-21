@@ -390,6 +390,21 @@ function inspectConfig(config) {
   checkIdList(config.rolesWhoCanNotCreateTickets, 'rolesWhoCanNotCreateTickets');
   if (config.pingRoleWhenOpened) checkIdList(config.roleToPingWhenOpenedId, 'roleToPingWhenOpenedId');
 
+  // A ticket must have at least one configured staff role; otherwise the
+  // creator and bot would be the only members able to access the channel.
+  const globalStaffRoles = Array.isArray(config.rolesWhoHaveAccessToTheTickets)
+    ? config.rolesWhoHaveAccessToTheTickets : [];
+  if (Array.isArray(config.ticketTypes)) {
+    config.ticketTypes.forEach((type, index) => {
+      if (type?.enabled === false) return;
+      const effectiveRoles = Array.isArray(type?.staffRoles) && type.staffRoles.length > 0
+        ? type.staffRoles : globalStaffRoles;
+      if (effectiveRoles.length === 0) {
+        pending.push(`ticketTypes[${index}] (${type?.codeName || 'sin código'}) needs at least one staff role in staffRoles or STAFF_ROLE_IDS.`);
+      }
+    });
+  }
+
   if (Array.isArray(config.ticketTypes)) {
     config.ticketTypes.forEach((t, i) => {
       if (t?.enabled !== false) checkId(t?.categoryId, `ticketTypes[${i}].categoryId`);

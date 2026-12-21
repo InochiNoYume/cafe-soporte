@@ -387,7 +387,7 @@ async function openTicket(client, guild, user, ticketType, answers = []) {
 
   openingUsers.add(user.id);
   try {
-    const member = guild.members.cache.get(user.id)
+    const member = guild.members.cache?.get(user.id)
       ?? await guild.members.fetch(user.id).catch(() => null);
     if (!member) return { channel: null, refusal: null };
 
@@ -450,7 +450,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     .filter(id => id !== user.id && id !== ownerId);
   const [ownerMember, adminMembers] = await Promise.all([
     ownerId
-      ? Promise.resolve(guild.members.cache.get(ownerId) ?? guild.members.fetch(ownerId).catch(() => null))
+      ? Promise.resolve(guild.members.cache?.get(ownerId) ?? guild.members.fetch(ownerId).catch(() => null))
       : Promise.resolve(null),
     Promise.all(adminIds.map(id =>
       Promise.resolve(guild.members.cache?.get(id) ?? guild.members.fetch(id).catch(() => null))
@@ -1710,7 +1710,7 @@ async function getPrivilegedMemberIds(client, guild, excludedIds = []) {
   const configured = [...new Set([client.ownerUserId, ...(client.adminUserIds ?? [])]
     .filter(id => id && !excluded.has(id)))];
   const members = await Promise.all(configured.map(id =>
-    Promise.resolve(guild.members.cache.get(id) ?? guild.members.fetch(id).catch(() => null))
+    Promise.resolve(guild.members.cache?.get(id) ?? guild.members.fetch(id).catch(() => null))
   ));
   return configured.filter((id, index) => Boolean(members[index]));
 }
@@ -1719,7 +1719,7 @@ async function getSupervisorMemberIds(client, channel) {
   const candidates = [...channel.permissionOverwrites.cache.values()]
     .filter(overwrite => overwrite.type === OverwriteType.Member && overwrite.id !== client.user.id);
   const members = await Promise.all(candidates.map(overwrite =>
-    Promise.resolve(channel.guild.members.cache.get(overwrite.id)
+    Promise.resolve(channel.guild.members.cache?.get(overwrite.id)
       ?? channel.guild.members.fetch(overwrite.id).catch(() => null))
   ));
   return candidates.filter((overwrite, index) =>

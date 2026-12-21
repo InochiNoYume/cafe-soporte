@@ -26,7 +26,6 @@ module.exports = {
       return interaction.editReply(client.t('messages.onlyStaff'));
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
     if (!channel) {

@@ -21,7 +21,7 @@ const base = () => ({
   ticketCategoryId: ID,
   rolesWhoHaveAccessToTheTickets: [ID],
   closeOption: {},
-  ticketTypes: [{ codeName: 'support', name: 'Support', categoryId: ID }],
+  ticketTypes: [{ codeName: 'support', name: 'Support' }],
 });
 
 // TOKEN/CLIENT_ID/GUILD_ID are checked from the environment; ignore them here.
@@ -134,9 +134,9 @@ test('ticket question validation rejects invalid labels, styles and lengths', ()
   assert.ok(errors.some(error => /minLength cannot exceed maxLength/.test(error)));
 });
 
-test('disabled ticket types do not require a category ID', () => {
+test('ticket types inherit the single shared ticket category', () => {
   const cfg = base();
-  cfg.ticketTypes[0].enabled = false;
-  cfg.ticketTypes[0].categoryId = '';
+  assert.equal(cfg.ticketCategoryId, ID);
+  assert.equal(Object.hasOwn(cfg.ticketTypes[0], 'categoryId'), false);
   assert.deepEqual(errorsOf(cfg), []);
 });

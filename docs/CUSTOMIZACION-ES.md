@@ -5,47 +5,48 @@ Esta instalación funciona únicamente como bot de Discord. No necesita dashboar
 ## Inicio en X Systems
 
 - Runtime: **Node.js 24**.
-- Comando de inicio: `npm start` (ejecuta `node index.js`).
+- Comando: `npm start`.
 - Base de datos: SQLite local en `data/tickets.db`.
-- No configures puertos web, OAuth, `CLIENT_SECRET` ni `SESSION_SECRET`.
 
-## Variables de entorno
+## Una sola categoría para todos los tickets
 
-Configura las variables de `.env.example` desde la sección **Environment** del hosting. Las tres obligatorias para conectar el bot son:
+Configura `TICKETS_CATEGORY_ID` con el ID de la categoría donde deben permanecer todos los tickets. Los tickets de todos los tipos se crean ahí y permanecen ahí al reclamarse, cerrarse o reabrirse. Cambiar el tipo de un ticket tampoco lo mueve a otra categoría.
 
-- `TOKEN`: token privado del bot. Nunca lo publiques ni lo compartas.
-- `CLIENT_ID`: Application ID de Discord.
-- `GUILD_ID`: ID del servidor donde se registran los comandos.
+El tipo elegido se distingue en el nombre del canal. La plantilla predeterminada es `ticket-TICKETTYPE-USERNAME`. Puedes usar estos marcadores en `ticketNameOption` mediante `CONFIG_JSON`:
 
-Para habilitar tickets también debes configurar `OPEN_TICKET_CHANNEL_ID`, una categoría para cada tipo habilitado y al menos un rol de soporte por tipo (o mediante `STAFF_ROLE_IDS`). Los IDs se copian desde Discord con Developer Mode activado. Los roles múltiples se separan con comas.
+- `TICKETTYPE`: código del tipo elegido (por ejemplo, support o custom).
+- `USERNAME`: nombre de Discord del creador.
+- `USERID`: ID del creador.
+- `TICKETCOUNT`: número correlativo del ticket.
 
-Las variables específicas de cada tipo usan su valor `codeName`. Por ejemplo, para `support` se usan `TICKET_TYPE_SUPPORT_CATEGORY_ID` y `TICKET_TYPE_SUPPORT_STAFF_ROLE_IDS`.
+## Variables obligatorias
 
-Una variable de lista vacía conserva el valor predeterminado. Para vaciar una lista de forma explícita escribe `[]`.
+- `TOKEN`: token privado del bot. Nunca lo publiques.
+- `CLIENT_ID`: Application ID.
+- `GUILD_ID`: ID del servidor.
+- `OPEN_TICKET_CHANNEL_ID`: canal donde se publica el panel.
+- `TICKETS_CATEGORY_ID`: categoría única de todos los tickets.
+- `STAFF_ROLE_IDS` o roles específicos por tipo: al menos un rol de soporte para cada tipo habilitado.
 
-## Ajustes adicionales con CONFIG_JSON
+Los IDs se copian desde Discord con Developer Mode activado. Los roles múltiples se separan con comas.
 
-Los ajustes de comportamiento y presentación tienen valores predeterminados dentro del repositorio. Para personalizarlos sin editar archivos, usa `CONFIG_JSON` con un objeto JSON válido. Por ejemplo:
+## Presencia del bot por ENV
 
-```json
-{
-  "lang": "es",
-  "mainColor": "#D98BB8",
-  "closeOption": {
-    "dmUser": true,
-    "createTranscript": true
-  }
-}
-```
+Puedes configurar la presencia sin editar archivos:
 
-Los objetos se combinan con los valores predeterminados; los arreglos se reemplazan completos. Las variables de entorno dedicadas para IDs se aplican después y tienen prioridad sobre `CONFIG_JSON`.
+- `BOT_PRESENCE_ENABLED`: activa o desactiva la presencia.
+- `BOT_PRESENCE_STATUS`: online, idle, dnd o invisible.
+- `BOT_PRESENCE_TYPE`: PLAYING, WATCHING, LISTENING, STREAMING o COMPETING.
+- `BOT_PRESENCE_DYNAMIC`: false para texto fijo, true para estadísticas.
+- `BOT_PRESENCE_TEXT`: actividad fija.
+- `BOT_PRESENCE_DYNAMIC_TEXT`: actividad dinámica; admite `{open}`, `{total}` y `{closed}`.
+- `BOT_PRESENCE_INTERVAL_MINUTES`: intervalo dinámico, de 1 a 1440 minutos.
+- `BOT_PRESENCE_URL`: URL si el tipo es STREAMING.
 
-## Banners e imágenes
+Reinicia el bot después de modificar variables de entorno.
 
-Sube los archivos a `assets/` del bot. Luego habilita los banners correspondientes mediante `CONFIG_JSON`, por ejemplo `ticketBanners.open.enabled` y `ticketBanners.open.file`.
+## Personalización avanzada
 
-## Validación
-
-Si faltan IDs necesarios o alguno no tiene formato de ID de Discord, el bot lo indicará en los registros y mantendrá bloqueada la apertura de tickets. Corrige las variables y reinicia el bot.
+`CONFIG_JSON` permite cambiar ajustes adicionales con un objeto JSON válido. Los objetos se combinan con los valores predeterminados y las listas reemplazan las listas completas. Las variables ENV dedicadas tienen prioridad.
 
 No compartas el valor de `TOKEN` ni claves privadas para recibir ayuda.

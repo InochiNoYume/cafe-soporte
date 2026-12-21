@@ -7,7 +7,7 @@ module.exports = {
     .setName('add')
     .setDescription('[STAFF] Añade a una persona al ticket.')
     .addUserOption(opt =>
-      opt.setName('user').setDescription('The user to add').setRequired(true)
+      opt.setName('user').setDescription('Persona que deseas añadir.').setRequired(true)
     ),
 
   async execute(client, interaction) {

@@ -1196,7 +1196,6 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
   const mainMessage = await findTicketMainMessage(channel, client);
   if (mainMessage) {
     const previousEmbed = mainMessage.embeds[0];
-    const preservedEmbeds = mainMessage.embeds.slice(1).map(embed => EmbedBuilder.from(embed));
     const fields = buildReopenedTicketFields(previousEmbed.fields ?? []);
     const openBanner = buildTicketBanner(client, 'open');
     const preservedEmbeds = mainMessage.embeds.slice(1)

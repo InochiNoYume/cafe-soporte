@@ -55,7 +55,7 @@ module.exports = {
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
 
     try {
-      await performClaim(client, channel, ticket, interaction.user.id);
+      await performClaim(client, channel, ticket, interaction.user.id, interaction.message);
       // Do not hold the ticket action queue or the interaction open while a DM
       // is delivered. If DMs are closed, notify the creator in the ticket.
       void notifyTicketCreator(client, channel, ticket, interaction.user.id).catch(error =>

@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -20,6 +20,6 @@ module.exports = {
       .setFooter({ text: 'Créditos y atribuciones de las tecnologías utilizadas.' })
       .setTimestamp();
 
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    return interaction.reply({ embeds: [embed] });
   },
 };

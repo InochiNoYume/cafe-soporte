@@ -38,15 +38,29 @@ test('the creator gets the rating modal', async () => {
   assert.equal(i.calls.reply.length, 0);
 });
 
-test('anyone else is refused', async () => {
+test('the rating modal acknowledges immediately and rejects a non-creator on submission', async () => {
   await db.createTicket({ channelId: 'r2', guildId: GUILD, creatorId: 'creator', type: 'support' });
   const ticket = await db.getTicketByChannel('r2');
 
-  const i = interaction('staffer', ticket.id);
-  await rateButton.execute(client, i);
+  const button = interaction('staffer', ticket.id);
+  await rateButton.execute(client, button);
+  assert.equal(button.calls.modal, 1);
+  assert.equal(button.calls.reply.length, 0);
 
-  assert.equal(i.calls.modal, 0);
-  assert.equal(i.calls.reply[0].content, 'messages.onlyCreatorCanRate');
+  const edits = [];
+  const modal = {
+    customId: `tb_modalRate:5:${ticket.id}`,
+    user: { id: 'staffer' },
+    fields: { getTextInputValue: () => '' },
+    deferReply: async () => {},
+    editReply: async payload => edits.push(payload),
+  };
+  await require('../src/components/modals/rateComment').execute({
+    t: key => key,
+    logger: { warn() {}, error() {} },
+    config: {},
+  }, modal);
+  assert.equal(edits[0].content, 'messages.onlyCreatorCanRate');
 });
 
 
@@ -99,4 +113,21 @@ test('modal submission acknowledges with deferReply and publishes the saved rati
   assert.equal(calls.posts.length, 1);
   const ratingField = calls.posts[0].embeds[0].data.fields.find(field => field.name === 'embeds.ratingPost.ratingField');
   assert.equal(ratingField.value, '★☆☆☆☆ Muy malo');
+});
+
+
+test('simultaneous rating submissions cannot overwrite the first stored rating', async () => {
+  await db.createTicket({ channelId: 'r4', guildId: GUILD, creatorId: 'creator', type: 'support' });
+  const ticket = await db.getTicketByChannel('r4');
+
+  const results = await Promise.allSettled([
+    db.addRating(ticket.id, 'creator', 1, 'first'),
+    db.addRating(ticket.id, 'creator', 5, 'second'),
+  ]);
+
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+  assert.equal(results.filter(result => result.status === 'rejected').length, 1);
+  const saved = await db.getRating(ticket.id);
+  assert.ok([1, 5].includes(saved.rating));
+  assert.ok(['first', 'second'].includes(saved.comment));
 });

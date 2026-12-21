@@ -10,19 +10,19 @@ module.exports = {
   async execute(client, interaction) {
     const ticket = await getTicketByChannel(interaction.channelId);
     if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.notATicket'));
     }
 
     const reopenCfg = client.config.reopenOption ?? {};
     if (!reopenCfg.enabled) {
-      return interaction.reply({ content: client.t('messages.reopenDisabled'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.reopenDisabled'));
     }
     if (ticket.status !== 'closed') {
-      return interaction.reply({ content: client.t('messages.ticketNotClosed'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.ticketNotClosed'));
     }
 
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });

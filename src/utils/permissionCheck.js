@@ -75,10 +75,12 @@ function checkBotPermissions(client) {
   }
 
   // The bot's role must sit ABOVE any staff role it writes an overwrite for.
+  // Only roles for which this bot writes channel overwrites need to be
+  // above the bot's highest role. Eligibility-only roles (cantAccess,
+  // requiredRoles) are deliberately excluded: they are never edited.
   const managedRoles = new Set(client.config.rolesWhoHaveAccessToTheTickets ?? []);
   for (const type of client.config.ticketTypes ?? []) {
     for (const id of type.staffRoles ?? []) managedRoles.add(id);
-    for (const id of type.cantAccess ?? []) managedRoles.add(id);
   }
   for (const id of client.supervisorRoleIds ?? []) managedRoles.add(id);
   for (const roleId of managedRoles) {

@@ -14,13 +14,13 @@ module.exports = {
     ),
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
+    if (ticket.status !== 'open') return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
 
     const newName = interaction.options.getString('name')
       .toLowerCase()
@@ -31,10 +31,9 @@ module.exports = {
     // Input made only of special chars collapses to "" after sanitization.
     // setName('') would throw and we'd otherwise show a false success message.
     if (!newName) {
-      return interaction.reply({ content: client.t('messages.renameEmpty'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.renameEmpty'));
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       await interaction.channel.setName(newName);
       return interaction.editReply(client.t('messages.ticketRenamed', { name: newName }));

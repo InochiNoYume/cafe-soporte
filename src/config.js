@@ -148,6 +148,7 @@ function parseEnvIdList(value) {
 function applyEnvironmentOverrides(config, env = process.env) {
   const scalar = [
     ['OPEN_TICKET_CHANNEL_ID', config, 'openTicketChannelId'],
+    ['ATTRIBUTION_CHANNEL_ID', config, 'attributionChannelId'],
     ['TICKETS_CATEGORY_ID', config, 'ticketCategoryId'],
     ['LOGS_CHANNEL_ID', config, 'logsChannelId'],
     ['RATINGS_CHANNEL_ID', config.ratingSystem || (config.ratingSystem = {}), 'ratingsChannelId'],

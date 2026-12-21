@@ -11,16 +11,16 @@ const { getTicketByChannel, setAutoClosePaused } = require('../database');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('autoclose')
-    .setDescription('[STAFF] Pausa o reanuda el cierre automático del ticket.')
+    .setDescription('[STAFF/SUPERVISOR] Pausa o reanuda el cierre automático del ticket.')
     .addSubcommand(sub =>
       sub
         .setName('pause')
-        .setDescription('[STAFF] Pausa avisos y cierres por inactividad.')
+        .setDescription('[STAFF/SUPERVISOR] Pausa avisos y cierres por inactividad.')
     )
     .addSubcommand(sub =>
       sub
         .setName('resume')
-        .setDescription('[STAFF] Reanuda las reglas de inactividad.')
+        .setDescription('[STAFF/SUPERVISOR] Reanuda las reglas de inactividad.')
     ),
 
   async execute(client, interaction) {

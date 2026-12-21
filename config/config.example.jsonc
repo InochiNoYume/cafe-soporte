@@ -151,8 +151,7 @@
   "claimOption": {
     "claimButton": true,
     // Name after claiming: S_ = staff, U_ = user (USERNAME, USERID, TICKETCOUNT)
-    "nameWhenClaimed": "✔️ ticket-U_USERNAME",
-    "categoryWhenClaimed": ""                 // Legacy setting; ignored, tickets stay in the shared category
+    "nameWhenClaimed": "✔️ ticket-U_USERNAME"
   },
 
   // ─── Access Control ──────────────────────────────────────────────────────────
@@ -191,8 +190,7 @@
     "createTranscript": true,                 // Attach HTML transcript to the log message
     "transcriptToUser": true,                 // Include the transcript (link or file) in the close DM; false = staff only
     "askReason": true,
-    "whoCanCloseTicket": "EVERYONE",          // "EVERYONE" or "STAFFONLY"
-    "closeTicketCategoryId": ""              // Legacy setting; ignored, tickets stay in the shared category               // Category ID to move closed tickets to, or "" to not move
+    "whoCanCloseTicket": "EVERYONE"          // "EVERYONE" or "STAFFONLY"
   },
 
   // ─── Reopen Options ──────────────────────────────────────────────────────────

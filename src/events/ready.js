@@ -18,13 +18,6 @@ const ACTIVITY_TYPE_MAP = {
   COMPETING: ActivityType.Competing,
 };
 
-const ATTRIBUTION_STATUS = 'MSK Ticket Bot by MSK Scripts';
-function withAttributionStatus(text) {
-  const base = String(text || 'Support Tickets').trim();
-  const suffix = ` • ${ATTRIBUTION_STATUS}`;
-  return base.includes(ATTRIBUTION_STATUS) ? base : `${base.slice(0, Math.max(0, 128 - suffix.length))}${suffix}`;
-}
-
 module.exports = {
   name: 'clientReady', // renamed from 'ready' in Discord.js v14 to avoid conflict with gateway READY
   once: true,
@@ -59,7 +52,7 @@ module.exports = {
         client.user.setPresence({
           status: statusCfg.status ?? 'online',
           activities: [{
-            name: withAttributionStatus(statusCfg.text ?? 'Support Tickets'),
+            name: statusCfg.text ?? 'Café Soporte',
             type: ACTIVITY_TYPE_MAP[statusCfg.type] ?? ActivityType.Watching,
             url:  statusCfg.url || undefined,
           }],
@@ -69,7 +62,7 @@ module.exports = {
     } else {
       client.user.setPresence({
         status: 'online',
-        activities: [{ name: ATTRIBUTION_STATUS, type: ActivityType.Watching }],
+        activities: [{ name: 'Café Soporte', type: ActivityType.Watching }],
       });
     }
 
@@ -351,7 +344,7 @@ async function updateDynamicStatus(client) {
     client.user.setPresence({
       status: statusCfg.status ?? 'online',
       activities: [{
-        name: withAttributionStatus(text),
+        name: text,
         type: ACTIVITY_TYPE_MAP[statusCfg.type] ?? ActivityType.Watching,
         url:  statusCfg.url || undefined,
       }],

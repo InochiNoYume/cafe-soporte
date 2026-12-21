@@ -62,6 +62,14 @@ function panelEmbed(client) {
     })));
   }
 
+  // Required by the upstream NOTICE: keep the original project attribution
+  // visible to everyone using the ticket panel, with links to the source.
+  embed.addFields({
+    name: '◇  MOTOR DE TICKETS',
+    value: '[MSK Ticket Bot by MSK Scripts](https://github.com/MSK-Scripts/discord_ticketbot) · [Sitio oficial](https://www.msk-scripts.de/ticketbot)',
+    inline: false,
+  });
+
   embed.addFields(
     {
       name: '◇  CÓMO FUNCIONA',

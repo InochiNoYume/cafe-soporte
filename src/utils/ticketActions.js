@@ -149,8 +149,8 @@ async function updateChannelTopic(channel, ticket, overrides = {}, client) {
 }
 
 /**
- * Keep the open/closed banner as a separate message after the action menu.
- * This preserves the requested visual order: ticket details → dropdown → banner.
+ * Build a banner embed. The open banner is attached to the main ticket message
+ * so Discord renders its image above the action menu; closed banners stay separate.
  */
 function buildTicketBanner(client, state) {
   const marker = 'Café Soporte • Banner ticket:';
@@ -184,10 +184,16 @@ async function sendTicketBanner(channel, client, state) {
     if (before) options.before = before;
     const batch = await channel.messages.fetch(options).catch(() => null);
     if (!batch?.size) break;
-    previous = batch.find(message =>
-      message.author.id === client.user.id &&
-      message.embeds[0]?.footer?.text?.startsWith(marker)
-    ) ?? null;
+    previous = batch.find(message => {
+      if (message.author.id !== client.user.id ||
+          !message.embeds[0]?.footer?.text?.startsWith(marker)) return false;
+      // The open banner now lives inside the persistent summary message.
+      // Never delete that message when replacing a standalone state banner.
+      const fields = message.embeds[0].fields ?? [];
+      const isMainSummary = fields.some(field => ['Usuario', 'Encargado'].includes(field.name)) ||
+        message.components.some(row => row.components.some(component => component.customId === 'tb_ticketActions'));
+      return !isMainSummary;
+    }) ?? null;
     if (previous || batch.size < 100) break;
     before = batch.last().id;
   }

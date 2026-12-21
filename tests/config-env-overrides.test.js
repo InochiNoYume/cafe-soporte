@@ -53,7 +53,7 @@ test('environment overrides global and per-type role lists', () => {
     TICKET_TYPE_SUPPORT_STAFF_ROLE_IDS: ID_B,
     TICKET_TYPE_SUPPORT_BLOCKED_ROLE_IDS: ID_A,
     TICKET_TYPE_SUPPORT_REQUIRED_ROLE_IDS: `${ID_A}, ${ID_B}`,
-    TICKET_TYPE_CUSTOM_CATEGORY_ID: ID_B,
+    TICKET_TYPE_REPORT_STAFF_ROLE_IDS: ID_B,
   });
   assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, [ID_A, ID_B]);
   assert.deepEqual(config.rolesWhoCanNotCreateTickets, [ID_B]);
@@ -62,7 +62,7 @@ test('environment overrides global and per-type role lists', () => {
   assert.deepEqual(config.ticketTypes[0].staffRoles, [ID_B]);
   assert.deepEqual(config.ticketTypes[0].cantAccess, [ID_A]);
   assert.deepEqual(config.ticketTypes[0].requiredRoles, [ID_A, ID_B]);
-  assert.equal(config.ticketTypes[1].categoryId, ID_B);
+  assert.deepEqual(config.ticketTypes[1].staffRoles, [ID_B]);
 });
 
 test('unset environment variables preserve config.jsonc values', () => {
@@ -76,12 +76,12 @@ test('blank environment placeholders preserve JSONC values; explicit [] clears a
   const config = applyEnvironmentOverrides(base(), {
     OPEN_TICKET_CHANNEL_ID: '',
     STAFF_ROLE_IDS: '',
-    TICKET_TYPE_SUPPORT_CATEGORY_ID: '   ',
+    TICKETS_CATEGORY_ID: '   ',
     BLOCKED_CREATOR_ROLE_IDS: '[]',
   });
   assert.equal(config.openTicketChannelId, 'old-channel');
   assert.deepEqual(config.rolesWhoHaveAccessToTheTickets, ['old-role']);
-  assert.equal(config.ticketTypes[0].categoryId, 'old-category');
+  assert.equal(config.ticketCategoryId, '');
   assert.deepEqual(config.rolesWhoCanNotCreateTickets, []);
 });
 

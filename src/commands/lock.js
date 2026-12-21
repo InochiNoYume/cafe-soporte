@@ -5,7 +5,7 @@
  */
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel, lockTicket, unlockTicket } = require('../database');
-const { editParticipantAccess } = require('../utils/ticketActions');
+const { editParticipantAccess, refreshTicketMessage } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -92,12 +92,14 @@ module.exports = {
         throw error;
       }
 
+      const updated = { ...ticket, locked: 1 };
+      await refreshTicketMessage(channel, !!ticket.claimed_by, updated, { locked: 1 }, client);
       return interaction.editReply({
         embeds: [{
           description: reason
             ? client.t('embeds.locked.withReason', { user: `<@${interaction.user.id}>`, reason })
             : client.t('embeds.locked.description', { user: `<@${interaction.user.id}>` }),
-          color: 0xed4245,
+          color: parseInt(String(client.config.embedColors?.ticketClosed ?? '#6E473B').replace('#', ''), 16) || 0x6E473B,
         }],
       });
     }
@@ -124,10 +126,12 @@ module.exports = {
         throw error;
       }
 
+      const updated = { ...ticket, locked: 0 };
+      await refreshTicketMessage(channel, !!ticket.claimed_by, updated, { locked: 0 }, client);
       return interaction.editReply({
         embeds: [{
           description: client.t('embeds.unlocked.description', { user: `<@${interaction.user.id}>` }),
-          color: 0x57f287,
+          color: parseInt(String(client.config.embedColors?.ticketReopened ?? '#586E38').replace('#', ''), 16) || 0x586E38,
         }],
       });
     }

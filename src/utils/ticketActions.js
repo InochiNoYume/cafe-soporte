@@ -695,56 +695,82 @@ async function performReopen(client, channel, ticket, reopener) {
 // ─── Move ─────────────────────────────────────────────────────────────────────
 
 async function performMove(client, channel, ticket, newType, movedBy) {
-  if (!channel) {
-    client.logger.error('[performMove] channel is null — cannot move ticket.');
-    return;
+  if (!channel) throw new Error('[performMove] No se pudo obtener el canal del ticket.');
+
+  const fresh = await db.getTicketByChannel(channel.id);
+  if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+  if (!newType || newType.enabled === false || fresh.type === newType.codeName) {
+    throw new Error('El tipo de destino no es válido.');
   }
 
-  await db.setType(channel.id, newType.codeName);
+  const cfg = client.config;
+  const oldType = (cfg.ticketTypes ?? []).find(type => type.codeName === fresh.type);
+  const oldStaffRoles = getEffectiveStaffRoles(oldType, cfg);
+  const newStaffRoles = getEffectiveStaffRoles(newType, cfg);
+  const oldDenied = oldType?.cantAccess ?? [];
+  const newDenied = newType.cantAccess ?? [];
 
-  const cfg      = client.config;
-  const allTypes = cfg.ticketTypes;
-  const oldType  = allTypes.find(t => t.codeName === ticket.type);
-
-  const oldStaffRoles = (oldType?.staffRoles?.length > 0)
-    ? oldType.staffRoles : (cfg.rolesWhoHaveAccessToTheTickets ?? []);
-  const newStaffRoles = (newType.staffRoles?.length > 0)
-    ? newType.staffRoles : (cfg.rolesWhoHaveAccessToTheTickets ?? []);
-
-  for (const roleId of oldStaffRoles.filter(id => !newStaffRoles.includes(id))) {
-    await channel.permissionOverwrites.delete(roleId).catch(() => null);
-  }
-  for (const roleId of newStaffRoles) {
-    await channel.permissionOverwrites.edit(roleId, {
-      ViewChannel: true, SendMessages: true, ReadMessageHistory: true,
-      AttachFiles: true, EmbedLinks:   true, ManageMessages:     true,
-    }).catch(() => null);
-  }
-  for (const roleId of oldType?.cantAccess ?? []) {
-    await channel.permissionOverwrites.delete(roleId).catch(() => null);
-  }
-  for (const roleId of newType.cantAccess ?? []) {
-    await channel.permissionOverwrites.edit(roleId, { ViewChannel: false }).catch(() => null);
+  // A claimed ticket may only move to a type whose team also includes the
+  // current assignee. Otherwise that person could retain channel access while
+  // losing the bot's type-aware staff authorization.
+  if (fresh.claimed_by) {
+    const assignee = await channel.guild.members.fetch(fresh.claimed_by).catch(() => null);
+    if (!assignee || !client.isStaff(assignee, newType)) {
+      throw new Error('El encargado actual no pertenece al equipo del tipo de destino. Transfiere o libera el ticket antes de moverlo.');
+    }
   }
 
+  const touched = [...new Set([...oldStaffRoles, ...newStaffRoles, ...oldDenied, ...newDenied])];
+  const snapshots = touched.map(id => captureOverwrite(channel, id));
+
+  try {
+    for (const roleId of oldStaffRoles.filter(id => !newStaffRoles.includes(id))) {
+      await channel.permissionOverwrites.delete(roleId);
+    }
+
+    for (const roleId of newStaffRoles) {
+      if (!channel.guild.roles.cache.has(roleId)) continue;
+      await channel.permissionOverwrites.edit(roleId, fresh.claimed_by
+        ? { ViewChannel: false, SendMessages: false }
+        : { ViewChannel: true, SendMessages: false, ReadMessageHistory: true });
+    }
+
+    for (const roleId of oldDenied.filter(id => !newDenied.includes(id))) {
+      await channel.permissionOverwrites.delete(roleId);
+    }
+    for (const roleId of newDenied) {
+      if (channel.guild.roles.cache.has(roleId)) {
+        await channel.permissionOverwrites.edit(roleId, { ViewChannel: false });
+      }
+    }
+
+    await db.setType(channel.id, newType.codeName);
+  } catch (error) {
+    await restoreOverwrites(channel, snapshots);
+    throw new Error(`No se pudo cambiar la categoría y los permisos se restauraron: ${error.message}`);
+  }
+
+  const updated = { ...fresh, type: newType.codeName };
   await channel.send({
     embeds: [{
       description: client.t('embeds.moved.description', {
         user: `<@${movedBy.id}>`,
-        from: oldType?.name ?? ticket.type,
-        to:   newType.name,
+        from: oldType?.name ?? fresh.type,
+        to: newType.name,
       }),
       color: 0x5865f2,
     }],
-  }).catch(() => null);
+  });
 
   if (newType.categoryId) {
-    await channel.setParent(newType.categoryId, { lockPermissions: false }).catch(err =>
-      client.logger.warn(`[performMove] setParent failed: ${err.message}`)
+    await channel.setParent(newType.categoryId, { lockPermissions: false }).catch(error =>
+      client.logger.warn(`[performMove] setParent failed after permissions updated: ${error.message}`)
     );
   }
 
-  client.logger.info(`[Move] Ticket #${ticket.id} ${ticket.type} → ${newType.codeName} by ${movedBy.tag}`);
+  await refreshTicketMessage(channel, !!updated.claimed_by, updated, { type: updated.type }, client);
+  client.logger.info(`[Move] Ticket #${fresh.id} ${fresh.type} → ${newType.codeName} by ${movedBy.tag}`);
+  return updated;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

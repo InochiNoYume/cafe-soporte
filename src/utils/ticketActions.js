@@ -2028,6 +2028,7 @@ module.exports = {
   performClaim,
   performUnclaim,
   captureFinalTranscript,
+  buildTranscriptFile,
   waitForPendingCloses,
   closeOrphanedTicket,
   fetchTicketChannel,

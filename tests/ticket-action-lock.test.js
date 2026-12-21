@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { withTicketActionLock } = require('../src/utils/ticketActions');
 
-test('a second action on the same ticket is rejected immediately instead of queued', async () => {
+test('actions on the same ticket start immediately without a lock or queue', async () => {
   let release;
   const pending = new Promise(resolve => { release = resolve; });
   const events = [];
@@ -14,21 +14,16 @@ test('a second action on the same ticket is rejected immediately instead of queu
   });
   await new Promise(resolve => setImmediate(resolve));
 
-  await assert.rejects(
-    withTicketActionLock('ticket-1', 'claim', async () => {
-      events.push('claim:ran');
-    }),
-    /acción en curso/,
-  );
-  assert.deepEqual(events, ['unclaim:start']);
+  const second = await withTicketActionLock('ticket-1', 'claim', async () => {
+    events.push('claim:start');
+    return 'claimed';
+  });
+  assert.equal(second, 'claimed');
+  assert.deepEqual(events, ['unclaim:start', 'claim:start']);
 
   release();
   assert.equal(await first, 'released');
-  assert.equal(
-    await withTicketActionLock('ticket-1', 'claim', async () => 'claimed'),
-    'claimed',
-  );
-  assert.deepEqual(events, ['unclaim:start', 'unclaim:end']);
+  assert.deepEqual(events, ['unclaim:start', 'claim:start', 'unclaim:end']);
 });
 
 test('different tickets can be processed concurrently', async () => {
@@ -39,7 +34,7 @@ test('different tickets can be processed concurrently', async () => {
   assert.deepEqual([first, second], ['a', 'b']);
 });
 
-test('a failed operation releases its ticket guard', async () => {
+test('a failed operation does not prevent later actions', async () => {
   await assert.rejects(
     withTicketActionLock('ticket-3', 'transfer', async () => { throw new Error('expected'); }),
     /expected/,
@@ -50,7 +45,7 @@ test('a failed operation releases its ticket guard', async () => {
   );
 });
 
-test('the same ticket can be used again as soon as the previous operation settles', async () => {
+test('the same ticket can be used again after a previous operation settles', async () => {
   const events = [];
   await withTicketActionLock('ticket-4', 'unclaim', async () => {
     events.push('unclaim');

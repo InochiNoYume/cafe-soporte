@@ -37,6 +37,19 @@ La base actual es MSK Ticket Bot v2.24.0, Discord.js v14 y Node.js >=24. El repo
 
 La primera tarea técnica será comprobar el comportamiento real de cada función en el código y en las pruebas. No se considerará implementada una característica únicamente porque exista una opción en el archivo de ejemplo.
 
+### Hallazgos verificados en el código (auditoría inicial)
+
+- El mensaje de apertura actualmente utiliza botones separados para cerrar, reclamar/liberar y mover; el selector desplegable existente se usa para elegir el tipo destino al mover el ticket, no para todas las acciones del staff.
+- `src/utils/ticketActions.js` construye esas filas mediante `buildTicketButtons()` y `buildClosedButtons()`.
+- Las acciones de reclamar/liberar ya tienen handlers y funciones compartidas, por lo que el nuevo selector debe reutilizarlas en vez de duplicarlas.
+- En `createTicketChannel()`, los roles de staff reciben actualmente `ViewChannel` y `SendMessages` permitidos desde la apertura. Esto no coincide con la política deseada de staff observador hasta reclamar.
+- En `performClaim()`, el estado se guarda en SQLite y se actualizan tema/mensaje/categoría, pero no se aplican overwrites que limiten el acceso al responsable asignado.
+- En `performUnclaim()`, se limpia la asignación y se refresca el mensaje, pero tampoco se restauran permisos de canal porque no se modifican actualmente al reclamar.
+- El check `client.isStaffIn()` valida el equipo del tipo de ticket para las interacciones; el permiso global Administrator de Discord sigue siendo una excepción inevitable a los overwrites.
+- El movimiento de ticket modifica permisos de roles y categoría, por lo que deberá adaptarse al estado reclamado para no reabrir acceso de conversación a todo el equipo.
+
+**Conclusión de auditoría inicial:** la reclamación actual no implementa el aislamiento de canal acordado. La corrección de overwrites es requisito previo al despliegue y se probará antes de habilitar el nuevo menú como interfaz definitiva.
+
 ## 3. Configuración e identificación por IDs
 
 La configuración debe distinguir entre:
@@ -402,4 +415,11 @@ Al comenzar cada fase, actualizar este documento con:
 - Migraciones realizadas, si las hay.
 - Riesgos y decisiones pendientes.
 
-**Estado inicial de todas las fases: pendiente de auditoría e implementación.**
+**Seguimiento actual (20-12-2026):**
+- Fase 1 — Auditoría técnica: en progreso. Se revisaron los handlers principales, el ciclo de vida de tickets, comprobación de staff, configuración y capa de base de datos.
+- Hallazgo bloqueante: la reclamación no actualiza overwrites del canal; además, el equipo recibe permiso de escritura desde la creación.
+- Fase 2 — Permisos: pendiente de implementación y de confirmar excepciones de supervisores/administradores.
+- Fase 3 — Menú desplegable unificado: especificación documentada; pendiente de implementación.
+- Fases restantes: pendientes.
+
+No se declara ninguna fase completada hasta ejecutar las pruebas correspondientes.

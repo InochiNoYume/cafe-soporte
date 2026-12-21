@@ -478,7 +478,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     await channel.send({
       embeds: [{
         description: client.t('embeds.notifyOptIn.description'),
-        color: 0x5865f2,
+        color: parseInt(String(client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B,
       }],
       components: [notifyRow],
     }).catch(() => null);
@@ -603,9 +603,22 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     }
   }
 
-  // 3. Update DB
-  await db.closeTicket(channel.id, closer.id, reason, transcriptHtml);
-  const updatedTicket = await db.getTicketByChannel(channel.id);
+  // 3. Revoke creator/participant access before marking the ticket closed.
+  // If Discord refuses an overwrite, abort the close; if SQLite fails, restore
+  // the previous access so the ticket does not become half-closed.
+  const participantSnapshots = await editParticipantAccess(
+    client, channel, ticket,
+    { ViewChannel: false, SendMessages: false },
+    { strict: true },
+  );
+  let updatedTicket;
+  try {
+    await db.closeTicket(channel.id, closer.id, reason, transcriptHtml);
+    updatedTicket = await db.getTicketByChannel(channel.id);
+  } catch (error) {
+    await restoreOverwrites(channel, participantSnapshots);
+    throw error;
+  }
 
   // 4. Update the persistent summary in place so questions and answers remain visible.
   const deleteRow = buildClosedButtons(client);
@@ -623,7 +636,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     });
     const closedEmbed = EmbedBuilder.from(previousEmbed)
       .setTitle(client.t('embeds.ticketClosed.title'))
-      .setColor(0xED4245)
+       .setColor(parseInt(String(client.config.embedColors?.ticketClosed ?? '#6E473B').replace('#', ''), 16) || 0x6E473B)
       .setFields(fields);
     await mainTicketMessage.edit({ embeds: [closedEmbed], components: [deleteRow] }).catch(async error => {
       client.logger.error(`[performClose] Could not update the ticket summary: ${error.message}`);
@@ -641,10 +654,6 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   await sendTicketBanner(channel, client, 'closed').catch(error =>
     client.logger.warn(`[TicketBanner] Could not send closed banner: ${error.message}`)
   );
-
-  // 5. Remove the creator's and every /add-ed user's access, so nobody outside
-  //    the staff keeps reading the channel after the close.
-  await editParticipantAccess(client, channel, ticket, { ViewChannel: false, SendMessages: false });
 
   const duration = updatedTicket.closed_at - updatedTicket.created_at;
 
@@ -768,7 +777,7 @@ async function performReopen(client, channel, ticket, reopener) {
     }
     const reopenedEmbed = EmbedBuilder.from(previousEmbed)
       .setTitle(client.t('embeds.ticketOpened.title'))
-      .setColor(parseInt(String(client.config.mainColor ?? '#D98BB8').replace('#', ''), 16) || 0xD98BB8)
+       .setColor(parseInt(String(client.config.embedColors?.ticketReopened ?? client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
       .setFields(fields);
     await mainMessage.edit({ embeds: [reopenedEmbed], components: [buttons] }).catch(async error => {
       client.logger.error(`[performReopen] Could not update the ticket summary: ${error.message}`);
@@ -1332,6 +1341,7 @@ async function editParticipantAccess(client, channel, ticket, perms, { strict = 
     await restoreOverwrites(channel, snapshots);
     throw new Error(`No se pudieron actualizar los permisos de los participantes: ${error.message}`);
   }
+  return snapshots;
 }
 
 function buildRatingRow(ticketId) {

@@ -201,3 +201,9 @@ test('mergeConfig rejects prototype-polluting keys at every object level', () =>
   }
   assert.equal(Object.prototype.polluted, undefined);
 });
+
+test('LOGS_ENABLED is a strict boolean ENV override', () => {
+  assert.equal(applyEnvironmentOverrides(base(), { LOGS_ENABLED: 'true' }).logs, true);
+  assert.equal(applyEnvironmentOverrides(base(), { LOGS_ENABLED: 'false' }).logs, false);
+  assert.throws(() => applyEnvironmentOverrides(base(), { LOGS_ENABLED: 'yes' }), /LOGS_ENABLED debe ser true o false/);
+});

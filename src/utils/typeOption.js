@@ -18,7 +18,7 @@ function typeOption(ticketType) {
     .setLabel(ticketType.name)
     .setValue(ticketType.codeName);
 
-  const emoji = TYPE_EMOJI[ticketType.codeName] ?? String.fromCodePoint(0x25C6);
+  const emoji = TYPE_EMOJI[ticketType.codeName] ?? String.fromCodePoint(0x2795);
   option.setEmoji(emoji);
 
 

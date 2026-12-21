@@ -71,3 +71,11 @@ test('missing creator does not consume the notification cooldown', async () => {
   assert.equal(calls.sent, 0);
   assert.equal(calls.persisted, 0);
 });
+
+test('notification accepts a User object when the creator is no longer in the guild', async () => {
+  const { args, calls, creator } = fixture();
+  args.fetchCreator = async () => creator.user;
+  assert.equal(await sendStaffReplyNotification(args), true);
+  assert.equal(calls.sent, 1);
+  assert.equal(calls.persisted, 1);
+});

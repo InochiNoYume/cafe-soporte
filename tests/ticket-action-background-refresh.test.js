@@ -116,7 +116,7 @@ test('claim → release → claim repeatedly leaves database and summary in clai
 });
 
 
-test('a follow-up ticket action waits for the current action to finish, without a queue', async () => {
+test('a follow-up action is rejected immediately while the current action is pending', async () => {
   const gate = deferred();
   const order = [];
   const first = withTicketActionLock('handoff-ticket', 'unclaim', async () => {
@@ -125,14 +125,24 @@ test('a follow-up ticket action waits for the current action to finish, without 
     order.push('unclaim-end');
   });
   await new Promise(resolve => setImmediate(resolve));
-  const second = withTicketActionLock('handoff-ticket', 'claim', async () => {
-    order.push('claim-start');
-    return 'claimed';
-  });
-  await new Promise(resolve => setImmediate(resolve));
+
+  await assert.rejects(
+    withTicketActionLock('handoff-ticket', 'claim', async () => {
+      order.push('claim-ran');
+      return 'claimed';
+    }),
+    /acción en curso/,
+  );
   assert.deepEqual(order, ['unclaim-start']);
+
   gate.resolve();
   await first;
-  assert.equal(await second, 'claimed');
+  assert.equal(
+    await withTicketActionLock('handoff-ticket', 'claim', async () => {
+      order.push('claim-start');
+      return 'claimed';
+    }),
+    'claimed',
+  );
   assert.deepEqual(order, ['unclaim-start', 'unclaim-end', 'claim-start']);
 });

@@ -63,6 +63,7 @@ module.exports = {
       if (
         interaction.isButton() ||
         interaction.isStringSelectMenu() ||
+        interaction.isUserSelectMenu() ||
         interaction.isModalSubmit()
       ) {
         const customId = interaction.customId;

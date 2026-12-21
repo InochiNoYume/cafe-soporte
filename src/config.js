@@ -700,7 +700,7 @@ function inspectConfig(config) {
   } else if (/PEGA_AQUI|CHANGE_ME|YOUR_TOKEN/i.test(process.env.TOKEN)) {
     fatal.push('Environment variable TOKEN still contains the example placeholder.');
   }
-  const snowflakeEnv = /^\\d{17,20}$/;
+  const snowflakeEnv = /^\d{17,20}$/;
   if (!process.env.CLIENT_ID) fatal.push('Environment variable CLIENT_ID is not set.');
   else if (!snowflakeEnv.test(String(process.env.CLIENT_ID))) pending.push('CLIENT_ID no parece un ID de aplicación de Discord válido (17–20 dígitos).');
   if (!process.env.GUILD_ID) fatal.push('Environment variable GUILD_ID is not set.');

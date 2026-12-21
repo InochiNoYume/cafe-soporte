@@ -84,7 +84,13 @@ module.exports = {
       // Remove SendMessages from the creator and every /add-ed user
       await editParticipantAccess(client, channel, ticket, { SendMessages: false }, { strict: true });
 
-      await lockTicket(interaction.channelId);
+      try {
+        await lockTicket(interaction.channelId);
+      } catch (error) {
+        await editParticipantAccess(client, channel, ticket, { SendMessages: true }, { strict: true })
+          .catch(rollbackError => client.logger.error(`[Lock] Permission rollback failed: ${rollbackError.message}`));
+        throw error;
+      }
 
       return interaction.editReply({
         embeds: [{
@@ -110,7 +116,13 @@ module.exports = {
       // Restore SendMessages for the creator and every /add-ed user
       await editParticipantAccess(client, channel, ticket, { SendMessages: true }, { strict: true });
 
-      await unlockTicket(interaction.channelId);
+      try {
+        await unlockTicket(interaction.channelId);
+      } catch (error) {
+        await editParticipantAccess(client, channel, ticket, { SendMessages: false }, { strict: true })
+          .catch(rollbackError => client.logger.error(`[Unlock] Permission rollback failed: ${rollbackError.message}`));
+        throw error;
+      }
 
       return interaction.editReply({
         embeds: [{

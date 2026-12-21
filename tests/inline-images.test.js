@@ -25,7 +25,7 @@ function channelWith(messages) {
   return { messages: { fetch: async () => batchOf(messages) } };
 }
 
-test('images are embedded as data URIs, other files are left alone', async (t) => {
+test('supported attachments are embedded as data URIs, active SVG content is excluded', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response(Buffer.from('PNGDATA')));
   const channel = channelWith([
     message('m1', [
@@ -38,7 +38,7 @@ test('images are embedded as data URIs, other files are left alone', async (t) =
   const images = await collectInlineImages(channel, client);
 
   assert.equal(images.get('a1'), `data:image/png;base64,${Buffer.from('PNGDATA').toString('base64')}`);
-  assert.equal(images.has('a2'), false);
+  assert.equal(images.get('a2'), `data:text/plain;base64,${Buffer.from('PNGDATA').toString('base64')}`);
   assert.equal(images.has('a3'), false);
 });
 

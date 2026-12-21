@@ -44,18 +44,26 @@ function claimedByLabel(client) {
 
 /** Locate the persistent ticket summary message, including messages from older versions. */
 async function findTicketMainMessage(channel, client) {
-  const messages = await channel.messages.fetch({ limit: 50 });
-  return messages.find(message => {
-    if (message.author.id !== client.user.id || message.embeds.length === 0) return false;
-    const fields = message.embeds[0].fields ?? [];
-    const hasSummaryFields = fields.some(field => ['Usuario', 'Encargado'].includes(field.name));
-    const hasTicketControls = message.components.some(row =>
-      row.components.some(component =>
-        ['tb_ticketActions', 'tb_close', 'tb_claim', 'tb_unclaim'].includes(component.customId)
-      )
-    );
-    return hasSummaryFields || hasTicketControls;
-  }) ?? null;
+  let before;
+  while (true) {
+    const options = { limit: 100 };
+    if (before) options.before = before;
+    const messages = await channel.messages.fetch(options);
+    const found = messages.find(message => {
+      if (message.author.id !== client.user.id || message.embeds.length === 0) return false;
+      const fields = message.embeds[0].fields ?? [];
+      const hasSummaryFields = fields.some(field => ['Usuario', 'Encargado'].includes(field.name));
+      const hasTicketControls = message.components.some(row =>
+        row.components.some(component =>
+          ['tb_ticketActions', 'tb_close', 'tb_claim', 'tb_unclaim'].includes(component.customId)
+        )
+      );
+      return hasSummaryFields || hasTicketControls;
+    });
+    if (found) return found;
+    if (messages.size < 100) return null;
+    before = messages.last().id;
+  }
 }
 
 // ─── Channel Topic ────────────────────────────────────────────────────────────
@@ -81,11 +89,20 @@ async function updateChannelTopic(channel, ticket, overrides = {}, client) {
  */
 async function sendTicketBanner(channel, client, state) {
   const marker = 'Café Soporte • Banner ticket:';
-  const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-  const previous = recent?.find(message =>
-    message.author.id === client.user.id &&
-    message.embeds[0]?.footer?.text?.startsWith(marker)
-  );
+  let before;
+  let previous = null;
+  while (!previous) {
+    const options = { limit: 100 };
+    if (before) options.before = before;
+    const batch = await channel.messages.fetch(options).catch(() => null);
+    if (!batch?.size) break;
+    previous = batch.find(message =>
+      message.author.id === client.user.id &&
+      message.embeds[0]?.footer?.text?.startsWith(marker)
+    ) ?? null;
+    if (previous || batch.size < 100) break;
+    before = batch.last().id;
+  }
   if (previous) await previous.delete().catch(() => null);
 
   const config = client.config.ticketBanners?.[state];
@@ -407,6 +424,19 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     });
   }
 
+  // Configured ADMIN users keep access even without a Discord staff role.
+  for (const adminId of client.adminUserIds ?? []) {
+    if (adminId === user.id || adminId === client.ownerUserId) continue;
+    const adminMember = await guild.members.fetch(adminId).catch(() => null);
+    if (adminMember) {
+      overwrites.push({ id: adminId, type: OverwriteType.Member, allow: [
+        PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.SendMessagesInThreads, PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles, PermissionFlagsBits.EmbedLinks,
+      ] });
+    }
+  }
+
   const staffRoles = (ticketType.staffRoles?.length > 0)
     ? ticketType.staffRoles
     : (cfg.rolesWhoHaveAccessToTheTickets ?? []);
@@ -509,20 +539,34 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   const ticketEmbeds = [embed, ...(answersEmbed ? [answersEmbed] : [])];
   const buttons = buildTicketButtons(client, false, ticket);
 
+  const configuredPingRoles = Array.isArray(cfg.roleToPingWhenOpenedId)
+    ? cfg.roleToPingWhenOpenedId
+    : getEffectiveStaffRoles(ticketType, cfg);
   const pingRoles = cfg.pingRoleWhenOpened === false
     ? []
-    : getEffectiveStaffRoles(ticketType, cfg);
+    : [...new Set(configuredPingRoles)].filter(id => guild.roles.cache.has(id));
   const pingContent = [
     `<@${user.id}>`,
     ...pingRoles.map(id => `<@&${id}>`),
   ].join(' ');
 
-  await channel.send({
-    content: pingContent,
-    allowedMentions: { users: [user.id], roles: pingRoles },
-    embeds: ticketEmbeds,
-    components: [buttons],
-  });
+  try {
+    await channel.send({
+      content: pingContent,
+      allowedMentions: { users: [user.id], roles: pingRoles, parse: [], repliedUser: false },
+      embeds: ticketEmbeds,
+      components: [buttons],
+    });
+  } catch (error) {
+    client.logger.error(`[openTicket] Could not publish the ticket's main message: ${error.message}`);
+    await db.closeTicket(channel.id, client.user.id, 'No se pudo publicar el mensaje inicial del ticket.', null).catch(dbError =>
+      client.logger.error(`[openTicket] Could not mark incomplete ticket as closed: ${dbError.message}`)
+    );
+    await channel.delete('Limpieza: no se pudo publicar el mensaje principal del ticket.').catch(cleanupError =>
+      client.logger.error(`[openTicket] Could not remove incomplete channel ${channel.id}: ${cleanupError.message}`)
+    );
+    return null;
+  }
   // ── User notification opt-in button ──────────────────────────────────────────
   if (cfg.userNotifications?.enabled) {
     const { buildNotifyButton } = require('../components/buttons/notifyToggle');
@@ -578,17 +622,29 @@ const closingChannels = new Set();
  * Resolve once no close is in progress, or after timeoutMs. Used on shutdown so
  * a SIGTERM does not cut a close off between the Discord changes and the DB write.
  */
+const pendingCloseOperations = new Set();
+
 async function waitForPendingCloses(timeoutMs) {
   const deadline = Date.now() + timeoutMs;
-  while (closingChannels.size > 0 && Date.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, 100));
+  while (pendingCloseOperations.size > 0 && Date.now() < deadline) {
+    await Promise.race([
+      Promise.allSettled([...pendingCloseOperations]),
+      new Promise(resolve => setTimeout(resolve, Math.min(100, Math.max(1, deadline - Date.now())))),
+    ]);
   }
+  return pendingCloseOperations.size === 0;
 }
 
 async function performClose(client, channel, ticket, closer, reason) {
-  return withTicketActionLock(ticket?.channel_id ?? channel?.id, 'close', () =>
+  const operation = withTicketActionLock(ticket?.channel_id ?? channel?.id, 'close', () =>
     performCloseUnlocked(client, channel, ticket, closer, reason)
   );
+  pendingCloseOperations.add(operation);
+  try {
+    return await operation;
+  } finally {
+    pendingCloseOperations.delete(operation);
+  }
 }
 
 async function performCloseUnlocked(client, channel, ticket, closer, reason) {
@@ -801,11 +857,17 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
         client.logger.warn(`[performClose] Could not send rating DM (${ticket.creator_id}): ${err.message}`);
       }
     } else {
+      // The creator keeps read-only access to the closed channel so the in-channel
+      // rating controls remain usable when DM delivery is intentionally disabled.
+      await channel.permissionOverwrites.edit(ticket.creator_id, {
+        ViewChannel: true, ReadMessageHistory: true, SendMessages: false,
+      }).catch(error => client.logger.warn(`[Rating] Could not grant read-only access to ${ticket.creator_id}: ${error.message}`));
       await channel.send({
-        content:    `<@${ticket.creator_id}>`,
-        embeds:     [ratingEmbed],
+        content: `<@${ticket.creator_id}>`,
+        embeds: [ratingEmbed],
         components: [ratingRow],
-      }).catch(() => null);
+        allowedMentions: { users: [ticket.creator_id], parse: [], repliedUser: false },
+      }).catch(error => client.logger.warn(`[Rating] Could not publish in-channel request: ${error.message}`));
     }
   }
 
@@ -942,10 +1004,10 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
 
   const cfg = client.config;
   const oldType = (cfg.ticketTypes ?? []).find(type => type.codeName === fresh.type);
-  const oldStaffRoles = getEffectiveStaffRoles(oldType, cfg).filter(id => channel.guild.roles.cache.has(id));
-  const newStaffRoles = getEffectiveStaffRoles(newType, cfg).filter(id => channel.guild.roles.cache.has(id));
-  const oldDenied = (oldType?.cantAccess ?? []).filter(id => channel.guild.roles.cache.has(id));
-  const newDenied = (newType.cantAccess ?? []).filter(id => channel.guild.roles.cache.has(id));
+  const oldStaffRoles = getEffectiveStaffRoles(oldType, cfg).filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
+  const newStaffRoles = getEffectiveStaffRoles(newType, cfg).filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
+  const oldDenied = (oldType?.cantAccess ?? []).filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
+  const newDenied = (newType.cantAccess ?? []).filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
 
   // A claimed ticket may only move to a type whose team also includes the
   // current assignee. Otherwise that person could retain channel access while
@@ -962,13 +1024,17 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
     if (overwrite.type !== OverwriteType.Member || overwrite.id === client.user.id ||
         overwrite.id === fresh.creator_id) continue;
     const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
-    if (member && (client.isStaff(member, oldType) || client.isStaff(member, newType))) {
+    if (member && !client.isSupervisor?.(member) && !client.isAdminUser?.(member) && (client.isStaff(member, oldType) || client.isStaff(member, newType))) {
       staffMemberIds.push(overwrite.id);
     }
   }
 
+  const supervisorRoleIds = [...(client.supervisorRoleIds ?? [])].filter(id => channel.guild.roles.cache.has(id));
+  const supervisorMemberIds = await getSupervisorMemberIds(client, channel);
+  const privilegedMemberIds = await getPrivilegedMemberIds(client, channel.guild, [fresh.creator_id]);
   const touched = [...new Set([
     ...oldStaffRoles, ...newStaffRoles, ...oldDenied, ...newDenied,
+    ...supervisorRoleIds, ...supervisorMemberIds, ...privilegedMemberIds,
     ...staffMemberIds, ...(fresh.claimed_by ? [fresh.claimed_by] : []),
   ])];
   const snapshots = touched.map(id => captureOverwrite(channel, id));
@@ -1031,6 +1097,8 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
       });
     }
 
+    await grantSupervisorRoleAccess(client, channel);
+    await grantPrivilegedMemberAccess(channel, [...supervisorMemberIds, ...privilegedMemberIds]);
     await db.setType(channel.id, newType.codeName);
   } catch (error) {
     await restoreOverwrites(channel, snapshots);
@@ -1198,7 +1266,7 @@ async function collectAttachments(channel, client) {
             continue;
           }
           try {
-            const res    = await fetch(att.url);
+            const res    = await fetch(att.url, { signal: AbortSignal.timeout(8_000) });
             if (!res.ok) continue;
             const buffer = Buffer.from(await res.arrayBuffer());
             totalBytes  += buffer.length;
@@ -1293,10 +1361,13 @@ async function transcriptAttachments(channel, client) {
     return { attachments: [], attachmentUrls: await collectInlineImages(channel, client) };
   }
   const attachments = await collectAttachments(channel, client);
-  return {
-    attachments,
-    attachmentUrls: new Map(attachments.map(a => [a.discordId, `attachments/${a.id}.${a.ext}`])),
-  };
+  // Embed image attachments that could not be uploaded (tier budget, unsupported
+  // type, or a transient fetch failure) so a failed host upload still yields a
+  // useful standalone HTML fallback rather than expiring CDN image links.
+  const inlineImages = await collectInlineImages(channel, client);
+  const attachmentUrls = await collectInlineImages(channel, client);
+  for (const item of attachments) attachmentUrls.set(item.discordId, `attachments/${item.id}.${item.ext}`);
+  return { attachments, attachmentUrls };
 }
 
 /**
@@ -1509,9 +1580,50 @@ async function getStaffMemberOverwriteIds(client, channel, ticket) {
     if (overwrite.type !== OverwriteType.Member) continue;
     if ([ticket.creator_id, client.user.id, client.ownerUserId].includes(overwrite.id)) continue;
     const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
-    if (member && !client.isSupervisor?.(member) && client.isStaff(member, type)) ids.push(overwrite.id);
+    if (member && !client.isSupervisor?.(member) && !client.isAdminUser?.(member) && client.isStaff(member, type)) ids.push(overwrite.id);
   }
   return ids;
+}
+
+async function getPrivilegedMemberIds(client, guild, excludedIds = []) {
+  const excluded = new Set(excludedIds.filter(Boolean));
+  const configured = new Set([client.ownerUserId, ...(client.adminUserIds ?? [])].filter(Boolean));
+  const result = [];
+  for (const id of configured) {
+    if (excluded.has(id)) continue;
+    const member = await guild.members.fetch(id).catch(() => null);
+    if (member) result.push(id);
+  }
+  return result;
+}
+
+async function getSupervisorMemberIds(client, channel) {
+  const result = [];
+  for (const overwrite of channel.permissionOverwrites.cache.values()) {
+    if (overwrite.type !== OverwriteType.Member || overwrite.id === client.user.id) continue;
+    const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
+    if (member && client.isSupervisor?.(member)) result.push(overwrite.id);
+  }
+  return result;
+}
+
+async function grantSupervisorRoleAccess(client, channel) {
+  for (const roleId of client.supervisorRoleIds ?? []) {
+    if (!channel.guild.roles.cache.has(roleId)) continue;
+    await channel.permissionOverwrites.edit(roleId, {
+      ViewChannel: true, ReadMessageHistory: true, SendMessages: true,
+      SendMessagesInThreads: true, AttachFiles: true, EmbedLinks: true,
+    });
+  }
+}
+
+async function grantPrivilegedMemberAccess(channel, ids) {
+  for (const id of ids) {
+    await channel.permissionOverwrites.edit(id, {
+      ViewChannel: true, ReadMessageHistory: true, SendMessages: true,
+      SendMessagesInThreads: true, AttachFiles: true, EmbedLinks: true,
+    });
+  }
 }
 
 async function restoreOverwrites(channel, snapshots) {
@@ -1537,7 +1649,10 @@ async function applyClaimPermissions(client, channel, ticket, staffId) {
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(ticket), client.config)
     .filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
   const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, ticket);
-  const ids = [...new Set([...roleIds, ...staffMemberIds, staffId])];
+  const supervisorRoleIds = [...(client.supervisorRoleIds ?? [])].filter(id => channel.guild.roles.cache.has(id));
+  const supervisorMemberIds = await getSupervisorMemberIds(client, channel);
+  const privilegedMemberIds = await getPrivilegedMemberIds(client, channel.guild, [ticket.creator_id]);
+  const ids = [...new Set([...roleIds, ...supervisorRoleIds, ...supervisorMemberIds, ...privilegedMemberIds, ...staffMemberIds, staffId])];
   const snapshots = ids.map(id => captureOverwrite(channel, id));
 
   try {
@@ -1558,6 +1673,8 @@ async function applyClaimPermissions(client, channel, ticket, staffId) {
         SendMessagesInThreads: false,
       });
     }
+    await grantSupervisorRoleAccess(client, channel);
+    await grantPrivilegedMemberAccess(channel, [...supervisorMemberIds, ...privilegedMemberIds]);
     if (client.ownerUserId && client.ownerUserId !== staffId) {
       await channel.permissionOverwrites.edit(client.ownerUserId, {
         ViewChannel: true,
@@ -1589,7 +1706,10 @@ async function applyUnclaimPermissions(client, channel, ticket) {
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(ticket), client.config)
     .filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
   const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, ticket);
-  const ids = [...new Set([...roleIds, ...staffMemberIds, ticket.claimed_by].filter(Boolean))];
+  const supervisorRoleIds = [...(client.supervisorRoleIds ?? [])].filter(id => channel.guild.roles.cache.has(id));
+  const supervisorMemberIds = await getSupervisorMemberIds(client, channel);
+  const privilegedMemberIds = await getPrivilegedMemberIds(client, channel.guild, [ticket.creator_id]);
+  const ids = [...new Set([...roleIds, ...supervisorRoleIds, ...supervisorMemberIds, ...privilegedMemberIds, ...staffMemberIds, ticket.claimed_by].filter(Boolean))];
   const snapshots = ids.map(id => captureOverwrite(channel, id));
 
   try {
@@ -1610,6 +1730,8 @@ async function applyUnclaimPermissions(client, channel, ticket) {
         channel.permissionOverwrites.cache.has(ticket.claimed_by)) {
       await channel.permissionOverwrites.delete(ticket.claimed_by);
     }
+    await grantSupervisorRoleAccess(client, channel);
+    await grantPrivilegedMemberAccess(channel, [...supervisorMemberIds, ...privilegedMemberIds]);
     if (client.ownerUserId && client.ownerUserId !== ticket.creator_id) {
       await channel.permissionOverwrites.edit(client.ownerUserId, {
         ViewChannel: true,
@@ -1650,7 +1772,10 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId) {
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(fresh), client.config)
     .filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
   const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, fresh);
-  const touchedIds = [...new Set([...roleIds, ...staffMemberIds, fresh.claimed_by, newStaffId])];
+  const supervisorRoleIds = [...(client.supervisorRoleIds ?? [])].filter(id => channel.guild.roles.cache.has(id));
+  const supervisorMemberIds = await getSupervisorMemberIds(client, channel);
+  const privilegedMemberIds = await getPrivilegedMemberIds(client, channel.guild, [fresh.creator_id]);
+  const touchedIds = [...new Set([...roleIds, ...supervisorRoleIds, ...supervisorMemberIds, ...privilegedMemberIds, ...staffMemberIds, fresh.claimed_by, newStaffId])];
   const snapshots = touchedIds.map(id => captureOverwrite(channel, id));
 
   try {
@@ -1679,6 +1804,8 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId) {
       AttachFiles: true,
       EmbedLinks: true,
     });
+    await grantSupervisorRoleAccess(client, channel);
+    await grantPrivilegedMemberAccess(channel, [...supervisorMemberIds, ...privilegedMemberIds]);
     await db.claimTicket(fresh.channel_id, newStaffId);
   } catch (error) {
     await restoreOverwrites(channel, snapshots);

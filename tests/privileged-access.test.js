@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TicketClient } = require('../src/client');
 const creditos = require('../src/commands/creditos');
+const blacklist = require('../src/commands/blacklist');
 
 test('only configured IDs can use bot admin commands', () => {
   const client = new TicketClient();
@@ -70,4 +71,22 @@ test('/creditos is exclusive to OWNERBOT, not ADMIN', async () => {
     reply: async payload => { ownerReply = payload; },
   });
   assert.equal(ownerReply.embeds.length, 1);
+});
+
+
+test('/blacklist rejects users outside ADMIN_USER_IDS', async () => {
+  const client = new TicketClient();
+  client.ownerUserId = '111111111111111111';
+  client.adminUserIds = new Set(['222222222222222222']);
+  let response;
+  const interaction = {
+    user: { id: '333333333333333333' },
+    reply: async payload => { response = payload; },
+    options: { getSubcommand: () => { throw new Error('must not read command options'); } },
+  };
+
+  await blacklist.execute(client, interaction);
+
+  assert.match(response.content, /requiere acceso \\[ADMIN\\]/);
+  assert.ok(response.flags);
 });

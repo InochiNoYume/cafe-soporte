@@ -29,7 +29,7 @@ const {
   ratingRequestEmbed,
 } = require('./embeds');
 
-const PRIORITY_SYMBOL = { low: '◇', medium: '◇', high: '◇', urgent: '◇' };
+const PRIORITY_SYMBOL = { low: '▽', medium: '◇', high: '◆', urgent: '‼' };
 const PRIORITY_LABEL = { low: 'Niedrig', medium: 'Mittel', high: 'Hoch', urgent: 'Dringend' };
 const VALID_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
 

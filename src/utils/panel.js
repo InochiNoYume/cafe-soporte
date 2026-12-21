@@ -18,7 +18,7 @@ const { ASSETS_DIR, resolvePanelAsset } = require('./assetResolver');
  * the operator no longer has to re-run `/setup` to pick up embed/text changes.
  *
  * @param {import('../client')} client
- * @returns {{ embeds: import('discord.js').EmbedBuilder[], components: ActionRowBuilder[], files: AttachmentBuilder[] }}
+ * @returns {{ embeds: import('discord.js').EmbedBuilder[], attributionEmbed: import('discord.js').EmbedBuilder, components: ActionRowBuilder[], files: AttachmentBuilder[] }}
  */
 function buildTicketPanel(client) {
   const embed = panelEmbed(client);
@@ -80,7 +80,7 @@ function buildTicketPanel(client) {
     );
   }
 
-  return { embeds: [embed, attribution], components: [row], files };
+  return { embeds: [embed], attributionEmbed: attribution, components: [row], files };
 }
 
 module.exports = { buildTicketPanel, resolvePanelAsset };

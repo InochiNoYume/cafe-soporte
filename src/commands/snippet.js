@@ -15,11 +15,11 @@ const { getAllSnippets, getSnippet, applyPlaceholders } = require('../utils/snip
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('snippet')
-    .setDescription('[STAFF] Envía una respuesta predefinida.')
+    .setDescription('[STAFF/SUPERVISOR] Envía una respuesta predefinida.')
     .addSubcommand(sub =>
       sub
         .setName('send')
-        .setDescription('[STAFF] Envía una respuesta en este ticket.')
+        .setDescription('[STAFF/SUPERVISOR] Envía una respuesta en este ticket.')
         .addStringOption(opt =>
           opt
             .setName('name')
@@ -31,7 +31,7 @@ module.exports = {
     .addSubcommand(sub =>
       sub
         .setName('list')
-        .setDescription('[STAFF] Muestra las respuestas disponibles.')
+        .setDescription('[STAFF/SUPERVISOR] Muestra las respuestas disponibles.')
     ),
 
   // ── Autocomplete ────────────────────────────────────────────────────────────

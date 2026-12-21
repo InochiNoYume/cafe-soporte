@@ -24,8 +24,12 @@ module.exports = {
           transcriptUrl = await captureFinalTranscript(client, interaction.channel, ticket, interaction.user);
         }
 
-        // Deletion must be logged even when transcript creation is disabled,
-        // unavailable, or the ticket had already been closed.
+        // Delete the Discord channel first. The audit record must describe a
+        // completed deletion, not an attempted one. Logging is best-effort and
+        // must never prevent the actual channel deletion.
+        await interaction.channel.delete(client.t('messages.deleteReason', { user: interaction.user.tag }));
+        client.logger.info(`[Delete] Channel ${interaction.channelId} deleted by ${interaction.user.tag}`);
+
         if (client.config.logs && client.config.logsChannelId) {
           const logChannel = await interaction.guild.channels.fetch(client.config.logsChannelId).catch(error => {
             client.logger.error('[Delete] Could not fetch log channel:', error);
@@ -43,13 +47,11 @@ module.exports = {
                 reason: latestTicket.close_reason || client.t('messages.deleteReason', { user: closer.tag ?? closer.username }),
                 duration, transcriptUrl,
               })],
-            });
+            }).catch(error => client.logger.error('[Delete] Channel deleted, but audit log could not be sent:', error));
           }
         } else {
           client.logger.warn('[Delete] Logs are disabled or LOGS_CHANNEL_ID is not configured.');
         }
-
-        await interaction.channel.delete(client.t('messages.deleteReason', { user: interaction.user.tag }));
         client.logger.info(`[Delete] Channel ${interaction.channelId} deleted by ${interaction.user.tag}`);
       });
     } catch (err) {

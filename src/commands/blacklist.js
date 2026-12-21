@@ -1,28 +1,30 @@
-const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 const { addToBlacklist, removeFromBlacklist, isBlacklisted, getBlacklist } = require('../database');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('blacklist')
-    .setDescription('Manage the ticket blacklist.')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setDescription('[ADMIN] Gestiona la lista negra de tickets.')
     .addSubcommand(sub =>
       sub.setName('add')
-         .setDescription('Add a user to the blacklist.')
-         .addUserOption(o => o.setName('user').setDescription('User').setRequired(true))
-         .addStringOption(o => o.setName('reason').setDescription('Reason').setRequired(false).setMaxLength(200))
+         .setDescription('[ADMIN] Añade a una persona a la lista negra.')
+         .addUserOption(o => o.setName('user').setDescription('Persona que se añadirá').setRequired(true))
+         .addStringOption(o => o.setName('reason').setDescription('Motivo opcional').setRequired(false).setMaxLength(200))
     )
     .addSubcommand(sub =>
       sub.setName('remove')
-         .setDescription('Remove a user from the blacklist.')
+         .setDescription('[ADMIN] Quita a una persona de la lista negra.')
          .addUserOption(o => o.setName('user').setDescription('User').setRequired(true))
     )
     .addSubcommand(sub =>
       sub.setName('list')
-         .setDescription('Show all blacklisted users.')
+         .setDescription('[ADMIN] Muestra las personas bloqueadas.')
     ),
 
   async execute(client, interaction) {
+    if (!client.isAdminUser(interaction.user)) {
+      return interaction.reply({ content: '⛔ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
+    }
     const sub  = interaction.options.getSubcommand();
     const user = interaction.options.getUser('user');
 

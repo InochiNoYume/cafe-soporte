@@ -1238,6 +1238,51 @@ async function applyUnclaimPermissions(client, channel, ticket) {
   return snapshots;
 }
 
+/**
+ * Transfer a claimed ticket without briefly exposing it to the whole staff team.
+ * Channel permissions are changed first; SQLite is updated only after Discord
+ * accepts every overwrite. A failed transition restores the previous overwrites.
+ */
+async function performTransfer(client, channel, ticket, newStaffId) {
+  if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
+  const fresh = await db.getTicketByChannel(ticket.channel_id);
+  if (!fresh || fresh.status !== 'open' || !fresh.claimed_by) {
+    throw new Error('Solo se puede transferir un ticket abierto y reclamado.');
+  }
+  if (fresh.claimed_by === newStaffId) throw new Error('Ese miembro ya es el encargado.');
+
+  const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(fresh), client.config)
+    .filter(id => channel.guild.roles.cache.has(id));
+  const touchedIds = [...new Set([...roleIds, fresh.claimed_by, newStaffId])];
+  const snapshots = touchedIds.map(id => captureOverwrite(channel, id));
+
+  try {
+    for (const roleId of roleIds) {
+      await channel.permissionOverwrites.edit(roleId, {
+        ViewChannel: false,
+        SendMessages: false,
+      });
+    }
+    await channel.permissionOverwrites.delete(fresh.claimed_by);
+    await channel.permissionOverwrites.edit(newStaffId, {
+      ViewChannel: true,
+      SendMessages: true,
+      ReadMessageHistory: true,
+      AttachFiles: true,
+      EmbedLinks: true,
+    });
+    await db.claimTicket(fresh.channel_id, newStaffId);
+  } catch (error) {
+    await restoreOverwrites(channel, snapshots);
+    throw new Error(`No se pudo transferir el ticket: ${error.message}`);
+  }
+
+  const updated = { ...fresh, claimed_by: newStaffId };
+  updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client);
+  await refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client);
+  return updated;
+}
+
 const claimingChannels = new Set();
 const unclaimingChannels = new Set();
 
@@ -1333,4 +1378,5 @@ module.exports = {
   getEffectiveStaffRoles,
   applyClaimPermissions,
   applyUnclaimPermissions,
+  performTransfer,
 };

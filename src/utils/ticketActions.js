@@ -778,12 +778,19 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 // Immediate per-ticket guard: actions never wait in a promise queue.
 // If another operation is still changing Discord permissions or ticket state,
 // reject the new interaction immediately so it can be retried without hanging.
-/** Schedule non-critical Discord presentation updates without holding the state guard. */
-function scheduleTicketPresentation(client, label, operations) {
-  void Promise.allSettled(operations).then(results => {
+/** Serialize only visual updates; ticket actions never wait for this chain. */
+const ticketPresentationChains = new Map();
+function scheduleTicketPresentation(client, channelId, label, operations) {
+  const previous = ticketPresentationChains.get(channelId) ?? Promise.resolve();
+  const next = previous.catch(() => {}).then(async () => {
+    const results = await Promise.allSettled(operations.map(operation => operation()));
     for (const result of results) if (result.status === 'rejected') {
       client?.logger?.warn?.(`[${label}] No se pudo actualizar la presentación: ${result.reason?.message ?? result.reason}`);
     }
+  });
+  ticketPresentationChains.set(channelId, next);
+  void next.finally(() => {
+    if (ticketPresentationChains.get(channelId) === next) ticketPresentationChains.delete(channelId);
   });
 }
 
@@ -2172,9 +2179,9 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
   }
 
   const updated = { ...fresh, claimed_by: newStaffId };
-  scheduleTicketPresentation(client, 'Transfer', [
-    updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client),
-    refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client),
+  scheduleTicketPresentation(client, channel.id, 'Transfer', [
+    () => updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client),
+    () => refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client),
   ]);
   return updated;
 }
@@ -2213,9 +2220,9 @@ async function performClaimUnlocked(client, channel, ticket, staffId, mainMessag
     }
 
     const updated = { ...fresh, claimed_by: staffId };
-    scheduleTicketPresentation(client, 'Claim', [
-      updateChannelTopic(channel, updated, { claimedBy: staffId }, client),
-      refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage),
+    scheduleTicketPresentation(client, channel.id, 'Claim', [
+      () => updateChannelTopic(channel, updated, { claimedBy: staffId }, client),
+      () => refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage),
     ]);
     return updated;
 }
@@ -2253,9 +2260,9 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
     }
 
     const updated = { ...fresh, claimed_by: null };
-    scheduleTicketPresentation(client, 'Unclaim', [
-      updateChannelTopic(channel, updated, { claimedBy: null }, client),
-      refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage),
+    scheduleTicketPresentation(client, channel.id, 'Unclaim', [
+      () => updateChannelTopic(channel, updated, { claimedBy: null }, client),
+      () => refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage),
     ]);
     return updated;
 }

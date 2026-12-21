@@ -45,8 +45,10 @@ jobs:
       - name: Audit dashboard dependencies
         run: npm audit --prefix web --audit-level=high
 
-      - name: Check bot entry point
-        run: node --check index.js
+      - name: Check all bot and test JavaScript syntax
+        run: |
+          node --check index.js
+          find src tests -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
       - name: Package PR source ZIP
         if: matrix.node-version == 24

@@ -20,6 +20,7 @@ module.exports = {
       await withTicketActionLock(channel.id, 'add participant', async () => {
         const ticket = await getTicketByChannel(interaction.channelId);
         if (!ticket || ticket.status !== 'open') throw new Error(client.t('messages.notATicket'));
+        if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) throw new Error(client.t('messages.onlyStaff'));
         if (userId === ticket.creator_id) throw new Error('El creador ya tiene acceso al ticket.');
         const selectedMember = interaction.guild.members.cache?.get(userId)
           ?? await interaction.guild.members.fetch(userId).catch(() => null);

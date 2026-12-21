@@ -19,9 +19,6 @@ module.exports = {
         if (userId === ticket.creator_id) throw new Error('No puedes retirar el acceso al creador del ticket.');
         if (userId === ticket.claimed_by) throw new Error('Transfiere o libera el ticket antes de retirar al encargado.');
         const member = await interaction.guild.members.fetch(userId).catch(() => null);
-        if (member && client.isStaff(member, client.ticketTypeOf(ticket))) {
-          throw new Error('No puedes retirar el acceso de un miembro del equipo mediante esta opción.');
-        }
         await channel.permissionOverwrites.delete(userId);
       });
       return interaction.editReply({ content: `Se retiró el acceso de <@${userId}>.` });

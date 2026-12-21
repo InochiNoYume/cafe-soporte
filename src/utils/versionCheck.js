@@ -121,7 +121,7 @@ async function checkVersion() {
       console.log(`${yellow}${bold}Update available!${reset}`);
       console.log('');
       console.log(`${yellow}  ╔══════════════════════════════════════════════════╗${reset}`);
-      console.log(`${yellow}  ║  🚀  New version available: ${bold}v${remoteVersion}${reset}${yellow}               ║${reset}`);
+      console.log(`${yellow}  ║  »  New version available: ${bold}v${remoteVersion}${reset}${yellow}               ║${reset}`);
       console.log(`${yellow}  ║     You are running:        v${localVersion}               ║${reset}`);
       console.log(`${yellow}  ║                                                  ║${reset}`);
       console.log(`${yellow}  ║  To update, run:                                 ║${reset}`);

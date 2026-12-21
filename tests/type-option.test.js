@@ -24,9 +24,15 @@ test('a description is kept and cut to 100 characters', () => {
   assert.equal(typeOption({ ...base, description: 'x'.repeat(150) }).data.description.length, 100);
 });
 
-test('label, value and a contextual dropdown emoji are set', () => {
-  const data = typeOption({ name: 'Order', codeName: 'order' }).data;
-  assert.equal(data.label, 'Order');
-  assert.equal(data.value, 'order');
-  assert.equal(data.emoji.name, String.fromCodePoint(0x1F4C1));
+test('label, value and restrained symbols are set for ticket types', () => {
+  const fallback = typeOption({ name: 'Order', codeName: 'order' }).data;
+  const support = typeOption({ name: 'Support', codeName: 'support' }).data;
+  const report = typeOption({ name: 'Report', codeName: 'report' }).data;
+  const request = typeOption({ name: 'Request', codeName: 'request' }).data;
+  assert.equal(fallback.label, 'Order');
+  assert.equal(fallback.value, 'order');
+  assert.equal(fallback.emoji.name, String.fromCodePoint(0x2795));
+  assert.equal(support.emoji.name, String.fromCodePoint(0x2754));
+  assert.equal(report.emoji.name, String.fromCodePoint(0x2755));
+  assert.equal(request.emoji.name, String.fromCodePoint(0x2795));
 });

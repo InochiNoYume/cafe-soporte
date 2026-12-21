@@ -1162,6 +1162,13 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
   if (!fresh || fresh.status !== 'closed') {
     throw new Error('El ticket ya no está cerrado o ya fue reabierto.');
   }
+  if ((client.config.reopenOption?.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' && reopener?.id) {
+    const actor = channel.guild.members.cache?.get(reopener.id)
+      ?? await channel.guild.members.fetch(reopener.id).catch(() => null);
+    if (!actor || !(await client.isStaffIn(actor, channel.id, fresh))) {
+      throw new Error(client.t('messages.onlyStaff'));
+    }
+  }
   ticket = fresh;
 
   // 1. Restore participant access strictly. If SQLite cannot reopen the ticket,
@@ -1258,6 +1265,14 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
 
   const fresh = await db.getTicketByChannel(channel.id);
   if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+  const actorId = movedBy?.id;
+  if (actorId) {
+    const actor = channel.guild.members.cache?.get(actorId)
+      ?? await channel.guild.members.fetch(actorId).catch(() => null);
+    if (!actor || !(await client.isStaffIn(actor, channel.id, fresh))) {
+      throw new Error(client.t('messages.onlyStaff'));
+    }
+  }
   if (!newType || newType.enabled === false || fresh.type === newType.codeName) {
     throw new Error('El tipo de destino no es válido.');
   }

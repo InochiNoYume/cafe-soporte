@@ -717,7 +717,7 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
     fallbackAttachmentUrls = transcriptData.fallbackAttachmentUrls;
 
     try {
-      transcriptHtml = await generateTranscript(channel, ticket, channel.guild.name, client.config.transcriptDesign, attachmentUrls, client.config.transcriptLang, client.config.mainColor);
+      transcriptHtml = await generateTranscript(channel, ticket, channel.guild.name, client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang, client.config.mainColor);
     } catch (err) {
       client.logger.error('[performClose] Transcript generation error:', err);
     }

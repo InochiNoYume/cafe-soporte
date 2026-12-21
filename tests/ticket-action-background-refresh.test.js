@@ -84,7 +84,17 @@ test('slow presentation never blocks the next ticket action', async t => {
   assert.equal(updated.claimed_by, null);
   assert.equal(f.state.claimed_by, null);
 
-  // The presentation calls are still pending, but the state guard is already free.
+  // Reclaim while the previous topic/message edits are still pending.
+  // The new presentation must start immediately rather than queue behind them.
+  const reclaimed = await performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
+  assert.equal(reclaimed.claimed_by, 'staff');
+  assert.equal(f.state.claimed_by, 'staff');
+  assert.equal(
+    f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value,
+    '<@staff>',
+  );
+
+  // The presentation calls are still pending, but later actions are not held.
   assert.equal(await withTicketActionLock(f.channel.id, 'claim', async () => 'next action can start'), 'next action can start');
   f.topicGate.resolve();
   f.editGate.resolve();

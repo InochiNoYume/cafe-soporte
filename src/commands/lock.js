@@ -5,7 +5,7 @@
  */
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel, lockTicket, unlockTicket } = require('../database');
-const { editParticipantAccess, restoreOverwrites, refreshTicketMessage, withTicketActionLock, scheduleTicketPresentation } = require('../utils/ticketActions');
+const { editParticipantAccess, restoreOverwrites, refreshTicketMessage, withTicketPermissionTransition, scheduleTicketPresentation } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -62,7 +62,7 @@ module.exports = {
       // One permission edit per participant can outlast Discord's 3 s reply
       // window, so acknowledge first.
       try {
-        await withTicketActionLock(channel.id, 'lock', async () => {
+        await withTicketPermissionTransition(channel.id, 'lock', async () => {
           const fresh = await getTicketByChannel(interaction.channelId);
           if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
           if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) throw new Error(client.t('messages.noPermission'));
@@ -101,7 +101,7 @@ module.exports = {
       }
 
       try {
-        await withTicketActionLock(channel.id, 'unlock', async () => {
+        await withTicketPermissionTransition(channel.id, 'unlock', async () => {
           const fresh = await getTicketByChannel(interaction.channelId);
           if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
           if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) throw new Error(client.t('messages.noPermission'));

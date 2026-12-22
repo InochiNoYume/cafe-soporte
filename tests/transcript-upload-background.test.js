@@ -15,7 +15,6 @@ require.cache[transcriptPath] = {
   loaded: true,
   exports: {
     fetchAllMessages: async () => [],
-    fetchAllMessages: async () => [],
     generateTranscript: async (_channel, _ticket, _guild, _design, attachmentUrls) =>
       attachmentUrls ? '<html>hosted transcript</html>' : '<html>fallback transcript</html>',
   },

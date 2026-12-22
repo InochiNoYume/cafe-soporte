@@ -64,7 +64,7 @@ function setup({ slowPresentation = false, claimedBy = null } = {}) {
     ticketTypeOf: () => ({ codeName: 'support', name: 'Soporte', staffRoles: [] }),
     isStaffIn: async () => true, isStaff: () => false,
     isSupervisor: () => false, isAdminUser: () => false,
-    logger: { info() {}, warn() {}, error() {} },
+    logger: { info() {}, warn(...args) { console.error(...args); }, error() {} },
   };
   return {
     state, channel, mainMessage, client, topicGate, editGate,

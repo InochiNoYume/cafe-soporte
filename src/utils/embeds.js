@@ -108,10 +108,10 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   // Type and priority are displayed once in the structured metadata fields.
   // Remove legacy description lines so they are not repeated in the same embed.
   description = description
-    .split('\\n')
-    .filter(line => !/^\\s*\\*\\*(?:tipo|type|prioridad|priority):\\*\\*\\s*/i.test(line))
-    .join('\\n')
-    .replace(/\\n{3,}/g, '\\n\\n')
+    .split('\n')
+    .filter(line => !/^\s*\*\*(?:tipo|type|prioridad|priority):\*\*\s*/i.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 
   const customDesc  = ticketType.customDescription?.trim();

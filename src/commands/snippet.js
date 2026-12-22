@@ -111,7 +111,7 @@ module.exports = {
           text: client.t('embeds.snippetList.footer', { count: String(snippets.length) }),
         });
 
-      return interaction.editReply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ embeds: [embed] });
     }
 
     // ── /snippet send <name> ───────────────────────────────────────────────────

@@ -2221,81 +2221,48 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
  * Claim a ticket only after Discord access has been restricted successfully.
  * SQLite is updated last; any failure restores the previous channel overwrites.
  */
+/**
+ * Claim a ticket using the lightweight state-first flow from upstream MSK.
+ * Discord permission rewrites are deliberately not part of the critical path:
+ * the database transition completes before cosmetic updates are scheduled.
+ */
 async function performClaim(client, channel, ticket, staffId, mainMessage = null) {
-  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'claim', () =>
-    performClaimUnlocked(client, channel, ticket, staffId, mainMessage)
-  );
-}
-
-async function performClaimUnlocked(client, channel, ticket, staffId, mainMessage = null) {
-  if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
-
-  let snapshots = [];
   const fresh = await db.getTicketByChannel(ticket.channel_id);
-    if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
-    if (fresh.claimed_by) throw new Error('El ticket ya fue reclamado por otro miembro.');
-    const staffMember = channel.guild.members.cache?.get(staffId)
-      ?? await channel.guild.members.fetch(staffId).catch(() => null);
-    if (!staffMember || !(await client.isStaffIn(staffMember, channel.id, fresh))) {
-      throw new Error(client.t('messages.onlyStaff'));
-    }
+  if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+  if (fresh.claimed_by) throw new Error('El ticket ya fue reclamado por otro miembro.');
 
-    const permissionStartedAt = Date.now();
-    snapshots = await applyClaimPermissions(client, channel, fresh, staffId);
-    client.logger?.info?.(`[Claim] Permisos actualizados para #${fresh.id} en ${Date.now() - permissionStartedAt} ms.`);
-    try {
-      await db.claimTicket(ticket.channel_id, staffId);
-    } catch (error) {
-      await restoreOverwrites(channel, snapshots);
-      throw error;
-    }
+  await db.claimTicket(fresh.channel_id, staffId);
+  const updated = { ...fresh, claimed_by: staffId };
 
-    const updated = { ...fresh, claimed_by: staffId };
+  if (channel) {
     scheduleTicketPresentation(client, channel.id, 'Claim', [
       () => updateChannelTopic(channel, updated, { claimedBy: staffId }, client),
       () => refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage),
+      async () => {
+        const categoryId = client.config.claimOption?.categoryWhenClaimed;
+        if (categoryId) await channel.setParent(categoryId, { lockPermissions: false });
+      },
     ]);
-    return updated;
+  }
+  return updated;
 }
 
-/** Release a claimed ticket, restoring the team to read-only access. */
+/** Release a claimed ticket using the same state-first MSK flow. */
 async function performUnclaim(client, channel, ticket, actorId = null, mainMessage = null) {
-  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'unclaim', () =>
-    performUnclaimUnlocked(client, channel, ticket, actorId, mainMessage)
-  );
-}
-
-async function performUnclaimUnlocked(client, channel, ticket, actorId = null, mainMessage = null) {
-  if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
-
-  let snapshots = [];
   const fresh = await db.getTicketByChannel(ticket.channel_id);
-    if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
-    if (!fresh.claimed_by) throw new Error('El ticket no está reclamado.');
-    if (actorId) {
-      const actor = channel.guild.members.cache?.get(actorId)
-        ?? await channel.guild.members.fetch(actorId).catch(() => null);
-      if (!actor || !(await client.isStaffIn(actor, channel.id, fresh))) {
-        throw new Error(client.t('messages.onlyStaff'));
-      }
-    }
+  if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+  if (!fresh.claimed_by) throw new Error('El ticket no está reclamado.');
 
-    const permissionStartedAt = Date.now();
-    snapshots = await applyUnclaimPermissions(client, channel, fresh);
-    client.logger?.info?.(`[Unclaim] Permisos restaurados para #${fresh.id} en ${Date.now() - permissionStartedAt} ms.`);
-    try {
-      await db.unclaimTicket(ticket.channel_id);
-    } catch (error) {
-      await restoreOverwrites(channel, snapshots);
-      throw error;
-    }
+  await db.unclaimTicket(fresh.channel_id);
+  const updated = { ...fresh, claimed_by: null };
 
-    const updated = { ...fresh, claimed_by: null };
+  if (channel) {
     scheduleTicketPresentation(client, channel.id, 'Unclaim', [
       () => updateChannelTopic(channel, updated, { claimedBy: null }, client),
       () => refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage),
     ]);
-    return updated;
+  }
+  return updated;
 }
 
 module.exports = {

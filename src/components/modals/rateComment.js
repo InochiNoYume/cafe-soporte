@@ -5,6 +5,7 @@
 const { EmbedBuilder, MessageFlags } = require('discord.js');
 const { getRating, addRating, getTicketById } = require('../../database');
 const { parseColor } = require('../../utils/embeds');
+const { sendTicketEventLog } = require('../../utils/ticketLogs');
 
 function formatRatingLabel(client, rating) {
   const score = Number(rating);
@@ -62,6 +63,12 @@ module.exports = {
     }
 
     const label = formatRatingLabel(client, rating);
+    const ratedTicketChannel = await client.channels.fetch(ticket.channel_id).catch(() => null);
+    if (ratedTicketChannel) {
+      void sendTicketEventLog(client, ratedTicketChannel, ticket, 'rated', interaction.user.id, {
+        Valoración: `${rating}/5`, 'Staff valorado': ticket.claimed_by ?? ticket.closed_by ?? 'Sin responsable',
+      });
+    }
 
     await interaction.editReply({
       embeds: [

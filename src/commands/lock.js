@@ -5,7 +5,7 @@
  */
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel, lockTicket, unlockTicket } = require('../database');
-const { editParticipantAccess, restoreOverwrites, refreshTicketMessage, withTicketActionLock } = require('../utils/ticketActions');
+const { editParticipantAccess, restoreOverwrites, refreshTicketMessage, withTicketActionLock, scheduleTicketPresentation } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -75,7 +75,9 @@ module.exports = {
             throw error;
           }
           const next = { ...fresh, locked: 1 };
-          await refreshTicketMessage(channel, !!fresh.claimed_by, next, { locked: 1 }, client);
+          scheduleTicketPresentation(client, channel.id, 'Lock', [
+            () => refreshTicketMessage(channel, !!fresh.claimed_by, next, { locked: 1 }, client),
+          ]);
           return next;
         });
       } catch (error) {
@@ -112,7 +114,9 @@ module.exports = {
             throw error;
           }
           const next = { ...fresh, locked: 0 };
-          await refreshTicketMessage(channel, !!fresh.claimed_by, next, { locked: 0 }, client);
+          scheduleTicketPresentation(client, channel.id, 'Unlock', [
+            () => refreshTicketMessage(channel, !!fresh.claimed_by, next, { locked: 0 }, client),
+          ]);
           return next;
         });
       } catch (error) {

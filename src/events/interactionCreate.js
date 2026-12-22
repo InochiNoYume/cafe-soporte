@@ -13,7 +13,10 @@ module.exports = {
       // modal passes through, and not in the handful of files that open tickets.
       // A per-handler check is a list that the next handler quietly falls off.
       if (client.configPending?.length > 0) {
-        if (interaction.isAutocomplete()) return;   // cannot be answered with text
+        if (interaction.isAutocomplete()) {
+          await interaction.respond([]).catch(() => null);
+          return;
+        }
         await interaction.reply({
           content: client.t('messages.configError'),
           flags: MessageFlags.Ephemeral,
@@ -34,7 +37,13 @@ module.exports = {
       // ── Slash commands ──────────────────────────────────────────────────────
       if (interaction.isChatInputCommand()) {
         const command = client.commands.get(interaction.commandName);
-        if (!command) return;
+        if (!command) {
+          await interaction.reply({
+            content: 'Este comando no está disponible en esta versión del bot.',
+            flags: MessageFlags.Ephemeral,
+          }).catch(() => null);
+          return;
+        }
         await command.execute(client, interaction);
         return;
       }
@@ -51,7 +60,10 @@ module.exports = {
       // ── Autocomplete ────────────────────────────────────────────────────────
       if (interaction.isAutocomplete()) {
         const command = client.commands.get(interaction.commandName);
-        if (!command?.autocomplete) return;
+        if (!command?.autocomplete) {
+          await interaction.respond([]).catch(() => null);
+          return;
+        }
         await command.autocomplete(client, interaction);
         return;
       }

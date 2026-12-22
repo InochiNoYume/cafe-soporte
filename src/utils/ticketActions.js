@@ -33,6 +33,25 @@ const {
 const PRIORITY_SYMBOL = { low: '▽', medium: '◇', high: '◆', urgent: '!' };
 const PRIORITY_LABEL = { low: 'Niedrig', medium: 'Mittel', high: 'Hoch', urgent: 'Dringend' };
 const VALID_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
+const PRIORITY_EMOJI = { low: '🟢', medium: '🟡', high: '🟠', urgent: '🔴' };
+
+function priorityEmoji(priority) {
+  return PRIORITY_EMOJI[priority] ?? PRIORITY_EMOJI.medium;
+}
+
+function withPriorityChannelName(name, priority) {
+  const base = String(name ?? 'ticket').replace(/^(?:🟢|🟡|🟠|🔴|🟤)-?/u, '').replace(/^-+/, '');
+  return `${priorityEmoji(priority)}-${base || 'ticket'}`.slice(0, 100);
+}
+
+function buildTicketMessageComponents(client, ticket, actionRow) {
+  const rows = [actionRow];
+  if (client.config.userNotifications?.enabled) {
+    const { buildNotifyButton } = require('../components/buttons/notifyToggle');
+    rows.push(new ActionRowBuilder().addComponents(buildNotifyButton(Boolean(ticket?.notify_on_reply), client)));
+  }
+  return rows;
+}
 
 // Restrained, functional symbols are used only in dropdown options.
 const ACTION_EMOJI = {
@@ -92,7 +111,7 @@ function buildTicketSummaryFields(existingFields, claimedBy, client, ticket = nu
     fields.push({ name: 'TIPO', value: String(type?.name ?? ticket.type).slice(0, 1024), inline: true });
   }
   if (ticket?.priority) {
-    fields.push({ name: 'PRIORIDAD', value: String(client.t(`priorities.${ticket.priority}`) ?? ticket.priority).slice(0, 1024), inline: true });
+    fields.push({ name: 'PRIORIDAD', value: `${priorityEmoji(ticket.priority)} ${String(client.t(`priorities.${ticket.priority}`) ?? ticket.priority)}`.slice(0, 1024), inline: true });
   }
   if (ticket && Object.prototype.hasOwnProperty.call(ticket, 'locked')) {
     fields.push({ name: 'BLOQUEO', value: ticket.locked ? 'Bloqueado' : 'Desbloqueado', inline: true });
@@ -144,7 +163,7 @@ function buildClosedTicketFields(existingFields, ticket, closer, reason, client)
   if (priority) {
     fields.push({
       name: 'PRIORIDAD',
-      value: String(client.t(`priorities.${priority}`) ?? priority).slice(0, 1024),
+      value: `${priorityEmoji(priority)} ${String(client.t(`priorities.${priority}`) ?? priority)}`.slice(0, 1024),
       inline: true,
     });
   }
@@ -361,7 +380,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
       : { ...ticket, ...overrides, priority, claimed_by: claimedBy };
 
     const oldEmbed      = openingMsg.embeds[0];
-    const priorityLabel = client.t(`priorities.${priority}`);
+    const priorityLabel = `${priorityEmoji(priority)} ${client.t(`priorities.${priority}`)}`;
 
     const descTemplate = client.locale?.embeds?.ticketOpened?.description ?? '';
     const keyMatch     = descTemplate.match(/\*\*(.+?):\*\* \{priority\}/);
@@ -384,7 +403,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
     const preservedEmbeds = openingMsg.embeds.slice(1).map(embed =>
       typeof embed?.toJSON === 'function' ? embed.toJSON() : (embed?.data ?? embed)
     );
-    await openingMsg.edit({ embeds: [newEmbed, ...preservedEmbeds], components: [newButtons] });
+    await openingMsg.edit({ embeds: [newEmbed, ...preservedEmbeds], components: buildTicketMessageComponents(client, displayTicket, newButtons) });
   } catch (err) {
     client?.logger?.warn(`[refreshTicketMessage] ${err.message}`);
   }
@@ -586,7 +605,8 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   const ticketNumber = totalCount + 1;
 
   const nameTpl     = ticketType.ticketNameOption || cfg.ticketNameOption || 'ticket-TICKETTYPE-USERNAME';
-  const channelName = nameTpl
+  const initialPriority = VALID_PRIORITIES.has(ticketType.priority) ? ticketType.priority : 'medium';
+  const channelName = withPriorityChannelName(nameTpl
     .replace(/TICKETTYPE/g,  sanitizeName(ticketType.codeName || ticketType.name))
     .replace(/USERNAME/g,    sanitizeName(user.username))
     .replace(/USERID/g,      user.id)
@@ -595,7 +615,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     .replace(/[^a-z0-9-]/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .substring(0, 100) || 'ticket';
+    .substring(0, 100) || 'ticket', initialPriority);
 
   const overwrites = [
     { id: guild.roles.everyone, deny: [PermissionFlagsBits.ViewChannel] },
@@ -1048,7 +1068,7 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
     if (closedBanner) preservedEmbeds.push(closedBanner.embed);
     const editPayload = {
       embeds: [closedEmbed, ...preservedEmbeds],
-      components: [deleteRow],
+      components: buildTicketMessageComponents(client, updatedTicket, deleteRow),
       attachments: [],
       ...(closedBanner?.files.length ? { files: closedBanner.files } : {}),
     };
@@ -1148,7 +1168,7 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
       //      "ticket-max"    → "closed-ticket-max"
       const legacyPriorityMarkers = String.fromCodePoint(0x1F7E2, 0x1F7E1, 0x1F7E0, 0x1F534);
       const baseName = channel.name.replace(new RegExp('^[' + legacyPriorityMarkers + ']-?'), '');
-      const closedName = `closed-${baseName}`.substring(0, 100);
+      const closedName = `closed-${withPriorityChannelName(baseName, updatedTicket.priority)}`.substring(0, 100);
       await channel.setName(closedName).catch(err =>
         client.logger.warn(`[performClose] setName failed: ${err.message}`)
       );
@@ -1263,7 +1283,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
           .setFields(fields);
         const reopenPayload = {
           embeds: [reopenedEmbed, ...preservedEmbeds],
-          components: [buttons],
+          components: buildTicketMessageComponents(client, updated, buttons),
           attachments: [],
           ...(openBanner?.files.length ? { files: openBanner.files } : {}),
         };
@@ -1276,7 +1296,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
       } else {
         await channel.send({
           embeds: [ticketReopenedEmbed(client, { reopener })],
-          components: [buttons],
+          components: buildTicketMessageComponents(client, updated, buttons),
         });
       }
     
@@ -1285,7 +1305,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
       await updateChannelTopic(channel, updated, {}, client);
     
       // 6. Rename — strip the "closed-" prefix added on close — fire-and-forget (rate-limited)
-      const restoredName = (channel.name.replace(/^closed-/, '') || 'ticket').substring(0, 100);
+      const restoredName = withPriorityChannelName(channel.name.replace(/^closed-/, '') || 'ticket', updated.priority);
       await channel.setName(restoredName).catch(err =>
         client.logger.warn(`[performReopen] setName failed: ${err.message}`)
       );
@@ -1448,11 +1468,19 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
   // Finish the channel rename, notice and summary refresh before reporting success.
       const oldTypeSlug = sanitizeName(oldType?.codeName || fresh.type);
       const newTypeSlug = sanitizeName(newType.codeName || newType.name);
-      const renamedForType = channel.name.includes(oldTypeSlug)
-        ? channel.name.replace(oldTypeSlug, newTypeSlug)
-        : `${newTypeSlug}-${channel.name}`;
+      const knownTypeSlugs = new Set((cfg.ticketTypes ?? []).map(type => sanitizeName(type.codeName || type.name)));
+      const nameParts = channel.name.split('-');
+      const firstTypeIndex = nameParts.findIndex(part => knownTypeSlugs.has(part));
+      let renamedForType = channel.name;
+      if (firstTypeIndex >= 0) {
+        const withoutTypeSlugs = nameParts.filter(part => !knownTypeSlugs.has(part));
+        withoutTypeSlugs.splice(Math.min(firstTypeIndex, withoutTypeSlugs.length), 0, newTypeSlug);
+        renamedForType = withoutTypeSlugs.join('-');
+      } else if (oldTypeSlug && channel.name.includes(oldTypeSlug)) {
+        renamedForType = channel.name.replace(oldTypeSlug, newTypeSlug);
+      }
       if (renamedForType !== channel.name) {
-        await channel.setName(renamedForType.slice(0, 100)).catch(error =>
+        await channel.setName(withPriorityChannelName(renamedForType, fresh.priority)).catch(error =>
           client.logger.warn(`[Move] Could not rename ticket channel for its new type: ${error.message}`)
         );
       }
@@ -2353,6 +2381,9 @@ async function performPriorityChange(client, channel, ticket, priority, actor = 
   }
   await db.setPriority(channel.id, priority);
   const updated = { ...fresh, priority };
+  await channel.setName(withPriorityChannelName(channel.name, priority)).catch(error =>
+    client.logger.warn(`[Priority] Could not update channel priority marker: ${error.message}`)
+  );
   void updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client)
     .catch(error => client.logger?.warn?.(`[Priority] Topic update failed: ${error.message}`));
   await refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { priority }, client);

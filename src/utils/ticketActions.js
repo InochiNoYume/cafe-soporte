@@ -1490,7 +1490,7 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
             from: oldType?.name ?? fresh.type,
             to: newType.name,
           }),
-          color: 0x5865f2,
+          color: parseColor(client.config.mainColor ?? '#B86B2B'),
         }],
       }).catch(error => client.logger.warn(`[performMove] Could not post move notice: ${error.message}`));
     

@@ -83,15 +83,18 @@ function buildTicketSummaryFields(existingFields, claimedBy, client, ticket = nu
     inline: true,
   });
 
-  if (ticket) {
+  if (ticket?.type) {
     const type = client.config.ticketTypes?.find(item => item.codeName === ticket.type);
-    fields.push({ name: 'TIPO', value: String(type?.name ?? ticket.type ?? 'Sin tipo').slice(0, 1024), inline: true });
-    const priority = ticket.priority ?? 'medium';
-    fields.push({ name: 'PRIORIDAD', value: String(client.t(`priorities.${priority}`) ?? priority).slice(0, 1024), inline: true });
+    fields.push({ name: 'TIPO', value: String(type?.name ?? ticket.type).slice(0, 1024), inline: true });
+  }
+  if (ticket?.priority) {
+    fields.push({ name: 'PRIORIDAD', value: String(client.t(`priorities.${ticket.priority}`) ?? ticket.priority).slice(0, 1024), inline: true });
+  }
+  if (ticket && Object.prototype.hasOwnProperty.call(ticket, 'locked')) {
     fields.push({ name: 'BLOQUEO', value: ticket.locked ? 'Bloqueado' : 'Desbloqueado', inline: true });
   }
 
-  if (channel && ticket) {
+  if (channel && ticket && channel.permissionOverwrites?.cache) {
     const participantIds = [...channel.permissionOverwrites.cache.values()]
       .filter(overwrite =>
         overwrite.type === OverwriteType.Member &&

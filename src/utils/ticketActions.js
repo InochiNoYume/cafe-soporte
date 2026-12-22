@@ -2130,33 +2130,54 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
   const snapshots = touchedIds.map(id => captureOverwrite(channel, id));
 
   try {
-    for (const roleId of roleIds) {
-      await channel.permissionOverwrites.edit(roleId, {
-        ViewChannel: false,
-        SendMessages: false,
-        SendMessagesInThreads: false,
-        CreatePublicThreads: false,
-        CreatePrivateThreads: false,
-      });
-    }
-    for (const memberId of staffMemberIds) {
-      if (channel.permissionOverwrites.cache.has(memberId)) {
-        await channel.permissionOverwrites.delete(memberId);
-      }
-    }
-    if (fresh.claimed_by !== fresh.creator_id && channel.permissionOverwrites.cache.has(fresh.claimed_by)) {
-      await channel.permissionOverwrites.delete(fresh.claimed_by);
-    }
-    await channel.permissionOverwrites.edit(newStaffId, {
+    // Each overwrite targets an independent Discord role/member. Build one
+    // final operation per ID and submit them together instead of waiting for
+    // a REST round-trip per role/member.
+    const permissionOperations = new Map();
+    const setOperation = (id, operation) => permissionOperations.set(id, operation);
+    const staffDeny = {
+      ViewChannel: false,
+      SendMessages: false,
+      SendMessagesInThreads: false,
+      CreatePublicThreads: false,
+      CreatePrivateThreads: false,
+    };
+    const fullAccess = {
       ViewChannel: true,
       SendMessages: true,
       SendMessagesInThreads: true,
       ReadMessageHistory: true,
       AttachFiles: true,
       EmbedLinks: true,
-    });
-    await grantSupervisorRoleAccess(client, channel);
-    await grantPrivilegedMemberAccess(channel, [...supervisorMemberIds, ...privilegedMemberIds]);
+    };
+
+    for (const roleId of roleIds) {
+      setOperation(roleId, () => channel.permissionOverwrites.edit(roleId, staffDeny));
+    }
+    for (const memberId of staffMemberIds) {
+      if (memberId !== newStaffId) {
+        setOperation(memberId, () => channel.permissionOverwrites.cache.has(memberId)
+          ? channel.permissionOverwrites.delete(memberId)
+          : Promise.resolve());
+      }
+    }
+    if (fresh.claimed_by !== fresh.creator_id && fresh.claimed_by !== newStaffId) {
+      setOperation(fresh.claimed_by, () => channel.permissionOverwrites.cache.has(fresh.claimed_by)
+        ? channel.permissionOverwrites.delete(fresh.claimed_by)
+        : Promise.resolve());
+    }
+    for (const roleId of supervisorRoleIds) {
+      setOperation(roleId, () => channel.permissionOverwrites.edit(roleId, fullAccess));
+    }
+    for (const memberId of new Set([...supervisorMemberIds, ...privilegedMemberIds, newStaffId])) {
+      setOperation(memberId, () => channel.permissionOverwrites.edit(memberId, fullAccess));
+    }
+
+    const results = await Promise.allSettled(
+      [...permissionOperations.values()].map(operation => operation())
+    );
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
     await db.claimTicket(fresh.channel_id, newStaffId);
   } catch (error) {
     await restoreOverwrites(channel, snapshots);

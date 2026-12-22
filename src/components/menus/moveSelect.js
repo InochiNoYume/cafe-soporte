@@ -3,34 +3,30 @@
  * Handles the actual move after staff selected a target ticket type.
  */
 const { MessageFlags } = require('discord.js');
-const { getTicketByChannel } = require('../../database');
 const { performMove } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_moveSelect',
 
   async execute(client, interaction) {
+    // The shared action validates the fresh ticket state and staff permission.
+    // Acknowledge before any database or Discord REST work.
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
-      return interaction.editReply(client.t('messages.onlyStaff'));
-    }
 
-    const newTypeCode = interaction.values[0];
+    const newTypeCode = interaction.values?.[0];
     const newType = client.config.ticketTypes.find(type => type.codeName === newTypeCode);
     if (!newType || newType.enabled === false) {
       return interaction.editReply(client.t('messages.unknownTicketType'));
     }
-    if (ticket.status !== 'open') return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
-    if (ticket.type === newTypeCode) return interaction.editReply(client.t('messages.alreadyThisType'));
 
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
     if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
     try {
-      await performMove(client, channel, ticket, newType, interaction.user);
+      // performMove re-reads the ticket, checks status/type and authorizes the
+      // actor immediately before applying the type and permission changes.
+      await performMove(client, channel, { channel_id: interaction.channelId }, newType, interaction.user);
       return interaction.editReply(client.t('messages.movedTo', { type: newType.name }));
     } catch (error) {
       client.logger.error('[Move] ', error);

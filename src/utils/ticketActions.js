@@ -63,23 +63,57 @@ function claimedByLabel(client) {
  * Older summaries used Encargado (and some locales used Claimed by); keeping
  * both labels caused the same staff member to appear twice after a claim.
  */
-function buildTicketSummaryFields(existingFields, claimedBy, client) {
+function buildTicketSummaryFields(existingFields, claimedBy, client, ticket = null, channel = null) {
   const claimField = `◇ ${claimedByLabel(client)}`;
   const legacyLocalizedClaim = `${LEGACY_CLAIM_SYMBOL} ${claimedByLabel(client)}`;
-  const assigneeAliases = new Set(['RESPONSABLE', 'Responsable', 'ENCARGADO', 'Encargado', 'ASSIGNEE']);
-  const typeField = 'Tipo';
+  const replaceable = new Set([
+    'RESPONSABLE', 'Responsable', 'ENCARGADO', 'Encargado', 'ASSIGNEE',
+    'Tipo', 'TIPO', 'PRIORIDAD', 'Prioridad', 'BLOQUEO', 'ACCESO',
+    'PARTICIPANTES',
+  ]);
   const fields = (existingFields ?? []).filter(field =>
-    !assigneeAliases.has(field.name) &&
+    !replaceable.has(field.name) &&
     field.name !== claimField &&
     field.name !== LEGACY_CLAIM_FIELD &&
-    field.name !== legacyLocalizedClaim &&
-    field.name !== typeField
+    field.name !== legacyLocalizedClaim
   );
   fields.push({
     name: 'RESPONSABLE',
     value: claimedBy ? `<@${claimedBy}>` : 'Sin asignar',
     inline: true,
   });
+
+  if (ticket) {
+    const type = client.config.ticketTypes?.find(item => item.codeName === ticket.type);
+    fields.push({ name: 'TIPO', value: String(type?.name ?? ticket.type ?? 'Sin tipo').slice(0, 1024), inline: true });
+    const priority = ticket.priority ?? 'medium';
+    fields.push({ name: 'PRIORIDAD', value: String(client.t(`priorities.${priority}`) ?? priority).slice(0, 1024), inline: true });
+    fields.push({ name: 'BLOQUEO', value: ticket.locked ? 'Bloqueado' : 'Desbloqueado', inline: true });
+  }
+
+  if (channel && ticket) {
+    const participantIds = [...channel.permissionOverwrites.cache.values()]
+      .filter(overwrite =>
+        overwrite.type === OverwriteType.Member &&
+        overwrite.id !== client.user.id &&
+        overwrite.id !== ticket.creator_id &&
+        overwrite.id !== claimedBy &&
+        overwrite.allow?.has?.(PermissionFlagsBits.ViewChannel)
+      )
+      .map(overwrite => overwrite.id)
+      .filter(id => {
+        const member = channel.guild.members.cache.get(id);
+        return member &&
+          !client.isStaff(member, client.ticketTypeOf(ticket)) &&
+          !client.isSupervisor?.(member) &&
+          !client.isAdminUser?.(member);
+      });
+    fields.push({
+      name: 'PARTICIPANTES',
+      value: participantIds.length ? participantIds.map(id => `<@${id}>`).join(', ').slice(0, 1024) : 'Ninguno',
+      inline: false,
+    });
+  }
   return fields;
 }
 
@@ -322,7 +356,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
       `**${priorityKey}:** ${priorityLabel}`
     );
 
-    const fields = buildTicketSummaryFields(oldEmbed?.fields ?? [], claimedBy, client);
+    const fields = buildTicketSummaryFields(oldEmbed?.fields ?? [], claimedBy, client, displayTicket, channel);
     const activeType = typeof client.ticketTypeOf === 'function'
       ? client.ticketTypeOf(displayTicket)
       : null;

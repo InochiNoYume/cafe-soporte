@@ -1003,10 +1003,7 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
   await db.closeTicket(channel.id, closer.id, reason, null);
   const updatedTicket = await db.getTicketByChannel(channel.id)
     ?? { ...ticket, status: 'closed', closed_by: closer?.id ?? null, closed_at: Date.now(), close_reason: reason ?? null };
-  void editParticipantAccess(
-    client, channel, ticket,
-    { ViewChannel: false, SendMessages: false },
-  ).catch(error => client.logger.warn(`[performClose] Participant permission cleanup failed: ${error.message}`));
+  await editParticipantAccess(client, channel, ticket, { ViewChannel: false, SendMessages: false });
 
   // Transcript generation, attachment processing and optional hosting run independently.
   if (cfg.createTranscript) {
@@ -1223,10 +1220,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
   const updated = await db.getTicketByChannel(channel.id)
     ?? { ...ticket, status: 'open', closed_by: null, closed_at: null, close_reason: null };
   if (updated.status !== 'open') throw new Error('La base de datos no confirmó la reapertura del ticket.');
-  void editParticipantAccess(
-    client, channel, updated,
-    { ViewChannel: true, SendMessages: !updated.locked },
-  ).catch(error => client.logger.warn(`[performReopen] Participant permission restoration failed: ${error.message}`));
+  await editParticipantAccess(client, channel, updated, { ViewChannel: true, SendMessages: !updated.locked });
 
   // 3. The ticket remains in the one shared ticket category.
 
@@ -1879,6 +1873,47 @@ async function editParticipantAccess(client, channel, ticket, perms, { strict = 
   return snapshots;
 }
 
+/**
+ * MSK-style participant actions: one direct permission overwrite per selected
+ * member. Café Soporte adds ticket-state and privilege checks for its role model.
+ */
+async function addTicketParticipant(client, channel, ticket, userId, actor = null) {
+  if (!channel || !userId) throw new Error('No se pudo identificar el canal o participante.');
+  return withTicketPermissionTransition(channel.id, 'participant:add', async () => {
+    const fresh = await db.getTicketByChannel(channel.id);
+    if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+    if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
+    if (userId === fresh.creator_id) throw new Error('El creador ya tiene acceso al ticket.');
+    await channel.permissionOverwrites.edit(userId, {
+      ViewChannel: true, SendMessages: !fresh.locked, ReadMessageHistory: true,
+    });
+    return fresh;
+  });
+}
+
+async function removeTicketParticipant(client, channel, ticket, userId, actor = null) {
+  if (!channel || !userId) throw new Error('No se pudo identificar el canal o participante.');
+  return withTicketPermissionTransition(channel.id, 'participant:remove', async () => {
+    const fresh = await db.getTicketByChannel(channel.id);
+    if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+    if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
+    if (userId === fresh.creator_id) throw new Error(client.t('messages.cannotRemoveCreator'));
+    if (userId === fresh.claimed_by) throw new Error('Transfiere o libera el ticket antes de retirar al encargado.');
+    const overwrite = channel.permissionOverwrites.cache.get(userId);
+    if (!overwrite || overwrite.type !== OverwriteType.Member) {
+      throw new Error('Esa persona no tiene acceso añadido directamente a este ticket.');
+    }
+    const member = channel.guild.members.cache?.get(userId)
+      ?? await channel.guild.members.fetch(userId).catch(() => null);
+    if (userId === client.ownerUserId || client.adminUserIds?.has(userId) ||
+        (member && (client.isSupervisor?.(member) || client.isAdminUser?.(member)))) {
+      throw new Error('No puedes retirar el acceso de un administrador o supervisor.');
+    }
+    await channel.permissionOverwrites.delete(userId);
+    return fresh;
+  });
+}
+
 function buildRatingRow(ticketId) {
   return new ActionRowBuilder().addComponents(
     [1, 2, 3, 4, 5].map(n =>
@@ -2324,6 +2359,8 @@ module.exports = {
   closeOrphanedTicket,
   fetchTicketChannel,
   editParticipantAccess,
+  addTicketParticipant,
+  removeTicketParticipant,
   restoreOverwrites,
   buildTicketButtons,
   buildClosedButtons,

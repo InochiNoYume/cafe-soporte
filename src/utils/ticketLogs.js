@@ -32,6 +32,7 @@ async function sendTicketEventLog(client, channel, ticket, event, actorId, detai
       .setColor(parseColor(client.config.embedColors?.ticketLog ?? '#E89B42'))
       .addFields(
         { name: 'TICKET', value: `#${ticket?.id ?? '—'} · <#${channel.id}>`, inline: true },
+        { name: 'SOLICITANTE', value: ticket?.creator_id ? `<@${ticket.creator_id}>` : 'No disponible', inline: true },
         { name: 'TIPO', value: String(ticket?.type ?? '—'), inline: true },
         { name: 'REALIZADO POR', value: actorId ? `<@${actorId}>` : 'Sistema', inline: true },
       )

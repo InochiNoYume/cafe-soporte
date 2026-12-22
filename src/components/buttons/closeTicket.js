@@ -46,7 +46,7 @@ module.exports = {
     if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
     try {
-      const closed = await performClose(client, channel, ticket, interaction.user, null);
+      const closed = await performClose(client, channel, ticket, interaction.user, null, interaction.message ?? null);
       return interaction.editReply(closed ? 'El ticket se cerró correctamente.' : client.t('messages.ticketAlreadyClosed'));
     } catch (error) {
       client.logger.error(`[CloseButton] ${error.message}`);

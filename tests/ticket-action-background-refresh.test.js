@@ -47,7 +47,7 @@ function setup({ slowPresentation = false, claimedBy = null } = {}) {
   };
   const mainMessage = {
     embeds: [new EmbedBuilder().setDescription('**Prioridad:** Media')
-      .addFields({ name: 'Usuario', value: '<@creator>' }).toJSON()],
+      .addFields({ name: 'Usuario', value: '<@creator>' })],
     components: [],
     edit: async payload => {
       mainMessage.lastPayload = payload;

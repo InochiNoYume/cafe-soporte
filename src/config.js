@@ -153,6 +153,7 @@ function applyEnvironmentOverrides(config, env = process.env) {
     ['LOGS_CHANNEL_ID', config, 'logsChannelId'],
     ['RATINGS_CHANNEL_ID', config.ratingSystem || (config.ratingSystem = {}), 'ratingsChannelId'],
     ['STAFF_APPLICATION_CHANNEL_ID', config.staffApplication || (config.staffApplication = {}), 'channelId'],
+    ['STAFF_APPLICATION_FORM_URL', config.staffApplication || (config.staffApplication = {}), 'formUrl'],
     ['STAFF_APPLICATION_REVIEW_CHANNEL_ID', config.staffApplication || (config.staffApplication = {}), 'reviewChannelId'],
   ];
   for (const [key, target, property] of scalar) {

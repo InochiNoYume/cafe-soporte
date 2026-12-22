@@ -395,6 +395,8 @@ async function getStats(guildId) {
 async function getUserStats(userId, guildId) {
   const opened = num((await activeDriver.get(
     "SELECT COUNT(*) AS c FROM tickets WHERE creator_id = ? AND guild_id = ?", [userId, guildId])).c);
+  const guildTotalTickets = num((await activeDriver.get(
+    'SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ?', [guildId])).c);
   const openNow = num((await activeDriver.get(
     "SELECT COUNT(*) AS c FROM tickets WHERE creator_id = ? AND guild_id = ? AND status = 'open'", [userId, guildId])).c);
   const closedAsCreator = num((await activeDriver.get(
@@ -421,7 +423,7 @@ async function getUserStats(userId, guildId) {
   const staffTotalRating = staffRating;
 
   return {
-    opened, openNow, closedAsCreator,
+    opened, openNow, closedAsCreator, guildTotalTickets,
     ratingsGiven: num(ratingsGiven.avg), ratingsGivenCount: num(ratingsGiven.count),
     favoriteType: favoriteType?.type ?? null,
     closedAsStaff, totalResolved, weeklyResolved,

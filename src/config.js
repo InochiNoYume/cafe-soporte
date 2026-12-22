@@ -152,6 +152,8 @@ function applyEnvironmentOverrides(config, env = process.env) {
     ['TICKETS_CATEGORY_ID', config, 'ticketCategoryId'],
     ['LOGS_CHANNEL_ID', config, 'logsChannelId'],
     ['RATINGS_CHANNEL_ID', config.ratingSystem || (config.ratingSystem = {}), 'ratingsChannelId'],
+    ['STAFF_APPLICATION_CHANNEL_ID', config.staffApplication || (config.staffApplication = {}), 'channelId'],
+    ['STAFF_APPLICATION_REVIEW_CHANNEL_ID', config.staffApplication || (config.staffApplication = {}), 'reviewChannelId'],
   ];
   for (const [key, target, property] of scalar) {
     // Blank entries in .env.example mean "not configured", not "erase the
@@ -204,6 +206,7 @@ function applyEnvironmentOverrides(config, env = process.env) {
     ['BLOCKED_CREATOR_ROLE_IDS', config, 'rolesWhoCanNotCreateTickets'],
     ['OPEN_TICKET_PING_ROLE_IDS', config, 'roleToPingWhenOpenedId'],
     ['RATING_COMMENT_ROLE_IDS', config.ratingSystem || (config.ratingSystem = {}), 'commentRoles'],
+    ['STAFF_APPLICATION_NOTIFY_ROLE_IDS', config.staffApplication || (config.staffApplication = {}), 'notifyRoleIds'],
   ];
   for (const [key, target, property] of lists) {
     // As above, an empty placeholder must preserve JSONC. To intentionally

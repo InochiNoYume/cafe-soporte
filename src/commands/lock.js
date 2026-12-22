@@ -65,6 +65,7 @@ module.exports = {
         await withTicketActionLock(channel.id, 'lock', async () => {
           const fresh = await getTicketByChannel(interaction.channelId);
           if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+          if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) throw new Error(client.t('messages.noPermission'));
           if (fresh.locked) throw new Error('El ticket ya está bloqueado.');
           const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: false }, { strict: true });
           try {
@@ -101,6 +102,7 @@ module.exports = {
         await withTicketActionLock(channel.id, 'unlock', async () => {
           const fresh = await getTicketByChannel(interaction.channelId);
           if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
+          if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) throw new Error(client.t('messages.noPermission'));
           if (!fresh.locked) throw new Error('El ticket ya está desbloqueado.');
           const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: true }, { strict: true });
           try {

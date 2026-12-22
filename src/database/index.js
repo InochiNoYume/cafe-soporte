@@ -384,10 +384,10 @@ async function getStats(guildId) {
     `SELECT AVG(closed_at - created_at) AS avg FROM tickets
      WHERE guild_id = ? AND status = 'closed' AND closed_at IS NOT NULL`, [guildId])).avg);
   const topStaffRows = await activeDriver.all(
-    `SELECT closed_by, COUNT(*) AS count FROM tickets
+    `SELECT COALESCE(claimed_by, closed_by) AS staff_id, COUNT(*) AS count FROM tickets
      WHERE guild_id = ? AND status = 'closed' AND COALESCE(claimed_by, closed_by) IS NOT NULL
      GROUP BY COALESCE(claimed_by, closed_by) ORDER BY count DESC LIMIT 3`, [guildId]);
-  const topStaff = topStaffRows.map(s => ({ closed_by: s.closed_by ?? s['COALESCE(claimed_by, closed_by)'], count: num(s.count) }));
+  const topStaff = topStaffRows.map(s => ({ closed_by: s.staff_id, count: num(s.count) }));
 
   return { total, open, closed, slaBreaches, avgRating, avgDuration, topStaff };
 }
@@ -446,8 +446,6 @@ function getChileWeekStart(now = Date.now()) {
   const weekdays = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   const daysSinceMonday = (weekdays[parts.weekday] + 6) % 7;
   const localMidnightUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) - daysSinceMonday);
-  const localNowAsUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-    Number(parts.hour), Number(parts.minute), Number(parts.second));
   const offsetAt = timestamp => {
     const local = new Intl.DateTimeFormat('en-US', {
       timeZone, year: 'numeric', month: '2-digit', day: '2-digit',

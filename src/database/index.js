@@ -338,6 +338,21 @@ async function setNotifyOnReply(channelId, value) {
   return activeDriver.run('UPDATE tickets SET notify_on_reply = ? WHERE channel_id = ?', [value, channelId]);
 }
 
+/**
+ * Atomically toggle the creator's DM preference. This avoids a stale
+ * read-then-write when two button clicks arrive close together.
+ * @returns {Promise<number>} The persisted value (0 or 1).
+ */
+async function toggleNotifyOnReply(channelId) {
+  await activeDriver.run(
+    'UPDATE tickets SET notify_on_reply = CASE WHEN COALESCE(notify_on_reply, 0) = 1 THEN 0 ELSE 1 END WHERE channel_id = ?',
+    [channelId],
+  );
+  const ticket = await getTicketByChannel(channelId);
+  if (!ticket) throw new Error('El ticket ya no existe.');
+  return Number(ticket.notify_on_reply) ? 1 : 0;
+}
+
 async function setLastNotifySent(channelId) {
   return activeDriver.run('UPDATE tickets SET last_notify_sent = ? WHERE channel_id = ?', [Date.now(), channelId]);
 }
@@ -630,7 +645,7 @@ module.exports = {
   createTicket, getTotalTicketCount, getTicketByChannel, getTicketById,
   getOpenTicketsByUser, getAllOpenTickets, closeTicket, setTicketTranscript, reopenTicket, claimTicket, unclaimTicket,
   setPriority, setType, updateLastActivity, setStaffReminded, setAutoClosePaused,
-  lockTicket, unlockTicket, setNotifyOnReply, setLastNotifySent, setFirstStaffResponse, markSlaBreached,
+  lockTicket, unlockTicket, setNotifyOnReply, toggleNotifyOnReply, setLastNotifySent, setFirstStaffResponse, markSlaBreached,
   getInactiveTickets, getTicketsNeedingStaffReminder,
   getStats, getUserStats,
   addToBlacklist, removeFromBlacklist, isBlacklisted, getBlacklist,

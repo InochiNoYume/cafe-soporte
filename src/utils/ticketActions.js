@@ -1984,6 +1984,7 @@ async function removeTicketParticipant(client, channel, ticket, userId, actor = 
 
   // Keep the menu/summary synchronized with the direct permission change.
   await refreshTicketMessage(channel, Boolean(fresh.claimed_by), fresh, {}, client, null, true);
+  void sendTicketEventLog(client, channel, fresh, 'participant_removed', actor?.id, { Participante: `<@${userId}>` });
   return fresh;
 }
 

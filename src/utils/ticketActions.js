@@ -280,7 +280,7 @@ async function removeStandaloneTicketBanners(channel, client) {
 
 // ─── Opening Message Refresh ──────────────────────────────────────────────────
 
-async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, client, knownOpeningMessage = null) {
+async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, client, knownOpeningMessage = null, ticketStateIsFresh = false) {
   try {
     // Reuse the component message so claim/release never scans ticket history.
     const openingMsg = knownOpeningMessage ?? await findTicketMainMessage(channel, client);
@@ -294,7 +294,7 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
     // freshly persisted ticket row. Do not add another SQLite round-trip before
     // starting that message edit: rapid release → claim must enqueue the newer
     // summary edit immediately, even while the previous Discord edit is pending.
-    const latestTicket = knownOpeningMessage
+    const latestTicket = ticketStateIsFresh
       ? null
       : await db.getTicketByChannel(ticket.channel_id).catch(() => null);
     const currentTicket = latestTicket ?? ticket;
@@ -2245,7 +2245,7 @@ async function performClaim(client, channel, ticket, staffId, mainMessage = null
   if (channel) {
     scheduleTicketPresentation(client, channel.id, 'Claim', [
       () => updateChannelTopic(channel, updated, { claimedBy: staffId }, client),
-      () => refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage),
+      () => refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage, true),
       async () => {
         const categoryId = client.config.claimOption?.categoryWhenClaimed;
         if (categoryId) await channel.setParent(categoryId, { lockPermissions: false });
@@ -2274,7 +2274,7 @@ async function performUnclaim(client, channel, ticket, actorId = null, mainMessa
   if (channel) {
     scheduleTicketPresentation(client, channel.id, 'Unclaim', [
       () => updateChannelTopic(channel, updated, { claimedBy: null }, client),
-      () => refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage),
+      () => refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage, true),
     ]);
   }
   return updated;

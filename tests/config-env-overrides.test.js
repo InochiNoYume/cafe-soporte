@@ -13,6 +13,7 @@ const base = () => ({
   rolesWhoCanNotCreateTickets: [],
   roleToPingWhenOpenedId: [],
   ratingSystem: { ratingsChannelId: 'old-ratings', commentRoles: [] },
+  staffApplication: { channelId: 'old-application', reviewChannelId: 'old-review', notifyRoleIds: [] },
   ticketCategoryId: '',
   status: { enabled: true, dynamic: true, dynamicInterval: 5, text: 'old', dynamicText: 'old {open}', type: 'WATCHING', status: 'online', url: '' },
   mainColor: '#B86B2B',
@@ -209,4 +210,16 @@ test('LOGS_ENABLED is a strict boolean ENV override', () => {
   assert.equal(applyEnvironmentOverrides(base(), { LOGS_ENABLED: 'true' }).logs, true);
   assert.equal(applyEnvironmentOverrides(base(), { LOGS_ENABLED: 'false' }).logs, false);
   assert.throws(() => applyEnvironmentOverrides(base(), { LOGS_ENABLED: 'yes' }), /LOGS_ENABLED debe ser true o false/);
+});
+
+
+test('environment overrides staff application panel, review channel and notification roles', () => {
+  const config = applyEnvironmentOverrides(base(), {
+    STAFF_APPLICATION_CHANNEL_ID: ID_A,
+    STAFF_APPLICATION_REVIEW_CHANNEL_ID: ID_B,
+    STAFF_APPLICATION_NOTIFY_ROLE_IDS: ID_A + ',' + ID_B,
+  });
+  assert.equal(config.staffApplication.channelId, ID_A);
+  assert.equal(config.staffApplication.reviewChannelId, ID_B);
+  assert.deepEqual(config.staffApplication.notifyRoleIds, [ID_A, ID_B]);
 });

@@ -9,8 +9,7 @@ const {
   ButtonStyle,
   MessageFlags,
 } = require('discord.js');
-const { getTicketByChannel, setNotifyOnReply } = require('../../database');
-const { withTicketActionLock } = require('../../utils/ticketActions');
+const { getTicketByChannel, toggleNotifyOnReply } = require('../../database');
 
 module.exports = {
   customId: 'tb_notifyToggle',
@@ -19,21 +18,16 @@ module.exports = {
     // Acknowledge first; the DB lookup and per-ticket lock may wait.
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    let newValue;
     try {
-      await withTicketActionLock(interaction.channelId, 'toggle notifications', async () => {
-        const ticket = await getTicketByChannel(interaction.channelId);
-        if (!ticket) throw new Error(client.t('messages.notATicket'));
-        if (interaction.user.id !== ticket.creator_id) {
-          throw new Error(client.t('messages.onlyCreatorNotify'));
-        }
+      const ticket = await getTicketByChannel(interaction.channelId);
+      if (!ticket) throw new Error(client.t('messages.notATicket'));
+      if (interaction.user.id !== ticket.creator_id) {
+        throw new Error(client.t('messages.onlyCreatorNotify'));
+      }
 
-        // Read and write inside the same ticket lock so rapid double-clicks
-        // toggle predictably instead of applying the same stale value twice.
-        newValue = ticket.notify_on_reply ? 0 : 1;
-        await setNotifyOnReply(interaction.channelId, newValue);
-      });
-
+      // The database performs the toggle in one UPDATE statement, so concurrent
+      // clicks cannot both write the same stale inverse value.
+      const newValue = await toggleNotifyOnReply(interaction.channelId);
       const newRow = new ActionRowBuilder().addComponents(buildNotifyButton(newValue === 1, client));
       const existingRows = (interaction.message?.components ?? [])
         .filter(row => !row.components?.some(component => component.customId === 'tb_notifyToggle'))

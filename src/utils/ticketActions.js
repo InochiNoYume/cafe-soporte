@@ -833,7 +833,7 @@ async function withTicketActionLock(channelId, action, operation) {
   return operation();
 }
 
-const closingChannels = new Set();
+const ticketStateTransitionChannels = new Set();
 
 /**
  * Resolve once no close is in progress, or after timeoutMs. Used on shutdown so
@@ -924,8 +924,10 @@ async function performCloseUnlocked(client, channel, ticket, closer, reason, kno
   const channelId = ticket?.channel_id ?? channel?.id ?? null;
 
   if (channelId) {
-    if (closingChannels.has(channelId)) return null; // already closing, concurrent caller
-    closingChannels.add(channelId);
+    if (ticketStateTransitionChannels.has(channelId)) {
+      throw new Error('Ya hay un cambio de estado en curso para este ticket. Espera a que termine.');
+    }
+    ticketStateTransitionChannels.add(channelId);
   }
 
   try {
@@ -937,7 +939,7 @@ async function performCloseUnlocked(client, channel, ticket, closer, reason, kno
     if (!fresh || fresh.status !== 'open') return null;
     return await performCloseInner(client, channel, fresh, closer, reason, knownOpeningMessage);
   } finally {
-    if (channelId) closingChannels.delete(channelId);
+    if (channelId) ticketStateTransitionChannels.delete(channelId);
   }
 }
 
@@ -1157,9 +1159,17 @@ function buildReopenedTicketFields(existingFields) {
  * @param {import('discord.js').User} reopener
  */
 async function performReopen(client, channel, ticket, reopener) {
-  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'reopen', () =>
-    performReopenUnlocked(client, channel, ticket, reopener)
-  );
+  const channelId = channel?.id ?? ticket?.channel_id ?? null;
+  if (!channelId) throw new Error('No se pudo identificar el ticket que se desea reabrir.');
+  if (ticketStateTransitionChannels.has(channelId)) {
+    throw new Error('Ya hay un cambio de estado en curso para este ticket. Espera a que termine.');
+  }
+  ticketStateTransitionChannels.add(channelId);
+  try {
+    return await performReopenUnlocked(client, channel, ticket, reopener);
+  } finally {
+    ticketStateTransitionChannels.delete(channelId);
+  }
 }
 
 async function performReopenUnlocked(client, channel, ticket, reopener) {

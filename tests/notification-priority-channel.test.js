@@ -4,6 +4,7 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const {
   buildTicketMessageComponents,
   withPriorityChannelName,
+  replaceTicketTypeInChannelName,
 } = require('../src/utils/ticketActions');
 const { notifyTicketCreator } = require('../src/components/buttons/claimTicket');
 
@@ -26,6 +27,13 @@ test('priority marker is replaced instead of duplicated in the channel name', ()
   assert.equal(withPriorityChannelName('ticket-user-123', 'urgent'), '🔴-ticket-user-123');
 });
 
+test('changing ticket type replaces the old type instead of stacking both slugs', () => {
+  const types = [{ codeName: 'support' }, { codeName: 'report' }, { codeName: 'request' }];
+  assert.equal(
+    replaceTicketTypeInChannelName('🟡-support-report-user-123', types[0], types[1], types, 'medium'),
+    '🟡-report-user-123'
+  );
+});
 test('claim notification does not DM a creator who did not opt in', async () => {
   let fetched = false;
   const client = {

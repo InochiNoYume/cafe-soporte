@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../database');
-const { withTicketActionLock } = require('../utils/ticketActions');
+const { withTicketPermissionTransition } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -22,7 +22,7 @@ module.exports = {
     const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
     if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
     try {
-      await withTicketActionLock(channel.id, 'add participant', async () => {
+      await withTicketPermissionTransition(channel.id, 'add participant', async () => {
         const ticket = await getTicketByChannel(interaction.channelId);
         if (!ticket) throw new Error(client.t('messages.notATicket'));
         if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) throw new Error(client.t('messages.onlyStaff'));

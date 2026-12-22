@@ -32,7 +32,7 @@ module.exports = {
     if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
     try {
-      const fresh = await addTicketParticipant(client, channel, ticket, userId, interaction.member);
+      await addTicketParticipant(client, channel, ticket, userId, interaction.member);
       return interaction.editReply(`Se añadió a <@${userId}> al ticket.`);
     } catch (error) {
       client.logger.error('[TicketParticipants/Add] ', error);

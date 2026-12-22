@@ -1297,8 +1297,10 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
   const staffMembersById = new Map(staffMemberRecords.map(record => [record.id, record.member]));
 
   const supervisorRoleIds = [...(client.supervisorRoleIds ?? [])].filter(id => channel.guild.roles.cache.has(id));
-  const supervisorMemberIds = await getSupervisorMemberIds(client, channel);
-  const privilegedMemberIds = await getPrivilegedMemberIds(client, channel.guild, [fresh.creator_id]);
+  const [supervisorMemberIds, privilegedMemberIds] = await Promise.all([
+    getSupervisorMemberIds(client, channel),
+    getPrivilegedMemberIds(client, channel.guild, [fresh.creator_id]),
+  ]);
   const touched = [...new Set([
     ...oldStaffRoles, ...newStaffRoles, ...oldDenied, ...newDenied,
     ...supervisorRoleIds, ...supervisorMemberIds, ...privilegedMemberIds,

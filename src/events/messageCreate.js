@@ -1,3 +1,4 @@
+const { parseColor } = require('../utils/embeds');
 const {
   updateLastActivity, getTicketByChannel, setLastNotifySent,
   setFirstStaffResponse, markSlaBreached,
@@ -26,7 +27,7 @@ async function sendStaffReplyNotification({ client, message, ticket, now = Date.
       embeds: [{
         title: client.t('messages.staffReplyTitle'),
         description: client.t('messages.staffReplyBody', { type: ticket.type, link }),
-        color: parseInt(String(client.config.embedColors?.ticketOpened ?? client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B,
+        color: parseColor(client.config.embedColors?.ticketOpened ?? client.config.mainColor ?? '#B86B2B'),
         timestamp: new Date(now).toISOString(),
       }],
     });

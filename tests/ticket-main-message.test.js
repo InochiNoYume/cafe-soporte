@@ -244,3 +244,36 @@ test('claim/release presentation reuses the originating interaction message with
   assert.equal(editCalls, 1);
   assert.equal(mainMessage.lastPayload.components.length, 1);
 });
+
+
+test('open, closed and reopened summaries keep one type and priority field', () => {
+  const client = {
+    locale: {},
+    config: { ticketTypes: [{ codeName: 'support', name: 'Ayuda general' }] },
+    t: key => key === 'priorities.high' ? 'Alta' : key,
+  };
+  const legacy = [
+    { name: 'Tipo', value: 'Legacy type', inline: true },
+    { name: 'TIPO', value: 'Duplicate type', inline: true },
+    { name: 'Prioridad', value: 'Media', inline: true },
+    { name: 'PRIORIDAD', value: 'Alta antigua', inline: true },
+    { name: 'Estado', value: 'Abierto', inline: true },
+    { name: 'ESTADO', value: 'CERRADO', inline: true },
+  ];
+  const open = buildTicketSummaryFields(legacy, 'staff', client, {
+    status: 'open', type: 'support', priority: 'high', locked: 0,
+  });
+  for (const fields of [open,
+    buildClosedTicketFields(legacy, { claimed_by: 'staff', type: 'support', priority: 'high' },
+      { id: 'closer' }, 'Listo', client),
+    buildReopenedTicketFields([
+      ...legacy,
+      { name: 'RESPONSABLE', value: '<@staff>' },
+      { name: 'CERRADO POR', value: '<@closer>' },
+    ], { claimed_by: 'staff', type: 'support', priority: 'high' }, client),
+  ]) {
+    assert.equal(fields.filter(field => field.name === 'TIPO').length, 1);
+    assert.equal(fields.filter(field => field.name === 'PRIORIDAD').length, 1);
+    assert.equal(fields.filter(field => field.name === 'ESTADO').length, 1);
+  }
+});

@@ -39,7 +39,7 @@ function panelEmbed(client) {
   const description = configuredText(
     client,
     'panelDescription',
-    'Bienvenido al centro de atención de **Café Soporte**. Selecciona el motivo de tu solicitud en el menú inferior y completa el formulario correspondiente. Nuestro equipo recibirá la información para atenderte.'
+    'Bienvenido al centro de atención de **Cafetería Humilde**. Selecciona el motivo de tu solicitud en el menú inferior y completa el formulario correspondiente. Nuestro equipo recibirá la información para atenderte.'
   );
   const footer = configuredText(
     client,
@@ -150,7 +150,7 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   }
 
   const embed = new EmbedBuilder()
-    .setAuthor({ name: 'CAFÉ SOPORTE  /  REGISTRO DE SOLICITUD' })
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  REGISTRO DE SOLICITUD' })
     .setTitle(configuredText(client, 'ticketOpenedTitle', client.t('embeds.ticketOpened.title'), { count, type: ticketType.name }))
     .setDescription(description)
     .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
@@ -190,7 +190,7 @@ function ticketAnswersEmbed(client, { ticketType, answers, count }) {
   if (fields.length === 0) return null;
 
   return new EmbedBuilder()
-    .setAuthor({ name: 'CAFÉ SOPORTE  /  DETALLES DE LA SOLICITUD' })
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  DETALLES DE LA SOLICITUD' })
     .setTitle('Respuestas del formulario')
     .setDescription('Información proporcionada al crear el ticket.')
     .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
@@ -200,12 +200,12 @@ function ticketAnswersEmbed(client, { ticketType, answers, count }) {
 
 function ticketClosedEmbed(client, { closer, reason }) {
   return new EmbedBuilder()
-    .setAuthor({ name: 'CAFÉ SOPORTE  /  ESTADO DE SOLICITUD' })
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  ESTADO DE SOLICITUD' })
     .setTitle(configuredText(client, 'ticketClosedTitle', client.t('embeds.ticketClosed.title')))
     .setDescription(configuredText(client, 'ticketClosedDescription', client.t('embeds.ticketClosed.description', { closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }), { closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }))
     .addFields({ name: 'ESTADO', value: 'CERRADO', inline: true }, { name: 'CERRADO POR', value: `<@${closer.id}>`, inline: true })
-    .setColor(configuredColor(client, 'ticketClosed', '#ED4245'))
-    .setFooter({ text: 'Café Soporte  ·  Registro de atención' })
+    .setColor(configuredColor(client, 'ticketClosed', '#6E473B'))
+    .setFooter({ text: 'Cafetería Humilde  ·  Atención gestionada por Café Soporte' })
     .setTimestamp();
 }
 
@@ -215,7 +215,7 @@ function ticketReopenedEmbed(client, { reopener }) {
     .setTitle(configuredText(client, 'ticketReopenedTitle', client.t('embeds.ticketReopened.title')))
     .setDescription(configuredText(client, 'ticketReopenedDescription', client.t('embeds.ticketReopened.description', { reopener: `<@${reopener.id}>` }), { reopener: `<@${reopener.id}>` }))
     .addFields({ name: 'ESTADO', value: 'REABIERTO', inline: true }, { name: 'REABIERTO POR', value: `<@${reopener.id}>`, inline: true })
-    .setColor(configuredColor(client, 'ticketReopened', '#57F287'))
+    .setColor(configuredColor(client, 'ticketReopened', '#B86B2B'))
     .setFooter({ text: 'Café Soporte  ·  Registro de atención' })
     .setTimestamp();
 }
@@ -224,7 +224,7 @@ function ticketClosedDMEmbed(client, { count, type, closer, reason, transcriptUr
   const embed = new EmbedBuilder()
     .setTitle(configuredText(client, 'ticketClosedDMTitle', client.t('embeds.ticketClosedDM.title'), { count: String(count), type }))
     .setDescription(configuredText(client, 'ticketClosedDMDescription', client.t('embeds.ticketClosedDM.description', { count: String(count), type, closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }), { count: String(count), type, closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }))
-    .setColor(configuredColor(client, 'ticketClosedDM', '#ED4245'))
+    .setColor(configuredColor(client, 'ticketClosedDM', '#6E473B'))
     .setTimestamp();
 
   if (transcriptUrl) {
@@ -242,7 +242,7 @@ function ticketLogEmbed(client, { ticket, closer, reason, duration, transcriptUr
   const f = client.locale.embeds?.ticketLog?.fields ?? {};
   const embed = new EmbedBuilder()
     .setTitle(configuredText(client, 'ticketLogTitle', client.t('embeds.ticketLog.title', { count: String(ticket.id) }), { count: String(ticket.id) }))
-    .setColor(configuredColor(client, 'ticketLog', '#E67E22'))
+    .setColor(configuredColor(client, 'ticketLog', '#E89B42'))
     .setTimestamp()
     .addFields(
       { name: f.type    ?? 'Type',       value: ticket.type,               inline: true },
@@ -274,7 +274,7 @@ function ratingRequestEmbed(client, { count }) {
   return new EmbedBuilder()
     .setTitle(configuredText(client, 'ratingRequestTitle', client.t('embeds.ratingRequest.title'), { count: String(count) }))
     .setDescription(configuredText(client, 'ratingRequestDescription', client.t('embeds.ratingRequest.description', { count: String(count) }), { count: String(count) }))
-    .setColor(configuredColor(client, 'ratingRequest', '#F1C40F'))
+    .setColor(configuredColor(client, 'ratingRequest', '#F2B857'))
     .setTimestamp();
 }
 
@@ -289,7 +289,7 @@ function updateAvailableEmbed(client, { current, latest, url }) {
       { name: client.t('embeds.updateAvailable.howToField'),   value: client.t('embeds.updateAvailable.howToValue'), inline: false },
     )
     .setURL(url || null)
-    .setColor(configuredColor(client, 'updateAvailable', '#F1C40F'))
+    .setColor(configuredColor(client, 'updateAvailable', '#B86B2B'))
     .setTimestamp();
 }
 

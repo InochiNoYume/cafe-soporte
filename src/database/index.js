@@ -385,9 +385,9 @@ async function getStats(guildId) {
      WHERE guild_id = ? AND status = 'closed' AND closed_at IS NOT NULL`, [guildId])).avg);
   const topStaffRows = await activeDriver.all(
     `SELECT closed_by, COUNT(*) AS count FROM tickets
-     WHERE guild_id = ? AND status = 'closed' AND closed_by IS NOT NULL
-     GROUP BY closed_by ORDER BY count DESC LIMIT 3`, [guildId]);
-  const topStaff = topStaffRows.map(s => ({ closed_by: s.closed_by, count: num(s.count) }));
+     WHERE guild_id = ? AND status = 'closed' AND COALESCE(claimed_by, closed_by) IS NOT NULL
+     GROUP BY COALESCE(claimed_by, closed_by) ORDER BY count DESC LIMIT 3`, [guildId]);
+  const topStaff = topStaffRows.map(s => ({ closed_by: s.closed_by ?? s['COALESCE(claimed_by, closed_by)'], count: num(s.count) }));
 
   return { total, open, closed, slaBreaches, avgRating, avgDuration, topStaff };
 }
@@ -407,15 +407,15 @@ async function getUserStats(userId, guildId) {
      WHERE creator_id = ? AND guild_id = ?
      GROUP BY type ORDER BY count DESC LIMIT 1`, [userId, guildId]);
   const closedAsStaff = num((await activeDriver.get(
-    "SELECT COUNT(*) AS c FROM tickets WHERE closed_by = ? AND guild_id = ?", [userId, guildId])).c);
+    "SELECT COUNT(*) AS c FROM tickets WHERE COALESCE(claimed_by, closed_by) = ? AND guild_id = ? AND status = 'closed'", [userId, guildId])).c);
   const staffRating = await activeDriver.get(
     `SELECT AVG(r.rating) AS avg, COUNT(*) AS count FROM ratings r
      JOIN tickets t ON r.ticket_id = t.id WHERE COALESCE(r.staff_id, t.claimed_by, t.closed_by) = ? AND t.guild_id = ?`, [userId, guildId]);
   const claimed = num((await activeDriver.get(
-    "SELECT COUNT(*) AS c FROM tickets WHERE claimed_by = ? AND guild_id = ?", [userId, guildId])).c);
+    'SELECT COUNT(*) AS c FROM tickets WHERE (claimed_by = ? OR closed_by = ?) AND guild_id = ?', [userId, userId, guildId])).c);
   const weekStart = getChileWeekStart(Date.now());
   const weeklyResolved = num((await activeDriver.get(
-    "SELECT COUNT(*) AS c FROM tickets WHERE closed_by = ? AND guild_id = ? AND status = 'closed' AND closed_at >= ?",
+    "SELECT COUNT(*) AS c FROM tickets WHERE COALESCE(claimed_by, closed_by) = ? AND guild_id = ? AND status = 'closed' AND closed_at >= ?",
     [userId, guildId, weekStart])).c);
   const totalResolved = closedAsStaff;
   const staffTotalRating = staffRating;
@@ -448,8 +448,20 @@ function getChileWeekStart(now = Date.now()) {
   const localMidnightUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) - daysSinceMonday);
   const localNowAsUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
     Number(parts.hour), Number(parts.minute), Number(parts.second));
-  const offset = localNowAsUtc - Math.floor(now / 1000) * 1000;
-  return localMidnightUtc - offset;
+  const offsetAt = timestamp => {
+    const local = new Intl.DateTimeFormat('en-US', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(timestamp)).reduce((out, part) => {
+      out[part.type] = part.value;
+      return out;
+    }, {});
+    const localAsUtc = Date.UTC(Number(local.year), Number(local.month) - 1, Number(local.day),
+      Number(local.hour), Number(local.minute), Number(local.second));
+    return localAsUtc - Math.floor(timestamp / 1000) * 1000;
+  };
+  const firstGuess = localMidnightUtc - offsetAt(now);
+  return localMidnightUtc - offsetAt(firstGuess);
 }
 
 // ─── Blacklist ────────────────────────────────────────────────────────────────
@@ -708,7 +720,7 @@ module.exports = {
   setPriority, setType, updateLastActivity, setStaffReminded, setAutoClosePaused,
   lockTicket, unlockTicket, setNotifyOnReply, toggleNotifyOnReply, setLastNotifySent, setFirstStaffResponse, markSlaBreached,
   getInactiveTickets, getTicketsNeedingStaffReminder,
-  getStats, getUserStats,
+  getStats, getUserStats, getChileWeekStart,
   addToBlacklist, removeFromBlacklist, isBlacklisted, getBlacklist,
   addNote, getNotes,
   addRating, getRating,

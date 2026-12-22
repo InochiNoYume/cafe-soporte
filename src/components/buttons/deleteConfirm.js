@@ -15,6 +15,7 @@ module.exports = {
     }
 
     await interaction.editReply(client.t('messages.deletingChannel'));
+    let transcriptBackground = null;
     try {
       await withTicketActionLock(interaction.channelId, 'delete', async () => {
         const ticket = await getTicketByChannel(interaction.channelId);
@@ -28,6 +29,7 @@ module.exports = {
           const transcript = await captureFinalTranscript(client, interaction.channel, ticket, interaction.user);
           transcriptUrl = transcript.transcriptUrl;
           transcriptFile = transcript.transcriptFile;
+          transcriptBackground = transcript.background;
         } else if (ticket.transcript && /^\s*</.test(ticket.transcript)) {
           // Closed tickets already have a transcript snapshot in SQLite.
           // Include it in the deletion audit rather than silently dropping it.
@@ -59,10 +61,20 @@ module.exports = {
               })],
             };
             if (transcriptFile) logPayload.files = [transcriptFile];
-            else if (!transcriptUrl && client.config.closeOption?.createTranscript) {
-              logPayload.content = 'La transcripción se generó, pero supera el límite de tamaño de archivos de Discord o no pudo prepararse. El registro del ticket se conserva en la base de datos.';
-            }
             await logChannel.send(logPayload).catch(error => client.logger.error('[Delete] Channel deleted, but audit log could not be sent:', error));
+
+            // HTML rendering and uploads finish after the channel has been deleted.
+            if (transcriptBackground) {
+              void transcriptBackground.then(async result => {
+                if (!result?.transcriptFile && !result?.transcriptUrl) return;
+                const followUp = {};
+                if (result.transcriptUrl) followUp.content = `Transcripción final del ticket #${ticket.id}: ${result.transcriptUrl}`;
+                if (result.transcriptFile) followUp.files = [result.transcriptFile];
+                await logChannel.send(followUp).catch(error =>
+                  client.logger.error('[Delete] Could not deliver background transcript:', error)
+                );
+              });
+            }
           }
         } else {
           client.logger.warn('[Delete] Logs are disabled or LOGS_CHANNEL_ID is not configured.');

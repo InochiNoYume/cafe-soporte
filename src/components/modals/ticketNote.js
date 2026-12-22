@@ -7,8 +7,11 @@ module.exports = {
   async execute(client, interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket || ticket.status !== 'open') {
+    if (!ticket) {
       return interaction.editReply(client.t('messages.notATicket'));
+    }
+    if (ticket.status !== 'open') {
+      return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
     }
 
     if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {

@@ -1,6 +1,6 @@
 const { MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../../database');
-const { refreshTicketMessage, scheduleTicketPresentation } = require('../../utils/ticketActions');
+const { refreshTicketMessage, scheduleTicketPresentation, withTicketPermissionTransition } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_participantAdd',
@@ -47,14 +47,14 @@ module.exports = {
 
       // Match MSK's direct permission-overwrite action: one Discord operation,
       // no per-ticket queue or lock around the menu interaction.
-      await channel.permissionOverwrites.edit(userId, {
+      await withTicketPermissionTransition(channel.id, 'participant:add', () => channel.permissionOverwrites.edit(userId, {
         ViewChannel: true,
         SendMessages: !fresh.locked,
         SendMessagesInThreads: !fresh.locked,
         ReadMessageHistory: true,
         AttachFiles: true,
         EmbedLinks: true,
-      });
+      }));
       scheduleTicketPresentation(client, channel.id, 'Participant', [
         () => refreshTicketMessage(channel, !!fresh.claimed_by, fresh, {}, client),
       ]);

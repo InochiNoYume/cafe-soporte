@@ -1,4 +1,4 @@
-const { MessageFlags } = require('discord.js');
+const { MessageFlags, OverwriteType } = require('discord.js');
 const { getTicketByChannel } = require('../../database');
 const { refreshTicketMessage, scheduleTicketPresentation } = require('../../utils/ticketActions');
 
@@ -44,9 +44,21 @@ module.exports = {
       if (userId === fresh.claimed_by) {
         return interaction.editReply('Transfiere o libera el ticket antes de retirar al encargado.');
       }
+      const targetOverwrite = channel.permissionOverwrites.cache.get(userId);
+      if (!targetOverwrite || targetOverwrite.type !== OverwriteType.Member) {
+        return interaction.editReply('Esa persona no tiene acceso añadido directamente a este ticket.');
+      }
+      const targetMember = interaction.guild.members.cache?.get(userId)
+        ?? await interaction.guild.members.fetch(userId).catch(() => null);
+      const isPrivileged = userId === client.ownerUserId ||
+        (client.adminUserIds ?? []).includes(userId) ||
+        (targetMember && (client.isSupervisor?.(targetMember) || client.isAdminUser?.(targetMember)));
+      if (isPrivileged) {
+        return interaction.editReply('No puedes retirar el acceso de un administrador o supervisor.');
+      }
 
-      // Match MSK's direct participant removal: remove the selected member
-      // overwrite without routing through a shared action queue.
+      // Match MSK's direct participant removal: remove only the selected
+      // member's explicit participant overwrite, without a shared action queue.
       await channel.permissionOverwrites.delete(userId);
       scheduleTicketPresentation(client, channel.id, 'Participant', [
         () => refreshTicketMessage(channel, !!fresh.claimed_by, fresh, {}, client),

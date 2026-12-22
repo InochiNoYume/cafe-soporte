@@ -44,7 +44,7 @@ test('claiming updates the persistent assignee field', async () => {
   const fields = channel.state.edited.embeds[0].fields;
   assert.deepEqual(fields, [
     { name: 'RESPONSABLE', value: '<@123>', inline: true },
-    { name: 'PRIORIDAD', value: '◇ Średni', inline: true },
+    { name: 'PRIORIDAD', value: '🟡 ◇ Średni', inline: true },
   ]);
 });
 
@@ -54,7 +54,7 @@ test('refresh replaces a legacy English claim field with the assignee field', as
   const fields = channel.state.edited.embeds[0].fields;
   assert.deepEqual(fields, [
     { name: 'RESPONSABLE', value: '<@123>', inline: true },
-    { name: 'PRIORIDAD', value: '◇ Średni', inline: true },
+    { name: 'PRIORIDAD', value: '🟡 ◇ Średni', inline: true },
   ]);
 });
 
@@ -64,6 +64,6 @@ test('unclaiming keeps the assignee field and marks the ticket unassigned', asyn
   const fields = channel.state.edited.embeds[0].fields ?? [];
   assert.deepEqual(fields, [
     { name: 'RESPONSABLE', value: 'Sin asignar', inline: true },
-    { name: 'PRIORIDAD', value: '◇ Średni', inline: true },
+    { name: 'PRIORIDAD', value: '🟡 ◇ Średni', inline: true },
   ]);
 });

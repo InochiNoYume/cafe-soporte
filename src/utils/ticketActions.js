@@ -120,26 +120,35 @@ function buildTicketSummaryFields(existingFields, claimedBy, client, ticket = nu
   return fields;
 }
 
+function normalizeFieldName(field) {
+  return String(field?.name ?? '').trim().toLocaleLowerCase();
+}
+
 function buildClosedTicketFields(existingFields, ticket, closer, reason, client) {
-  const fields = (existingFields ?? []).filter(field =>
-    !['ESTADO', 'Estado', 'estado', 'Motivo de cierre', 'MOTIVO DE CIERRE',
-      'Cerrado por', 'CERRADO POR', 'RESPONSABLE', 'Responsable', 'ENCARGADO',
-      'Encargado', 'ASSIGNEE', 'Tipo', 'TIPO'].includes(field.name)
-  );
-  fields.push({
-    name: 'RESPONSABLE',
-    value: ticket.claimed_by ? `<@${ticket.claimed_by}>` : 'Sin asignar',
-    inline: true,
-  });
+  const metadata = new Set([
+    'estado', 'status', 'motivo de cierre', 'cerrado por',
+    'responsable', 'encargado', 'assignee', 'tipo', 'type',
+    'prioridad', 'priority', 'bloqueo', 'acceso', 'participantes',
+  ]);
+  const fields = (existingFields ?? []).filter(field => !metadata.has(normalizeFieldName(field)));
   const ticketTypeName = client.config.ticketTypes?.find(type => type.codeName === ticket.type)?.name || ticket.type;
-  fields.push({ name: 'TIPO', value: String(ticketTypeName).slice(0, 1024), inline: true });
-  fields.push({ name: 'ESTADO', value: 'CERRADO', inline: true });
-  fields.push({ name: 'CERRADO POR', value: `<@${closer.id}>`, inline: true });
-  fields.push({
-    name: 'MOTIVO DE CIERRE',
-    value: String(reason || client.t('messages.noReasonGiven')).slice(0, 1024),
-    inline: false,
-  });
+  fields.push(
+    { name: 'RESPONSABLE', value: ticket.claimed_by ? `<@${ticket.claimed_by}>` : 'Sin asignar', inline: true },
+    { name: 'TIPO', value: String(ticketTypeName).slice(0, 1024), inline: true },
+  );
+  const priority = ticket.priority;
+  if (priority) {
+    fields.push({
+      name: 'PRIORIDAD',
+      value: String(client.t(`priorities.${priority}`) ?? priority).slice(0, 1024),
+      inline: true,
+    });
+  }
+  fields.push(
+    { name: 'ESTADO', value: 'CERRADO', inline: true },
+    { name: 'CERRADO POR', value: `<@${closer.id}>`, inline: true },
+    { name: 'MOTIVO DE CIERRE', value: String(reason || client.t('messages.noReasonGiven')).slice(0, 1024), inline: false },
+  );
   return fields;
 }
 
@@ -1017,11 +1026,10 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
       await mainTicketMessage.edit(editPayload);
     } catch (error) {
       client.logger.error(`[performClose] Could not update the ticket summary: ${error.message}`);
-      await channel.send({
-        embeds: [closedEmbed, ...preservedEmbeds],
-        components: [deleteRow],
-        ...(closedBanner?.files.length ? { files: closedBanner.files } : {}),
-      });
+      // Never create a second persistent summary when Discord's edit result is
+      // ambiguous (the request may have succeeded despite a transport error).
+      // Keep the existing message as the sole source of truth.
+      client.logger.warn('[performClose] Summary edit failed; skipped fallback send to prevent duplicates.');
     }
   } else {
     await channel.send({
@@ -1122,27 +1130,28 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
  * Older tickets may use mixed-case labels while the current close flow writes
  * uppercase labels; compare case-insensitively to avoid duplicate state fields.
  */
-function buildReopenedTicketFields(existingFields) {
-  const fields = [];
-  let hasState = false;
-  for (const field of existingFields ?? []) {
-    const name = String(field.name ?? '');
-    const normalized = name.trim().toLocaleLowerCase();
-    if (['motivo de cierre', 'cerrado por'].includes(normalized)) continue;
-    if (normalized === 'estado' || normalized === 'status') {
-      if (!hasState) fields.push({ ...field, name: 'ESTADO', value: 'ABIERTO', inline: true });
-      hasState = true;
-      continue;
-    }
-    if (['responsable', 'encargado', 'assignee'].includes(normalized)) {
-      if (!fields.some(item => item.name === 'RESPONSABLE')) {
-        fields.push({ ...field, name: 'RESPONSABLE' });
-      }
-      continue;
-    }
-    fields.push(field);
-  }
-  if (!hasState) fields.push({ name: 'ESTADO', value: 'ABIERTO', inline: true });
+function buildReopenedTicketFields(existingFields, ticket = null, client = null) {
+  const metadata = new Set([
+    'estado', 'status', 'motivo de cierre', 'cerrado por',
+    'responsable', 'encargado', 'assignee', 'tipo', 'type',
+    'prioridad', 'priority',
+  ]);
+  const fields = (existingFields ?? []).filter(field => !metadata.has(normalizeFieldName(field)));
+  const original = existingFields ?? [];
+  const first = names => original.find(field => names.includes(normalizeFieldName(field)));
+  const assignee = ticket?.claimed_by
+    ? `<@${ticket.claimed_by}>`
+    : (first(['responsable', 'encargado', 'assignee'])?.value ?? 'Sin asignar');
+  const typeValue = ticket && client
+    ? (client.config.ticketTypes?.find(type => type.codeName === ticket.type)?.name || ticket.type)
+    : first(['tipo', 'type'])?.value;
+  const priorityValue = ticket?.priority && client
+    ? client.t(`priorities.${ticket.priority}`)
+    : first(['prioridad', 'priority'])?.value;
+  fields.push({ name: 'RESPONSABLE', value: String(assignee).slice(0, 1024), inline: true });
+  if (typeValue != null) fields.push({ name: 'TIPO', value: String(typeValue).slice(0, 1024), inline: true });
+  if (priorityValue != null) fields.push({ name: 'PRIORIDAD', value: String(priorityValue).slice(0, 1024), inline: true });
+  fields.push({ name: 'ESTADO', value: 'ABIERTO', inline: true });
   return fields;
 }
 
@@ -1224,7 +1233,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
       const mainMessage = await findTicketMainMessage(channel, client);
       if (mainMessage) {
         const previousEmbed = mainMessage.embeds[0];
-        const fields = buildReopenedTicketFields(previousEmbed.fields ?? []);
+        const fields = buildReopenedTicketFields(previousEmbed.fields ?? [], updated, client);
         const openBanner = buildTicketBanner(client, 'open');
         const preservedEmbeds = mainMessage.embeds.slice(1)
           .filter(embed => !embed.footer?.text?.startsWith('Café Soporte • Banner ticket:'))
@@ -1242,11 +1251,9 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
         };
         await mainMessage.edit(reopenPayload).catch(async error => {
           client.logger.error(`[performReopen] Could not update the ticket summary: ${error.message}`);
-          await channel.send({
-            embeds: [ticketReopenedEmbed(client, { reopener }), ...preservedEmbeds],
-            components: [buttons],
-            ...(openBanner?.files.length ? { files: openBanner.files } : {}),
-          });
+          // The edit may have reached Discord even when its response failed.
+          // Do not post a replacement summary: that could create a duplicate.
+          client.logger.warn('[performReopen] Summary edit failed; skipped fallback send to prevent duplicates.');
         });
       } else {
         await channel.send({

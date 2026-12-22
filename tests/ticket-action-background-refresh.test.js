@@ -162,7 +162,7 @@ test('presentation refresh ignores stale lock overrides when the database has ne
     f.mainMessage,
   );
 
-  const values = f.mainMessage.lastPayload.components[0].components[0].options.map(option => option.value);
+  const values = f.mainMessage.lastPayload.components[0].toJSON().components[0].options.map(option => option.value);
   assert.ok(values.includes('unlock'));
   assert.ok(!values.includes('lock'));
 });

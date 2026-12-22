@@ -1,6 +1,7 @@
 const { parseColor } = require('../utils/embeds');
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel, addNote, getNotes } = require('../database');
+const { sendTicketEventLog } = require('../utils/ticketLogs');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -32,6 +33,7 @@ module.exports = {
         return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
       }
       await addNote(ticket.id, interaction.user.id, interaction.options.getString('text'));
+      void sendTicketEventLog(client, interaction.channel, ticket, 'note_added', interaction.user.id, { Nota: 'Se añadió una nota interna (contenido privado).' });
       return interaction.editReply(client.t('messages.noteAdded'));
     }
 

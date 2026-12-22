@@ -19,6 +19,9 @@ module.exports = {
       await withTicketActionLock(interaction.channelId, 'delete', async () => {
         const ticket = await getTicketByChannel(interaction.channelId);
         if (!ticket) throw new Error(client.t('messages.notATicket'));
+        if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+          throw new Error(client.t('messages.onlyStaff'));
+        }
         let transcriptUrl = null;
         let transcriptFile = null;
         if (ticket.status === 'open') {

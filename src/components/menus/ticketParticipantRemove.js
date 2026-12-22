@@ -28,6 +28,22 @@ module.exports = {
     if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
     try {
+      // Re-read after channel resolution and revalidate the exact target before
+      // removing access; no lock or queue is used.
+      const fresh = await getTicketByChannel(interaction.channelId);
+      if (!fresh || fresh.status !== 'open') {
+        return interaction.editReply(client.t('messages.notATicket'));
+      }
+      if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) {
+        return interaction.editReply(client.t('messages.onlyStaff'));
+      }
+      if (userId === fresh.creator_id) {
+        return interaction.editReply('No puedes retirar el acceso al creador del ticket.');
+      }
+      if (userId === fresh.claimed_by) {
+        return interaction.editReply('Transfiere o libera el ticket antes de retirar al encargado.');
+      }
+
       // Match MSK's direct participant removal: remove the selected member
       // overwrite without routing through a shared action queue.
       await channel.permissionOverwrites.delete(userId);

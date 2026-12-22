@@ -1120,8 +1120,6 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
               client.logger.warn(`[performClose] Could not send rating DM (${ticket.creator_id}): ${err.message}`);
             }
           }
-          // If DM delivery is disabled or unavailable, keep the creator's closed
-          // ticket visible as read-only so the one rating request remains reachable.
           if (!ratingSentByDm) {
             await channel.permissionOverwrites.edit(ticket.creator_id, {
               ViewChannel: true, ReadMessageHistory: true, SendMessages: false,

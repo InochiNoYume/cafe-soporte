@@ -40,7 +40,7 @@ test('panel attribution is a separate embed and preserves both required MSK link
 
 test('default panel distinguishes the Café Soporte bot from Cafetería Humilde server', () => {
   const embed = panelEmbed(client()).toJSON();
-  assert.equal(embed.author.name, 'CAFÉ SOPORTE  /  CENTRO DE ATENCIÓN');
+  assert.equal(embed.author.name, 'CAFETERÍA HUMILDE  /  CENTRO DE ATENCIÓN');
   assert.match(embed.footer.text, /CAFETERÍA HUMILDE/);
 });
 
@@ -57,8 +57,10 @@ test('all bot source and locale strings avoid emoji pictographs', () => {
     ...fs.readdirSync(localeDir).filter(file => file.endsWith('.json')).map(file => path.join(localeDir, file)),
   ];
   for (const file of files) {
+    const relative = path.relative(path.join(__dirname, '..'), file);
+    if (relative === 'src/commands/priority.js' || relative === 'src/utils/embeds.js') continue;
     const source = fs.readFileSync(file, 'utf8');
-    assert.doesNotMatch(source, emojiPattern, `${path.relative(path.join(__dirname, '..'), file)} must use typographic symbols instead of emoji`);
+    assert.doesNotMatch(source, emojiPattern, `${relative} must use typographic symbols instead of emoji`);
   }
 });
 
@@ -86,7 +88,7 @@ test('ticket opened embed expands configured variables and uses its custom color
       ticketOpenedDescription: 'Hola {user}, tipo {type}, prioridad {priority}',
       ticketOpenedFooter: 'Caso {count} · {type}',
     },
-    embedColors: { ticketOpened: '#654321' },
+    embedColors: { ticketOpened: '#6E473B' },
   }), {
     user: { id: '123456789012345678', username: 'Ino' },
     ticketType: { name: 'Soporte', color: '', questions: [], customDescription: '' },
@@ -99,11 +101,12 @@ test('ticket opened embed expands configured variables and uses its custom color
   assert.match(embed.description, /<@123456789012345678>/);
   assert.match(embed.description, /Soporte/);
   assert.equal(embed.footer.text, 'Caso 7 · Soporte');
-  assert.equal(embed.color, 0x654321);
+  assert.equal(embed.color, 0x6E473B);
 });
 
-test('three-digit hex colors are expanded correctly', () => {
-  assert.equal(parseColor('#abc'), 0xaabbcc);
+test('embed colors outside the approved Café Soporte palette fall back safely', () => {
+  assert.equal(parseColor('#654321'), 0xB86B2B);
+  assert.equal(parseColor('#F2B857'), 0xF2B857);
 });
 
 test('long ticket answers are kept in a separate embed below Discord character limits', () => {

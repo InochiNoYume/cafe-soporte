@@ -410,7 +410,7 @@ async function getUserStats(userId, guildId) {
     "SELECT COUNT(*) AS c FROM tickets WHERE closed_by = ? AND guild_id = ?", [userId, guildId])).c);
   const staffRating = await activeDriver.get(
     `SELECT AVG(r.rating) AS avg, COUNT(*) AS count FROM ratings r
-     JOIN tickets t ON r.ticket_id = t.id WHERE t.closed_by = ? AND t.guild_id = ?`, [userId, guildId]);
+     JOIN tickets t ON r.ticket_id = t.id WHERE COALESCE(r.staff_id, t.claimed_by, t.closed_by) = ? AND t.guild_id = ?`, [userId, guildId]);
   const claimed = num((await activeDriver.get(
     "SELECT COUNT(*) AS c FROM tickets WHERE claimed_by = ? AND guild_id = ?", [userId, guildId])).c);
   const weekStart = getChileWeekStart(Date.now());
@@ -499,13 +499,13 @@ async function getNotes(ticketId) {
 
 // ─── Ratings ─────────────────────────────────────────────────────────────────
 
-async function addRating(ticketId, userId, rating, comment) {
-  const params = [ticketId, userId, rating, comment ?? null, Date.now()];
+async function addRating(ticketId, userId, rating, comment, staffId = null) {
+  const params = [ticketId, userId, rating, comment ?? null, staffId, Date.now()];
   // A ticket can be rated exactly once. Let the unique database constraint
   // arbitrate concurrent submissions atomically; never overwrite the first vote.
   return activeDriver.run(
-    `INSERT INTO ratings (ticket_id, user_id, rating, comment, created_at)
-     VALUES (?, ?, ?, ?, ?)`, params);
+    `INSERT INTO ratings (ticket_id, user_id, rating, comment, staff_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`, params);
 }
 
 async function getRating(ticketId) {

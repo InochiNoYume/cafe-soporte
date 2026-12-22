@@ -109,7 +109,7 @@ test('without a key the transcript is attached to the log channel, with no warni
 
   assert.equal(sent.log.length, 2);
   assert.equal(sent.log[0].files, undefined);
-  assert.equal(sent.log[1].files?.[0]?.name, 'transcript-2.html');
+  assert.equal(sent.log[1].files?.[0]?.name, `transcript-${sent.closedTicket.id}.html`);
 });
 
 test('dmUser: false sends no DM at all', async () => {

@@ -377,12 +377,12 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
 
     const fields = buildTicketSummaryFields(oldEmbed?.fields ?? oldEmbed?.data?.fields ?? [], claimedBy, client, displayTicket, channel);
     const oldEmbedData = typeof oldEmbed?.toJSON === 'function' ? oldEmbed.toJSON() : (oldEmbed?.data ?? oldEmbed);
-    const newEmbed   = EmbedBuilder.from(oldEmbedData).setDescription(newDescription).setFields(fields);
+    const newEmbed   = { ...oldEmbedData, description: newDescription, fields };
     const newButtons = buildTicketButtons(client, currentlyClaimed, displayTicket);
 
-    const preservedEmbeds = openingMsg.embeds.slice(1).map(embed => EmbedBuilder.from(
+    const preservedEmbeds = openingMsg.embeds.slice(1).map(embed =>
       typeof embed?.toJSON === 'function' ? embed.toJSON() : (embed?.data ?? embed)
-    ));
+    );
     await openingMsg.edit({ embeds: [newEmbed, ...preservedEmbeds], components: [newButtons] });
   } catch (err) {
     client?.logger?.warn(`[refreshTicketMessage] ${err.message}`);

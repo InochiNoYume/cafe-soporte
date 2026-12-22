@@ -69,8 +69,8 @@
   "embedColors": {
     "panel": "#B86B2B",
     "ticketOpened": "#B86B2B",
-    "ticketClosed": "#6E473B",
-    "ticketReopened": "#B86B2B",
+    "ticketClosed": "#3B2216",
+    "ticketReopened": "#E89B42",
     "ticketLog": "#E89B42",
     "ratingRequest": "#F2B857",
     "ratingReceived": "#E09A48",

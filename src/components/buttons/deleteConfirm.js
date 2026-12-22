@@ -7,7 +7,6 @@ const {
   withTicketPermissionTransition,
 } = require('../../utils/ticketActions');
 const { ticketLogEmbed } = require('../../utils/embeds');
-const { sendTicketEventLog } = require('../../utils/ticketLogs');
 
 module.exports = {
   customId: 'tb_deleteConfirm',
@@ -52,7 +51,6 @@ module.exports = {
           transcriptFile = buildTranscriptFile(client, fresh, fresh.transcript);
         }
 
-        void sendTicketEventLog(client, channel, fresh, 'deleted', interaction.user.id);
         await channel.delete(client.t('messages.deleteReason', { user: interaction.user.tag }));
       });
 

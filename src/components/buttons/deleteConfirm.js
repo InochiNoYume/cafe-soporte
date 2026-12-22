@@ -47,7 +47,7 @@ module.exports = {
           transcriptUrl = captured?.transcriptUrl ?? null;
           transcriptFile = captured?.transcriptFile ?? null;
           transcriptBackground = captured?.background ?? null;
-        } else if (fresh.transcript && /^\\s*</.test(fresh.transcript)) {
+        } else if (fresh.transcript && /^\s*</.test(fresh.transcript)) {
           transcriptFile = buildTranscriptFile(client, fresh, fresh.transcript);
         }
 

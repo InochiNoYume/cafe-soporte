@@ -156,11 +156,11 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
 
   const embed = new EmbedBuilder()
     .setAuthor({ name: 'CAFETERÍA HUMILDE  /  REGISTRO DE SOLICITUD' })
-    .setTitle(configuredText(client, 'ticketOpenedTitle', client.t('embeds.ticketOpened.title'), { count, type: ticketType.name }))
+    .setTitle('Café Soporte · Ticket de soporte')
     .setDescription(description)
     .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
     .setTimestamp()
-    .setFooter({ text: configuredText(client, 'ticketOpenedFooter', `SOLICITUD #${count}  ·  ${ticketType.name}`, { count, type: ticketType.name }) });
+    .setFooter({ text: `SOLICITUD #${count}` });
 
   if (typeof user.displayAvatarURL === 'function') {
     embed.setThumbnail(user.displayAvatarURL({ extension: 'png', size: 128 }));
@@ -170,6 +170,7 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   embed.addFields(
     { name: 'SOLICITANTE', value: `<@${user.id}>`, inline: true },
     { name: 'RESPONSABLE', value: 'Sin asignar', inline: true },
+    { name: 'TIPO', value: String(ticketType.name || ticketType.codeName || 'Solicitud').slice(0, 1024), inline: true },
     { name: 'ESTADO', value: 'ABIERTO', inline: true },
     { name: 'PRIORIDAD', value: priorityLabel, inline: true },
   );

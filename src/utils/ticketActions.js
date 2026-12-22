@@ -2273,23 +2273,26 @@ async function performClaim(client, channel, ticket, staffId, mainMessage = null
     }
   }
 
+  // Match MSK's action sequence: persist first, then await the main summary
+  // update and category move. Only the channel topic is detached because it
+  // must not hold the interaction open.
   await db.claimTicket(fresh.channel_id, staffId);
   const updated = { ...fresh, claimed_by: staffId };
 
   if (channel) {
-    scheduleTicketPresentation(client, channel.id, 'Claim', [
-      () => updateChannelTopic(channel, updated, { claimedBy: staffId }, client),
-      () => refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage, true),
-      async () => {
-        const categoryId = client.config.claimOption?.categoryWhenClaimed;
-        if (categoryId) await channel.setParent(categoryId, { lockPermissions: false });
-      },
-    ]);
+    void updateChannelTopic(channel, updated, { claimedBy: staffId }, client);
+    await refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage, true);
+    const categoryId = client.config.claimOption?.categoryWhenClaimed;
+    if (categoryId) {
+      await channel.setParent(categoryId, { lockPermissions: false }).catch(error => {
+        client.logger?.warn?.(`[Claim] Could not move ticket to claimed category: ${error.message}`);
+      });
+    }
   }
   return updated;
 }
 
-/** Release a claimed ticket using the same state-first MSK flow. */
+/** Release a claimed ticket using the same awaited presentation flow as MSK. */
 async function performUnclaim(client, channel, ticket, actorId = null, mainMessage = null) {
   const fresh = await db.getTicketByChannel(ticket.channel_id);
   if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
@@ -2306,10 +2309,8 @@ async function performUnclaim(client, channel, ticket, actorId = null, mainMessa
   const updated = { ...fresh, claimed_by: null };
 
   if (channel) {
-    scheduleTicketPresentation(client, channel.id, 'Unclaim', [
-      () => updateChannelTopic(channel, updated, { claimedBy: null }, client),
-      () => refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage, true),
-    ]);
+    void updateChannelTopic(channel, updated, { claimedBy: null }, client);
+    await refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage, true);
   }
   return updated;
 }

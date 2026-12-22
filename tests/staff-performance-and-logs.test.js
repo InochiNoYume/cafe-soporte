@@ -18,6 +18,7 @@ test('ticket activity log labels cover the staff and lifecycle actions', () => {
     'opened', 'claimed', 'unclaimed', 'transferred', 'priority',
     'locked', 'unlocked', 'moved', 'participant_added',
     'participant_removed', 'reopened', 'note_added', 'rated', 'deleted',
+    'renamed', 'auto_close_paused', 'auto_close_resumed',
   ]) {
     assert.equal(typeof EVENT_LABELS[action], 'string', `missing log label for ${action}`);
   }

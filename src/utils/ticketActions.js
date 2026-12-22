@@ -75,8 +75,8 @@ function buildTicketMessageComponents(client, ticket, actionRow) {
 const ACTION_EMOJI = {
   claim: [0x2795], unclaim: [0x2796], transfer: [0x1F500], move: [0x1F500],
   lock: [0x1F512], unlock: [0x1F513],
-  'priority:low': [0x2B07, 0xFE0F], 'priority:medium': [0x2796],
-  'priority:high': [0x2B06, 0xFE0F], 'priority:urgent': [0x2757],
+  'priority:low': [0x1F7E2], 'priority:medium': [0x1F7E1],
+  'priority:high': [0x1F7E0], 'priority:urgent': [0x1F534],
   note: [0x1F4DD], 'participant:add': [0x2795], 'participant:remove': [0x2796],
   close: [0x1F6AA], reopen: [0x1F501], delete: [0x1F5D1, 0xFE0F],
 };

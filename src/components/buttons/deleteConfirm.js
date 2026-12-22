@@ -41,6 +41,8 @@ module.exports = {
         // must never prevent the actual channel deletion.
         await interaction.channel.delete(client.t('messages.deleteReason', { user: interaction.user.tag }));
         client.logger.info(`[Delete] Channel ${interaction.channelId} deleted by ${interaction.user.tag}`);
+        // Confirm the destructive action immediately; audit delivery is best-effort.
+        await interaction.editReply('El ticket se eliminó correctamente.').catch(() => null);
 
         if (client.config.logs && client.config.logsChannelId) {
           const logChannel = await interaction.guild.channels.fetch(client.config.logsChannelId).catch(error => {

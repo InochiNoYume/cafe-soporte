@@ -1,6 +1,7 @@
 const { ActionRowBuilder, UserSelectMenuBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const { getTicketByChannel } = require('../../database');
 const { performPriorityChange, performLockChange } = require('../../utils/ticketActions');
+const { parseColor } = require('../../utils/embeds');
 
 module.exports = {
   customId: 'tb_ticketActions',
@@ -67,7 +68,7 @@ module.exports = {
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
       try {
         const updated = await performPriorityChange(client, channel, ticket, priority, interaction.member);
-        return interaction.editReply(`Prioridad actualizada: ${client.t(`priorities.${updated.priority}`)}.`);
+        return interaction.editReply(client.t('messages.priorityChanged', { priority: client.t(`priorities.${updated.priority}`) }));
       } catch (error) {
         client.logger.error(`[TicketPriority] ${error.stack ?? error.message}`);
         return interaction.editReply(`No se pudo cambiar la prioridad: ${error.message}`);
@@ -80,9 +81,14 @@ module.exports = {
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
       try {
         await performLockChange(client, channel, ticket, shouldLock, interaction.member);
-        return interaction.editReply(
-          shouldLock ? 'La conversación quedó bloqueada.' : 'La conversación quedó desbloqueada.'
-        );
+        return interaction.editReply({
+          embeds: [{
+            description: shouldLock
+              ? client.t('embeds.locked.description', { user: `<@${interaction.user.id}>` })
+              : client.t('embeds.unlocked.description', { user: `<@${interaction.user.id}>` }),
+            color: parseColor(client.config.embedColors?.[shouldLock ? 'ticketClosed' : 'ticketReopened'] ?? '#B86B2B'),
+          }],
+        });
       } catch (error) {
         client.logger.error(`[TicketLock] ${error.stack ?? error.message}`);
         return interaction.editReply(

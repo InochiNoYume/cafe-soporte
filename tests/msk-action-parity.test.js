@@ -147,7 +147,7 @@ test('transfer removes the former assignee access and grants the new assignee ac
   assert.equal(assignedTo, 'new-staff');
   assert.equal(channel.permissionOverwrites.cache.has('old-staff'), false);
   assert.equal(channel.permissionOverwrites.cache.get('new-staff')?.allow.toArray().includes('ViewChannel'), true);
-  const staffRoleUpdate = calls.find(([kind, id]) => kind === 'edit' && id === 'staff-role');
+  const staffRoleUpdate = calls.findLast(([kind, id]) => kind === 'edit' && id === 'staff-role');
   assert.equal(staffRoleUpdate?.[2]?.ViewChannel, false);
 });
 

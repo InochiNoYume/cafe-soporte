@@ -67,12 +67,12 @@ function buildTicketSummaryFields(existingFields, claimedBy, client, ticket = nu
   const claimField = `◇ ${claimedByLabel(client)}`;
   const legacyLocalizedClaim = `${LEGACY_CLAIM_SYMBOL} ${claimedByLabel(client)}`;
   const replaceable = new Set([
-    'RESPONSABLE', 'Responsable', 'ENCARGADO', 'Encargado', 'ASSIGNEE',
-    'Tipo', 'TIPO', 'PRIORIDAD', 'Prioridad', 'BLOQUEO', 'ACCESO',
-    'PARTICIPANTES',
+    'responsable', 'encargado', 'assignee', 'tipo', 'type',
+    'prioridad', 'priority', 'estado', 'status', 'bloqueo',
+    'lock', 'acceso', 'participantes',
   ]);
   const fields = (existingFields ?? []).filter(field =>
-    !replaceable.has(field.name) &&
+    !replaceable.has(normalizeFieldName(field)) &&
     field.name !== claimField &&
     field.name !== LEGACY_CLAIM_FIELD &&
     field.name !== legacyLocalizedClaim
@@ -82,6 +82,9 @@ function buildTicketSummaryFields(existingFields, claimedBy, client, ticket = nu
     value: claimedBy ? `<@${claimedBy}>` : 'Sin asignar',
     inline: true,
   });
+  if (ticket?.status === 'open') {
+    fields.push({ name: 'ESTADO', value: 'ABIERTO', inline: true });
+  }
 
   if (ticket?.type) {
     const type = client.config.ticketTypes?.find(item => item.codeName === ticket.type);

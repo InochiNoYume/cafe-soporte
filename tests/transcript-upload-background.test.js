@@ -15,6 +15,7 @@ require.cache[transcriptPath] = {
   loaded: true,
   exports: {
     fetchAllMessages: async () => [],
+    fetchAllMessages: async () => [],
     generateTranscript: async (_channel, _ticket, _guild, _design, attachmentUrls) =>
       attachmentUrls ? '<html>hosted transcript</html>' : '<html>fallback transcript</html>',
   },
@@ -85,9 +86,12 @@ test('closing a ticket does not wait for the hosted transcript upload', async t 
   );
 
   assert.equal(closed.status, 'closed');
+  for (let i = 0; i < 5 && !uploadStarted; i++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
   assert.equal(uploadStarted, true, 'the upload should have started in the background');
   assert.equal(logPayloads.length, 1);
-  assert.equal(logPayloads[0].files?.[0]?.name, `transcript-${ticket.id}.html`);
+  assert.equal(logPayloads[0].files, undefined);
 
   // Resolve the detached upload so the test leaves no pending network promise.
   releaseUpload({
@@ -95,5 +99,9 @@ test('closing a ticket does not wait for the hosted transcript upload', async t 
     status: 200,
     json: async () => ({ url: 'https://msk.example.test/transcript/test', tier: 'test' }),
   });
-  await new Promise(resolve => setImmediate(resolve));
+  for (let i = 0; i < 5 && logPayloads.length < 2; i++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(logPayloads.length, 2);
+  assert.equal(logPayloads[1].files?.[0]?.name, `transcript-${ticket.id}.html`);
 });

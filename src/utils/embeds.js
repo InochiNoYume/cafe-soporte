@@ -51,7 +51,7 @@ function panelEmbed(client) {
     'CAFETERÍA HUMILDE  •  Atención privada de Café Soporte'
   );
   const embed = new EmbedBuilder()
-    .setAuthor({ name: 'CAFÉ SOPORTE  /  CENTRO DE ATENCIÓN' })
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  CENTRO DE ATENCIÓN' })
     .setTitle(configuredText(client, 'panelTitle', '¿En qué podemos ayudarte?'))
     .setDescription(`${description}\n\nSelecciona una opción en el menú inferior para iniciar tu solicitud.`)
     .setColor(configuredColor(client, 'panel', client.config.mainColor))

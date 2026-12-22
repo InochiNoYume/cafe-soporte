@@ -848,10 +848,8 @@ async function waitForPendingCloses(timeoutMs) {
   return pendingCloseOperations.size === 0;
 }
 
-async function performClose(client, channel, ticket, closer, reason) {
-  const operation = withTicketActionLock(ticket?.channel_id ?? channel?.id, 'close', () =>
-    performCloseUnlocked(client, channel, ticket, closer, reason)
-  );
+async function performClose(client, channel, ticket, closer, reason, knownOpeningMessage = null) {
+  const operation = performCloseUnlocked(client, channel, ticket, closer, reason, knownOpeningMessage);
   pendingCloseOperations.add(operation);
   try {
     return await operation;
@@ -860,7 +858,7 @@ async function performClose(client, channel, ticket, closer, reason) {
   }
 }
 
-async function performCloseUnlocked(client, channel, ticket, closer, reason) {
+async function performCloseUnlocked(client, channel, ticket, closer, reason, knownOpeningMessage = null) {
   const channelId = ticket?.channel_id ?? channel?.id ?? null;
 
   if (channelId) {
@@ -875,19 +873,19 @@ async function performCloseUnlocked(client, channel, ticket, closer, reason) {
       ? await db.getTicketById(ticket.id)
       : await db.getTicketByChannel(channelId);
     if (!fresh || fresh.status !== 'open') return null;
-    return await performCloseInner(client, channel, fresh, closer, reason);
+    return await performCloseInner(client, channel, fresh, closer, reason, knownOpeningMessage);
   } finally {
     if (channelId) closingChannels.delete(channelId);
   }
 }
 
-async function performCloseInner(client, channel, ticket, closer, reason) {
+async function performCloseInner(client, channel, ticket, closer, reason, knownOpeningMessage = null) {
   const cfg = client.config.closeOption ?? {};
 
   // 1. Keep the main ticket summary and its state menu; disable auxiliary controls.
   let mainTicketMessage = null;
   try {
-    mainTicketMessage = await findTicketMainMessage(channel, client);
+    mainTicketMessage = knownOpeningMessage ?? await findTicketMainMessage(channel, client);
     // Auxiliary controls are cosmetic. Do not hold ticket closure while
     // scanning channel history; disable them in the background.
     void findTicketAuxiliaryMessages(channel, client, mainTicketMessage?.id)
@@ -1285,9 +1283,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
 // ─── Move ─────────────────────────────────────────────────────────────────────
 
 async function performMove(client, channel, ticket, newType, movedBy) {
-  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'move', () =>
-    performMoveUnlocked(client, channel, ticket, newType, movedBy)
-  );
+  return performMoveUnlocked(client, channel, ticket, newType, movedBy);
 }
 
 async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
@@ -1318,7 +1314,8 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
   // current assignee. Otherwise that person could retain channel access while
   // losing the bot's type-aware staff authorization.
   if (fresh.claimed_by) {
-    const assignee = await channel.guild.members.fetch(fresh.claimed_by).catch(() => null);
+    const assignee = channel.guild.members.cache?.get(fresh.claimed_by)
+      ?? await channel.guild.members.fetch(fresh.claimed_by).catch(() => null);
     if (!assignee || !client.isStaff(assignee, newType)) {
       throw new Error('El encargado actual no pertenece al equipo del tipo de destino. Transfiere o libera el ticket antes de moverlo.');
     }
@@ -1341,10 +1338,12 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
   const staffMembersById = new Map(staffMemberRecords.map(record => [record.id, record.member]));
 
   const supervisorRoleIds = [...(client.supervisorRoleIds ?? [])].filter(id => channel.guild.roles.cache.has(id));
-  const [supervisorMemberIds, privilegedMemberIds] = await Promise.all([
-    getSupervisorMemberIds(client, channel),
-    getPrivilegedMemberIds(client, channel.guild, [fresh.creator_id]),
-  ]);
+  // Reuse the member records already fetched above; do not repeat Discord
+  // member lookups for the same explicit overwrites during a type change.
+  const supervisorMemberIds = staffMemberRecords
+    .filter(({ member }) => member && client.isSupervisor?.(member))
+    .map(({ id }) => id);
+  const privilegedMemberIds = await getPrivilegedMemberIds(client, channel.guild, [fresh.creator_id]);
   const touched = [...new Set([
     ...oldStaffRoles, ...newStaffRoles, ...oldDenied, ...newDenied,
     ...supervisorRoleIds, ...supervisorMemberIds, ...privilegedMemberIds,

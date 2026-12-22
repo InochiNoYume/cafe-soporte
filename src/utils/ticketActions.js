@@ -1681,85 +1681,65 @@ async function transcriptAttachments(channel, client, messages = null) {
 async function captureFinalTranscript(client, channel, ticket, deleter) {
   const cfg = client.config.closeOption ?? {};
   if (!cfg.createTranscript) {
-    // No transcript wanted, but the row must still be closed: an "open" row for a
-    // deleted channel counts against the creator's maxTicketOpened forever.
     await db.closeTicket(channel.id, deleter?.id ?? client.user.id, ticket.close_reason ?? null, null);
-    return { transcriptUrl: null, transcriptFile: null };
+    return { transcriptUrl: null, transcriptFile: null, background: null };
   }
 
-  // Treat the delete as the close moment (the ticket is still open here), so the
-  // transcript header shows the closer/time.
-  ticket.closed_at    = ticket.closed_at    ?? Date.now();
-  ticket.closed_by    = ticket.closed_by    ?? deleter?.id ?? null;
-  ticket.close_reason = ticket.close_reason ?? null;
-
-  let transcriptHtml = null;
-  let transcriptUrl  = null;
-  let transcriptFile = null;
-  let transcriptFallbackHtml = null;
-  let transcriptMessages = null;
-  const transcriptSharedData = {};
-  let attachmentsForUpload = [];
-  let fallbackAttachmentUrls = new Map();
+  // The history snapshot must be collected before deletion. HTML rendering,
+  // attachment processing and external hosting are detached from the action.
+  let messages;
   try {
+    messages = await fetchAllMessages(channel);
+  } catch (error) {
+    client.logger.error('[Delete] Could not snapshot final transcript history:', error);
+    messages = [];
+  }
+
+  ticket.closed_at = ticket.closed_at ?? Date.now();
+  ticket.closed_by = ticket.closed_by ?? deleter?.id ?? null;
+  ticket.close_reason = ticket.close_reason ?? null;
+  await db.closeTicket(channel.id, deleter?.id ?? client.user.id, ticket.close_reason, null);
+
+  const background = (async () => {
     try {
-      transcriptMessages = await fetchAllMessages(channel);
-    } catch (error) {
-      client.logger.error('[Delete] Could not fetch final transcript history:', error);
-    }
-    const transcriptData = await transcriptAttachments(channel, client, transcriptMessages);
-    attachmentsForUpload = transcriptData.attachments;
-    fallbackAttachmentUrls = transcriptData.fallbackAttachmentUrls;
-    transcriptHtml = await generateTranscript(
-      channel, ticket, channel.guild.name,
-      client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang,
-      client.config.mainColor, transcriptMessages, transcriptSharedData,
-    );
-    transcriptFallbackHtml = isMskConfigured()
-      ? await generateTranscript(
-          channel, ticket, channel.guild.name, client.config.transcriptDesign,
-          fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
-          transcriptMessages, transcriptSharedData,
-        )
-      : transcriptHtml;
-  } catch (err) {
-    client.logger.error('[Delete] Final transcript generation error:', err);
-  }
+      if (!messages.length) return { transcriptUrl: null, transcriptFile: null };
+      const transcriptData = await transcriptAttachments(channel, client, messages);
+      const transcriptHtml = await generateTranscript(
+        channel, ticket, channel.guild.name,
+        client.config.transcriptDesign, transcriptData.attachmentUrls,
+        client.config.transcriptLang, client.config.mainColor, messages, {},
+      );
+      if (!transcriptHtml) return { transcriptUrl: null, transcriptFile: null };
 
-  // Record the close before attempting the external upload.
-  await db.closeTicket(channel.id, deleter?.id ?? client.user.id, ticket.close_reason, transcriptFallbackHtml ?? transcriptHtml);
+      const fallbackHtml = isMskConfigured()
+        ? await generateTranscript(
+            channel, ticket, channel.guild.name, client.config.transcriptDesign,
+            transcriptData.fallbackAttachmentUrls, client.config.transcriptLang,
+            client.config.mainColor, messages, {},
+          )
+        : transcriptHtml;
+      const storedHtml = fallbackHtml || transcriptHtml;
+      await db.setTicketTranscript(channel.id, storedHtml);
 
-  // Deletion must not wait for the optional hosted-transcript service either.
-  // Preserve the local HTML fallback in the deletion log while upload runs in
-  // the background; a slow MSK response cannot hold the delete interaction.
-  if (transcriptHtml) {
-    if (isMskConfigured()) {
-      if (!transcriptFallbackHtml) {
-        transcriptFallbackHtml = await generateTranscript(
-          channel, ticket, channel.guild.name, client.config.transcriptDesign,
-          fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
-          transcriptMessages, transcriptSharedData,
-        ).catch(err => {
-          client.logger.error('[Delete] Could not build standalone transcript fallback:', err);
-          return transcriptHtml;
+      let transcriptUrl = null;
+      if (isMskConfigured()) {
+        const uploaded = await uploadTranscript({
+          ticketId: ticket.id, transcriptHtml, attachments: transcriptData.attachments,
         });
-        await db.setTicketTranscript(channel.id, transcriptFallbackHtml).catch(err =>
-          client.logger.error('[Delete] Could not persist standalone transcript fallback:', err)
-        );
+        if (uploaded.success) transcriptUrl = uploaded.url;
+        else client.logger.warn(`[Delete] Background transcript upload failed: ${uploaded.error}`);
       }
-      void uploadTranscript({ ticketId: ticket.id, transcriptHtml, attachments: attachmentsForUpload })
-        .then(result => {
-          if (result.success) client.logger.info(`[Delete] Final transcript uploaded: ${result.url}`);
-          else client.logger.error(`[Delete] Final transcript upload failed: ${result.error}`);
-        })
-        .catch(err => client.logger.error('[Delete] Final transcript upload threw:', err));
+      return {
+        transcriptUrl,
+        transcriptFile: buildTranscriptFile(client, ticket, storedHtml),
+      };
+    } catch (error) {
+      client.logger.error('[Delete] Background transcript generation failed:', error);
+      return { transcriptUrl: null, transcriptFile: null };
     }
-    transcriptFile = buildTranscriptFile(client, ticket, transcriptFallbackHtml ?? transcriptHtml);
-  }
+  })();
 
-  // Return the file as well as the hosted URL: without this, deletion logs
-  // silently discarded the generated HTML fallback when MSK hosting was off.
-  return { transcriptUrl, transcriptFile };
+  return { transcriptUrl: null, transcriptFile: null, background };
 }
 
 // Discord API error code for a channel that no longer exists.

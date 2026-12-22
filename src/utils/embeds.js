@@ -334,7 +334,8 @@ function userStatsEmbed(client, user, stats) {
 
   embed.addFields(
     { name: '\u200b',                  value: client.t('embeds.userStats.userSection'), inline: false },
-    { name: client.t('embeds.userStats.opened'),          value: String(stats.opened),          inline: true  },
+    { name: 'Tickets totales del servidor', value: String(stats.guildTotalTickets ?? 0), inline: true },
+    { name: client.t('embeds.userStats.opened'), value: String(stats.opened), inline: true },
     { name: client.t('embeds.userStats.openNow'),         value: String(stats.openNow),         inline: true  },
     { name: client.t('embeds.userStats.closedAsCreator'), value: String(stats.closedAsCreator), inline: true  },
     { name: client.t('embeds.userStats.favoriteType'),    value: stats.favoriteType ?? '—',     inline: true  },

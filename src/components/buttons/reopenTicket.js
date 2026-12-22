@@ -29,7 +29,8 @@ module.exports = {
 
     try {
       await performReopen(client, channel, ticket, interaction.user);
-      await interaction.message.edit({ components: [] }).catch(() => null);
+      // performReopen refreshes the persistent summary with the open-state menu.
+      // Clearing this same message here races that refresh and removes the new menu.
       return interaction.editReply('El ticket se reabrió correctamente.');
     } catch (error) {
       client.logger.error(`[ReopenButton] ${error.message}`);

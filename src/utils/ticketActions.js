@@ -2230,6 +2230,13 @@ async function performClaim(client, channel, ticket, staffId, mainMessage = null
   const fresh = await db.getTicketByChannel(ticket.channel_id);
   if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
   if (fresh.claimed_by) throw new Error('El ticket ya fue reclamado por otro miembro.');
+  if (channel) {
+    const member = channel.guild.members.cache?.get(staffId)
+      ?? await channel.guild.members.fetch(staffId).catch(() => null);
+    if (!member || !(await client.isStaffIn(member, channel.id, fresh))) {
+      throw new Error(client.t('messages.onlyStaff'));
+    }
+  }
 
   await db.claimTicket(fresh.channel_id, staffId);
   const updated = { ...fresh, claimed_by: staffId };
@@ -2252,6 +2259,13 @@ async function performUnclaim(client, channel, ticket, actorId = null, mainMessa
   const fresh = await db.getTicketByChannel(ticket.channel_id);
   if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
   if (!fresh.claimed_by) throw new Error('El ticket no está reclamado.');
+  if (channel && actorId) {
+    const member = channel.guild.members.cache?.get(actorId)
+      ?? await channel.guild.members.fetch(actorId).catch(() => null);
+    if (!member || !(await client.isStaffIn(member, channel.id, fresh))) {
+      throw new Error(client.t('messages.onlyStaff'));
+    }
+  }
 
   await db.unclaimTicket(fresh.channel_id);
   const updated = { ...fresh, claimed_by: null };

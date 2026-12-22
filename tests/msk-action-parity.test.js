@@ -160,7 +160,7 @@ test('lock helper restores permission snapshots when the database write fails', 
     performLockChange(makeClient(), channel, ticket, true, { id: 'actor' }),
     /database unavailable/
   );
-  assert.equal(calls.some(([kind, id, perms]) => kind === 'edit' && id === 'creator' && perms.SendMessages === true), true);
+  assert.equal(calls.some(([kind, id, perms]) => kind === 'edit' && id === 'creator' && Array.isArray(perms.allow) && perms.allow.includes('SendMessages')), true);
 });
 
 test.after(() => {

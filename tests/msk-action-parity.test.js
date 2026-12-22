@@ -63,8 +63,12 @@ function makeChannel() {
       cache,
       edit: async (id, permissions) => {
         calls.push(['edit', id, permissions]);
-        const allow = Object.entries(permissions).filter(([, value]) => value === true).map(([key]) => key);
-        const deny = Object.entries(permissions).filter(([, value]) => value === false).map(([key]) => key);
+        const allow = Array.isArray(permissions.allow)
+          ? [...permissions.allow]
+          : Object.entries(permissions).filter(([, value]) => value === true).map(([key]) => key);
+        const deny = Array.isArray(permissions.deny)
+          ? [...permissions.deny]
+          : Object.entries(permissions).filter(([, value]) => value === false).map(([key]) => key);
         cache.set(id, overwrite(id, cache.get(id)?.type ?? OverwriteType.Member, allow, deny));
       },
       delete: async id => {

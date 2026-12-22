@@ -1280,15 +1280,21 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
     }
   }
 
-  const staffMemberIds = [];
-  for (const overwrite of channel.permissionOverwrites.cache.values()) {
-    if (overwrite.type !== OverwriteType.Member || overwrite.id === client.user.id ||
-        overwrite.id === fresh.creator_id) continue;
-    const member = await channel.guild.members.fetch(overwrite.id).catch(() => null);
-    if (member && !client.isSupervisor?.(member) && !client.isAdminUser?.(member) && (client.isStaff(member, oldType) || client.isStaff(member, newType))) {
-      staffMemberIds.push(overwrite.id);
-    }
-  }
+  const staffMemberOverwrites = [...channel.permissionOverwrites.cache.values()].filter(overwrite =>
+    overwrite.type === OverwriteType.Member &&
+    overwrite.id !== client.user.id &&
+    overwrite.id !== fresh.creator_id
+  );
+  const staffMemberRecords = await Promise.all(staffMemberOverwrites.map(async overwrite => {
+    const member = channel.guild.members.cache?.get(overwrite.id)
+      ?? await channel.guild.members.fetch(overwrite.id).catch(() => null);
+    return { id: overwrite.id, member };
+  }));
+  const staffMemberIds = staffMemberRecords
+    .filter(({ member }) => member && !client.isSupervisor?.(member) &&
+      !client.isAdminUser?.(member) && (client.isStaff(member, oldType) || client.isStaff(member, newType)))
+    .map(({ id }) => id);
+  const staffMembersById = new Map(staffMemberRecords.map(record => [record.id, record.member]));
 
   const supervisorRoleIds = [...(client.supervisorRoleIds ?? [])].filter(id => channel.guild.roles.cache.has(id));
   const supervisorMemberIds = await getSupervisorMemberIds(client, channel);
@@ -1301,13 +1307,25 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
   const snapshots = touched.map(id => captureOverwrite(channel, id));
 
   try {
-    for (const roleId of oldStaffRoles.filter(id => !newStaffRoles.includes(id))) {
-      await channel.permissionOverwrites.delete(roleId);
-    }
+    // Build the final overwrite operation per Discord ID. The map preserves
+    // the previous sequential precedence while allowing unrelated REST edits
+    // to run concurrently.
+    const permissionOperations = new Map();
+    const setOperation = (id, operation) => permissionOperations.set(id, operation);
+    const fullAccess = {
+      ViewChannel: true,
+      SendMessages: true,
+      SendMessagesInThreads: true,
+      ReadMessageHistory: true,
+      AttachFiles: true,
+      EmbedLinks: true,
+    };
 
+    for (const roleId of oldStaffRoles.filter(id => !newStaffRoles.includes(id))) {
+      setOperation(roleId, () => channel.permissionOverwrites.delete(roleId));
+    }
     for (const roleId of newStaffRoles) {
-      if (!channel.guild.roles.cache.has(roleId)) continue;
-      await channel.permissionOverwrites.edit(roleId, fresh.claimed_by
+      setOperation(roleId, () => channel.permissionOverwrites.edit(roleId, fresh.claimed_by
         ? {
             ViewChannel: false,
             SendMessages: false,
@@ -1322,44 +1340,45 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
             CreatePublicThreads: false,
             CreatePrivateThreads: false,
             ReadMessageHistory: true,
-          });
+          }));
     }
-
     for (const roleId of oldDenied.filter(id => !newDenied.includes(id))) {
-      await channel.permissionOverwrites.delete(roleId);
+      setOperation(roleId, () => channel.permissionOverwrites.delete(roleId));
     }
     for (const roleId of newDenied) {
-      if (channel.guild.roles.cache.has(roleId)) {
-        await channel.permissionOverwrites.edit(roleId, { ViewChannel: false });
-      }
+      setOperation(roleId, () => channel.permissionOverwrites.edit(roleId, { ViewChannel: false }));
     }
 
     for (const memberId of staffMemberIds) {
       if (memberId === fresh.claimed_by) continue;
-      const member = await channel.guild.members.fetch(memberId).catch(() => null);
+      const member = staffMembersById.get(memberId);
       if (member && client.isStaff(member, newType)) {
-        await channel.permissionOverwrites.edit(memberId, fresh.claimed_by
+        setOperation(memberId, () => channel.permissionOverwrites.edit(memberId, fresh.claimed_by
           ? { ViewChannel: false, SendMessages: false, SendMessagesInThreads: false }
-          : { ViewChannel: true, SendMessages: false, SendMessagesInThreads: false });
-      } else if (channel.permissionOverwrites.cache.has(memberId)) {
-        await channel.permissionOverwrites.delete(memberId);
+          : { ViewChannel: true, SendMessages: false, SendMessagesInThreads: false }));
+      } else {
+        setOperation(memberId, () => channel.permissionOverwrites.cache.has(memberId)
+          ? channel.permissionOverwrites.delete(memberId)
+          : Promise.resolve());
       }
     }
 
     // Legacy claimed tickets may not yet have an explicit assignee overwrite.
     if (fresh.claimed_by) {
-      await channel.permissionOverwrites.edit(fresh.claimed_by, {
-        ViewChannel: true,
-        SendMessages: true,
-        SendMessagesInThreads: true,
-        ReadMessageHistory: true,
-        AttachFiles: true,
-        EmbedLinks: true,
-      });
+      setOperation(fresh.claimed_by, () => channel.permissionOverwrites.edit(fresh.claimed_by, fullAccess));
+    }
+    for (const roleId of supervisorRoleIds) {
+      setOperation(roleId, () => channel.permissionOverwrites.edit(roleId, fullAccess));
+    }
+    for (const memberId of new Set([...supervisorMemberIds, ...privilegedMemberIds])) {
+      setOperation(memberId, () => channel.permissionOverwrites.edit(memberId, fullAccess));
     }
 
-    await grantSupervisorRoleAccess(client, channel);
-    await grantPrivilegedMemberAccess(channel, [...supervisorMemberIds, ...privilegedMemberIds]);
+    const results = await Promise.allSettled(
+      [...permissionOperations.values()].map(operation => operation())
+    );
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
     await db.setType(channel.id, newType.codeName);
   } catch (error) {
     await restoreOverwrites(channel, snapshots);

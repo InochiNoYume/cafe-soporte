@@ -512,6 +512,38 @@ async function getRating(ticketId) {
   return activeDriver.get('SELECT * FROM ratings WHERE ticket_id = ?', [ticketId]);
 }
 
+// ─── Staff applications ────────────────────────────────────────────────────────
+async function saveStaffApplicationPanel(guildId, channelId, messageId, isOpen) {
+  const params = [guildId, channelId, messageId, isOpen ? 1 : 0, Date.now()];
+  if (activeDriver.family === 'mysql') {
+    return activeDriver.run(
+      `INSERT INTO staff_application_panels (guild_id, channel_id, message_id, is_open, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE channel_id = VALUES(channel_id), message_id = VALUES(message_id),
+         is_open = VALUES(is_open), updated_at = VALUES(updated_at)`, params);
+  }
+  return activeDriver.run(
+    `INSERT INTO staff_application_panels (guild_id, channel_id, message_id, is_open, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (guild_id) DO UPDATE SET channel_id = excluded.channel_id,
+       message_id = excluded.message_id, is_open = excluded.is_open, updated_at = excluded.updated_at`, params);
+}
+
+async function getStaffApplicationPanel(guildId) {
+  return activeDriver.get('SELECT * FROM staff_application_panels WHERE guild_id = ?', [guildId]);
+}
+
+async function createStaffApplication({ guildId, userId, experience, motivation, availability }) {
+  const pending = await activeDriver.get(
+    "SELECT id FROM staff_applications WHERE guild_id = ? AND user_id = ? AND status = 'pending' LIMIT 1",
+    [guildId, userId]);
+  if (pending) throw new Error('Ya tienes una postulación pendiente de revisión.');
+  return activeDriver.run(
+    `INSERT INTO staff_applications (guild_id, user_id, experience, motivation, availability, status, created_at)
+     VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+    [guildId, userId, experience, motivation, availability, Date.now()]);
+}
+
 // ─── Panel Message ────────────────────────────────────────────────────────────
 // Tracks where the ticket panel was sent (one per guild) so the bot can
 // auto-refresh that exact message on every boot — operators no longer have to
@@ -681,6 +713,7 @@ module.exports = {
   addNote, getNotes,
   addRating, getRating,
   savePanelMessage, getPanelMessage, deletePanelMessage,
+  saveStaffApplicationPanel, getStaffApplicationPanel, createStaffApplication,
   // Dashboard
   getTicketsByUser, listTickets, countTickets,
   getDashboardAccess, listDashboardAccess, upsertDashboardAccess, deleteDashboardAccess,

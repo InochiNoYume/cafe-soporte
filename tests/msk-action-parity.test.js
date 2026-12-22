@@ -132,6 +132,40 @@ test('transfer reuses the claim/unclaim permission transitions and updates the a
 });
 
 
+test('transfer removes the former assignee access and grants the new assignee access', async () => {
+  let assignedTo = null;
+  db.getTicketByChannel = async () => ({ ...ticket });
+  db.claimTicket = async (_channelId, staffId) => { assignedTo = staffId; };
+  const { channel, calls } = makeChannel();
+
+  await performTransfer(makeClient(), channel, ticket, 'new-staff', 'actor');
+
+  assert.equal(assignedTo, 'new-staff');
+  assert.equal(channel.permissionOverwrites.cache.has('old-staff'), false);
+  assert.equal(channel.permissionOverwrites.cache.get('new-staff')?.allow.toArray().includes('ViewChannel'), true);
+  const staffRoleUpdate = calls.find(([kind, id]) => kind === 'edit' && id === 'staff-role');
+  assert.equal(staffRoleUpdate?.[2]?.ViewChannel, false);
+});
+
+test('transfer restores the original permissions when the SQLite update fails', async () => {
+  db.getTicketByChannel = async () => ({ ...ticket });
+  db.claimTicket = async () => { throw new Error('database unavailable'); };
+  const { channel } = makeChannel();
+  const originalRole = channel.permissionOverwrites.cache.get('staff-role');
+  const originalOldStaff = channel.permissionOverwrites.cache.get('old-staff');
+
+  await assert.rejects(
+    performTransfer(makeClient(), channel, ticket, 'new-staff', 'actor'),
+    /database unavailable/
+  );
+
+  const restoredRole = channel.permissionOverwrites.cache.get('staff-role');
+  const restoredOldStaff = channel.permissionOverwrites.cache.get('old-staff');
+  assert.deepEqual(restoredRole.allow.toArray(), originalRole.allow.toArray());
+  assert.deepEqual(restoredOldStaff.allow.toArray(), originalOldStaff.allow.toArray());
+  assert.equal(channel.permissionOverwrites.cache.has('new-staff'), false);
+});
+
 test('priority helper commits the selected value through the shared action', async () => {
   let savedPriority = null;
   db.getTicketByChannel = async () => ({ ...ticket, priority: 'medium' });

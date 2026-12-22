@@ -354,10 +354,14 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
     const keyMatch     = descTemplate.match(/\*\*(.+?):\*\* \{priority\}/);
     const priorityKey  = keyMatch ? keyMatch[1] : 'Priority';
 
-    const newDescription = (oldEmbed?.description ?? '').replace(
-      new RegExp(`\\*\\*${priorityKey}:\\*\\* .+`),
-      `**${priorityKey}:** ${priorityLabel}`
-    );
+    // Type and priority live in structured fields; strip legacy copies
+    // from the description so older ticket embeds are normalized on refresh.
+    const newDescription = (oldEmbed?.description ?? '')
+      .split('\\n')
+      .filter(line => !/^\\s*\\*\\*(?:tipo|type|prioridad|priority):\\*\\*\\s*/i.test(line))
+      .join('\\n')
+      .replace(/\\n{3,}/g, '\\n\\n')
+      .trim();
 
     const fields = buildTicketSummaryFields(oldEmbed?.fields ?? [], claimedBy, client, displayTicket, channel);
     const newEmbed   = EmbedBuilder.from(oldEmbed).setDescription(newDescription).setFields(fields);

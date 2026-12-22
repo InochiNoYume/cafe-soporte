@@ -1228,7 +1228,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
 
   // 3. The ticket remains in the one shared ticket category.
 
-  scheduleTicketPresentation(client, channel.id, 'Reopen', [async () => {
+  // Reopen presentation is part of the action flow, matching MSK's awaited summary update.
       // Remove standalone banners left by older versions before rebuilding the main embed.
       await removeStandaloneTicketBanners(channel, client);
     
@@ -1277,7 +1277,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
       );
     
       client.logger.info(`[Reopen] Ticket #${updated.id} reopened by ${reopener.tag}`);
-  }]);
+
 }
 
 // ─── Move ─────────────────────────────────────────────────────────────────────
@@ -1431,7 +1431,7 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
   }
 
   const updated = { ...fresh, type: newType.codeName };
-  scheduleTicketPresentation(client, channel.id, 'Move', [async () => {
+  // Finish the channel rename, notice and summary refresh before reporting success.
       const oldTypeSlug = sanitizeName(oldType?.codeName || fresh.type);
       const newTypeSlug = sanitizeName(newType.codeName || newType.name);
       const renamedForType = channel.name.includes(oldTypeSlug)
@@ -1455,7 +1455,7 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
     
       await refreshTicketMessage(channel, !!updated.claimed_by, updated, { type: updated.type }, client);
       client.logger.info(`[Move] Ticket #${fresh.id} ${fresh.type} → ${newType.codeName} by ${movedBy.tag}`);
-  }]);
+
   return updated;
 }
 
@@ -2245,10 +2245,9 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
   }
 
   const updated = { ...fresh, claimed_by: newStaffId };
-  scheduleTicketPresentation(client, channel.id, 'Transfer', [
-    () => updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client),
-    () => refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client),
-  ]);
+  // Persisted transfer is followed by awaited summary refresh; the topic is secondary.
+  void updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client);
+  await refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client);
   return updated;
 }
 

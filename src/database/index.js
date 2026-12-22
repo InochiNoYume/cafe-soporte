@@ -413,14 +413,43 @@ async function getUserStats(userId, guildId) {
      JOIN tickets t ON r.ticket_id = t.id WHERE t.closed_by = ? AND t.guild_id = ?`, [userId, guildId]);
   const claimed = num((await activeDriver.get(
     "SELECT COUNT(*) AS c FROM tickets WHERE claimed_by = ? AND guild_id = ?", [userId, guildId])).c);
+  const weekStart = getChileWeekStart(Date.now());
+  const weeklyResolved = num((await activeDriver.get(
+    "SELECT COUNT(*) AS c FROM tickets WHERE closed_by = ? AND guild_id = ? AND status = 'closed' AND closed_at >= ?",
+    [userId, guildId, weekStart])).c);
+  const totalResolved = closedAsStaff;
+  const staffTotalRating = staffRating;
 
   return {
     opened, openNow, closedAsCreator,
     ratingsGiven: num(ratingsGiven.avg), ratingsGivenCount: num(ratingsGiven.count),
     favoriteType: favoriteType?.type ?? null,
-    closedAsStaff, staffRating: num(staffRating.avg), staffRatingCount: num(staffRating.count),
+    closedAsStaff, totalResolved, weeklyResolved,
+    staffRating: num(staffTotalRating.avg), staffRatingCount: num(staffTotalRating.count),
     claimed,
   };
+}
+
+
+// Monday 00:00 in America/Santiago, converted to epoch milliseconds.
+// The two-pass offset calculation handles Chile daylight-saving transitions.
+function getChileWeekStart(now = Date.now()) {
+  const timeZone = 'America/Santiago';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(now)).reduce((out, part) => {
+    out[part.type] = part.value;
+    return out;
+  }, {});
+  const weekdays = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const daysSinceMonday = (weekdays[parts.weekday] + 6) % 7;
+  const localMidnightUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) - daysSinceMonday);
+  const localNowAsUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+    Number(parts.hour), Number(parts.minute), Number(parts.second));
+  const offset = localNowAsUtc - Math.floor(now / 1000) * 1000;
+  return localMidnightUtc - offset;
 }
 
 // ─── Blacklist ────────────────────────────────────────────────────────────────

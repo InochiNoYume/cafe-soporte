@@ -1,6 +1,6 @@
 const { MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../../database');
-const { addTicketParticipant, refreshTicketMessage, scheduleTicketPresentation } = require('../../utils/ticketActions');
+const { addTicketParticipant } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_participantAdd',
@@ -33,9 +33,6 @@ module.exports = {
 
     try {
       const fresh = await addTicketParticipant(client, channel, ticket, userId, interaction.member);
-      scheduleTicketPresentation(client, channel.id, 'Participant', [
-        () => refreshTicketMessage(channel, !!fresh.claimed_by, fresh, {}, client),
-      ]);
       return interaction.editReply(`Se añadió a <@${userId}> al ticket.`);
     } catch (error) {
       client.logger.error('[TicketParticipants/Add] ', error);

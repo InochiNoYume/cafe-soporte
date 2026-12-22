@@ -349,9 +349,10 @@ function userStatsEmbed(client, user, stats) {
 
     embed.addFields(
       { name: '\u200b',                   value: client.t('embeds.userStats.staffSection'), inline: false },
-      { name: client.t('embeds.userStats.closedAsStaff'),     value: String(stats.closedAsStaff), inline: true  },
-      { name: client.t('embeds.userStats.claimed'),           value: String(stats.claimed),       inline: true  },
-      { name: client.t('embeds.userStats.avgRatingReceived'), value: avgStaffRating,              inline: true  },
+      { name: 'Tickets resueltos (total)', value: String(stats.totalResolved ?? stats.closedAsStaff), inline: true },
+      { name: 'Tickets resueltos esta semana', value: String(stats.weeklyResolved ?? 0), inline: true },
+      { name: 'Tickets reclamados', value: String(stats.claimed), inline: true },
+      { name: 'Valoración media recibida', value: avgStaffRating, inline: true },
     );
   }
 

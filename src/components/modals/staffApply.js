@@ -15,7 +15,7 @@ module.exports = {
       return interaction.editReply('Completa todos los campos antes de enviar la postulación.');
     }
     const reviewChannelId = client.config.staffApplication?.reviewChannelId;
-    const reviewChannel = /^\\d{17,20}$/.test(String(reviewChannelId ?? ''))
+    const reviewChannel = /^\d{17,20}$/.test(String(reviewChannelId ?? ''))
       ? await client.channels.fetch(reviewChannelId).catch(() => null)
       : null;
     if (!reviewChannel?.isTextBased?.() || !reviewChannel.send) {

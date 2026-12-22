@@ -390,11 +390,17 @@ async function getStats(guildId) {
      GROUP BY COALESCE(claimed_by, closed_by) ORDER BY count DESC LIMIT 3`, [guildId]);
   const topStaff = topStaffRows.map(s => ({ closed_by: s.staff_id, count: num(s.count) }));
   const weeklyRows = await activeDriver.all(
-    `SELECT COALESCE(claimed_by, closed_by) AS staff_id, COUNT(*) AS count FROM tickets
-     WHERE guild_id = ? AND status = 'closed' AND closed_at >= ?
-       AND COALESCE(claimed_by, closed_by) IS NOT NULL
-     GROUP BY COALESCE(claimed_by, closed_by) ORDER BY count DESC LIMIT 5`, [guildId, weekStart]);
-  const weeklyTopStaff = weeklyRows.map(s => ({ staff_id: s.staff_id, count: num(s.count) }));
+    `SELECT COALESCE(t.claimed_by, t.closed_by) AS staff_id,
+       COUNT(DISTINCT t.id) AS count, AVG(r.rating) AS avg_rating, COUNT(r.id) AS rating_count
+     FROM tickets t
+     LEFT JOIN ratings r ON r.ticket_id = t.id
+     WHERE t.guild_id = ? AND t.status = 'closed' AND t.closed_at >= ?
+       AND COALESCE(t.claimed_by, t.closed_by) IS NOT NULL
+     GROUP BY COALESCE(t.claimed_by, t.closed_by)
+     ORDER BY count DESC, avg_rating DESC LIMIT 5`, [guildId, weekStart]);
+  const weeklyTopStaff = weeklyRows.map(s => ({
+    staff_id: s.staff_id, count: num(s.count), avgRating: num(s.avg_rating), ratingCount: num(s.rating_count),
+  }));
 
   return { total, open, closed, slaBreaches, avgRating, avgDuration, topStaff, weeklyTopStaff };
 }

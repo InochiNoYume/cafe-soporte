@@ -16,9 +16,7 @@ module.exports = {
     if (!ticket) {
       return interaction.editReply(client.t('messages.notATicket'));
     }
-    if (ticket.status !== 'open') {
-      return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
-    }
+    // La validación de estado se realiza dentro de performClose, protegida contra carreras.
 
     const closeCfg = client.config.closeOption ?? {};
     if (closeCfg.whoCanCloseTicket === 'STAFFONLY' &&

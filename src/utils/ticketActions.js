@@ -848,6 +848,64 @@ async function waitForPendingCloses(timeoutMs) {
   return pendingCloseOperations.size === 0;
 }
 
+async function generateCloseTranscriptInBackground(client, channel, ticket, closer, reason) {
+  try {
+    const transcriptTicket = {
+      ...ticket,
+      closed_at: ticket.closed_at ?? Date.now(),
+      closed_by: ticket.closed_by ?? closer?.id ?? null,
+      close_reason: ticket.close_reason ?? reason ?? null,
+    };
+    const messages = await fetchAllMessages(channel);
+    const transcriptData = await transcriptAttachments(channel, client, messages);
+    const transcriptHtml = await generateTranscript(
+      channel, transcriptTicket, channel.guild.name,
+      client.config.transcriptDesign, transcriptData.attachmentUrls,
+      client.config.transcriptLang, client.config.mainColor, messages, {},
+    );
+    if (!transcriptHtml) return;
+
+    const fallbackHtml = isMskConfigured()
+      ? await generateTranscript(
+          channel, transcriptTicket, channel.guild.name,
+          client.config.transcriptDesign, transcriptData.fallbackAttachmentUrls,
+          client.config.transcriptLang, client.config.mainColor, messages, {},
+        )
+      : transcriptHtml;
+    const storedHtml = fallbackHtml || transcriptHtml;
+    await db.setTicketTranscript(channel.id, storedHtml);
+
+    let transcriptUrl = null;
+    if (isMskConfigured()) {
+      const uploaded = await uploadTranscript({
+        ticketId: ticket.id,
+        transcriptHtml,
+        attachments: transcriptData.attachments,
+      });
+      if (uploaded.success) transcriptUrl = uploaded.url;
+      else client.logger.warn(`[performClose] Background transcript upload failed: ${uploaded.error}`);
+    }
+
+    if (client.config.logs && client.config.logsChannelId) {
+      const logChannel = await channel.guild.channels.fetch(client.config.logsChannelId).catch(() => null);
+      if (logChannel?.send) {
+        const file = buildTranscriptFile(client, transcriptTicket, storedHtml);
+        const payload = {};
+        if (transcriptUrl) payload.content = `Transcripción del ticket #${ticket.id}: ${transcriptUrl}`;
+        if (file) payload.files = [file];
+        if (payload.content || payload.files) {
+          await logChannel.send(payload).catch(error =>
+            client.logger.error(`[performClose] Could not deliver background transcript: ${error.message}`)
+          );
+        }
+      }
+    }
+    client.logger.info(`[performClose] Background transcript generated for ticket #${ticket.id}.`);
+  } catch (error) {
+    client.logger.error('[performClose] Background transcript generation failed:', error);
+  }
+}
+
 async function performClose(client, channel, ticket, closer, reason, knownOpeningMessage = null) {
   const operation = performCloseUnlocked(client, channel, ticket, closer, reason, knownOpeningMessage);
   pendingCloseOperations.add(operation);
@@ -897,56 +955,8 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
     client.logger.warn(`[performClose] Could not refresh auxiliary controls: ${error.message}`);
   }
 
-  // 2. Generate the transcript for the configured staff log channel only.
-  // Transcripts are never included in DMs, regardless of legacy configuration.
-
-  let transcriptHtml        = null;
-  let transcriptUrl         = null;
-  let transcriptFile        = null; // delivered exclusively to the configured log channel
-  let transcriptUploadError = null;
-  let transcriptFallbackHtml = null;
-  let transcriptMessages = null;
-  const transcriptSharedData = {};
-  let attachmentsForUpload = [];
-  let fallbackAttachmentUrls = new Map();
-
-  if (cfg.createTranscript) {
-    // The transcript is generated before db.closeTicket() runs, so the DB row
-    // still has closed_at / closed_by / close_reason unset. Stamp them now so
-    // the transcript header shows the actual close time, closer and reason.
-    ticket.closed_at    = ticket.closed_at    ?? Date.now();
-    ticket.closed_by    = ticket.closed_by    ?? closer?.id ?? null;
-    ticket.close_reason = ticket.close_reason ?? (reason || null);
-
-    // Collect attachments BEFORE generating the HTML so the transcript can link
-    // persistent copies (stored on the transcript host, or embedded images
-    // without a key) instead of the Discord CDN URLs, which are signed and
-    // expire after ~24h.
-    try {
-      transcriptMessages = await fetchAllMessages(channel);
-    } catch (error) {
-      client.logger.error('[performClose] Could not fetch transcript history:', error);
-    }
-    const transcriptData = await transcriptAttachments(channel, client, transcriptMessages);
-    attachmentsForUpload = transcriptData.attachments;
-    fallbackAttachmentUrls = transcriptData.fallbackAttachmentUrls;
-
-    try {
-      transcriptHtml = await generateTranscript(channel, ticket, channel.guild.name, client.config.transcriptDesign, transcriptData.attachmentUrls, client.config.transcriptLang, client.config.mainColor, transcriptMessages, transcriptSharedData);
-      if (transcriptHtml && isMskConfigured()) {
-        transcriptFallbackHtml = await generateTranscript(
-          channel, ticket, channel.guild.name, client.config.transcriptDesign,
-          fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
-          transcriptMessages, transcriptSharedData,
-        );
-      } else {
-        transcriptFallbackHtml = transcriptHtml;
-      }
-    } catch (err) {
-      client.logger.error('[performClose] Transcript generation error:', err);
-    }
-
-  }
+  // 2. Transcript generation is deliberately deferred until after the close is committed.
+  const transcriptUrl = null;
 
   // 3. Revoke creator/participant access before marking the ticket closed.
   // If Discord refuses an overwrite, abort the close; if SQLite fails, restore
@@ -957,7 +967,7 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
     { strict: true },
   );
   try {
-    await db.closeTicket(channel.id, closer.id, reason, transcriptFallbackHtml ?? transcriptHtml);
+    await db.closeTicket(channel.id, closer.id, reason, null);
   } catch (error) {
     await restoreOverwrites(channel, participantSnapshots);
     throw error;
@@ -967,41 +977,13 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
   const updatedTicket = await db.getTicketByChannel(channel.id);
   if (!updatedTicket) throw new Error('El ticket se cerró en la base de datos, pero no se pudo recuperar su registro.');
 
-  // Never keep the close interaction waiting for the optional MSK host.
-  // The standalone HTML is already persisted in SQLite and is sent to the
-  // configured log channel immediately; hosted upload continues independently.
-  if (transcriptHtml) {
-    if (isMskConfigured()) {
-      if (!transcriptFallbackHtml) {
-        try {
-          transcriptFallbackHtml = await generateTranscript(
-            channel, ticket, channel.guild.name, client.config.transcriptDesign,
-            fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
-            transcriptMessages, transcriptSharedData,
-          );
-          if (transcriptFallbackHtml) await db.setTicketTranscript(channel.id, transcriptFallbackHtml);
-        } catch (err) {
-          client.logger.error('[performClose] Could not build standalone transcript fallback:', err);
-        }
-      }
-      const hostedHtml = transcriptHtml;
-      void uploadTranscript({
-        ticketId: ticket.id,
-        transcriptHtml: hostedHtml,
-        attachments: attachmentsForUpload,
-      }).then(result => {
-        if (result.success) {
-          client.logger.info(`[performClose] Transcript uploaded: ${result.url} (tier: ${result.tier})`);
-        } else {
-          client.logger.error(`[performClose] Transcript upload failed: ${result.error}`);
-        }
-      }).catch(error => client.logger.error('[performClose] Transcript upload threw:', error));
-    }
-    transcriptFile = buildTranscriptFile(client, ticket, transcriptFallbackHtml ?? transcriptHtml);
+  // Transcript generation, attachment processing and optional hosting run independently.
+  if (cfg.createTranscript) {
+    void generateCloseTranscriptInBackground(client, channel, ticket, closer, reason);
   }
 
-  // Remove banners posted as standalone messages by older bot versions.
-  await removeStandaloneTicketBanners(channel, client);
+  // Legacy banner cleanup is cosmetic and must not delay closure.
+  void removeStandaloneTicketBanners(channel, client);
 
   // 4. Update the persistent summary in place so questions and answers remain visible.
   const deleteRow = buildClosedButtons(client);
@@ -1055,14 +1037,7 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
       const logPayload = {
         embeds: [ticketLogEmbed(client, { ticket: updatedTicket, closer, reason, duration, transcriptUrl })],
       };
-      // No hosted link (no MSK key, or the upload failed): attach the file so
-      // staff still has the transcript.
-      if (transcriptFile) {
-        logPayload.files = [transcriptFile];
-        if (transcriptUploadError) {
-          logPayload.content = `! Transcript upload failed (\`${transcriptUploadError}\`) — attached as a file instead.`;
-        }
-      }
+      // The HTML transcript is delivered by the detached background task.
       await logChannel.send(logPayload).catch(err => client.logger.error('[performClose] Failed to send log:', err));
     } else {
       client.logger.warn('[performClose] Log channel not found.');

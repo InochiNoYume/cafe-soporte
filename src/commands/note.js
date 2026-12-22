@@ -25,13 +25,12 @@ module.exports = {
     if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
       return interaction.editReply(client.t('messages.onlyStaff'));
     }
-    if (ticket.status !== 'open') {
-      return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
-    }
-
     const sub = interaction.options.getSubcommand();
 
     if (sub === 'add') {
+      if (!canAddNote(ticket)) {
+        return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
+      }
       await addNote(ticket.id, interaction.user.id, interaction.options.getString('text'));
       return interaction.editReply(client.t('messages.noteAdded'));
     }
@@ -62,7 +61,7 @@ module.exports = {
         .setAuthor({ name: 'CAFÉ SOPORTE  /  ARCHIVO INTERNO' })
         .setTitle(client.t('embeds.staffNotes.title', { count: String(ticket.id) }))
         .setDescription('Registro privado del equipo. Estas notas no son visibles para el solicitante.')
-        .setColor(parseColor(client.config.embedColors?.ticketOpened ?? client.config.mainColor ?? '#B86B2B'))
+        .setColor(parseColor('#3B2216'))
         .setTimestamp();
 
       const authors = new Map();
@@ -104,3 +103,9 @@ async function getNoteAuthorName(guild, client, authorId) {
 }
 
 module.exports.getNoteAuthorName = getNoteAuthorName;
+
+function canAddNote(ticket) {
+  return ticket?.status === 'open';
+}
+
+module.exports.canAddNote = canAddNote;

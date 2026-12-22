@@ -1,5 +1,6 @@
 const { MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../../database');
+const { refreshTicketMessage } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_participantAdd',
@@ -54,6 +55,7 @@ module.exports = {
         AttachFiles: true,
         EmbedLinks: true,
       });
+      await refreshTicketMessage(channel, !!fresh.claimed_by, fresh, {}, client);
       return interaction.editReply(`Se añadió a <@${userId}> al ticket.`);
     } catch (error) {
       client.logger.error('[TicketParticipants/Add] ', error);

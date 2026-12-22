@@ -138,6 +138,8 @@ class TicketClient extends Client {
     const configuredSupervisorRoleIds = String(process.env.SUPERVISOR_ROLE_IDS || '')
       .split(',').map(id => id.trim()).filter(Boolean);
     this.supervisorRoleIds = new Set(configuredSupervisorRoleIds.filter(id => snowflakePattern.test(id)));
+    // The Developer role inherits the same global channel visibility as supervisors.
+    if (this.developerRoleId) this.supervisorRoleIds.add(this.developerRoleId);
     if (configuredSupervisorRoleIds.length !== this.supervisorRoleIds.size) {
       this.logger.warn('[Access] SUPERVISOR_ROLE_IDS contiene IDs inválidos; se ignorarán.');
     }

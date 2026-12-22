@@ -16,6 +16,9 @@ const EVENT_LABELS = {
   note_added: 'Nota interna añadida',
   rated: 'Valoración recibida',
   deleted: 'Ticket eliminado',
+  renamed: 'Canal del ticket renombrado',
+  auto_close_paused: 'Cierre automático pausado',
+  auto_close_resumed: 'Cierre automático reanudado',
 };
 
 async function sendTicketEventLog(client, channel, ticket, event, actorId, details = {}) {

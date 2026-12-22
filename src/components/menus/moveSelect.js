@@ -20,7 +20,7 @@ module.exports = {
     }
 
     const channel = interaction.channel
-      ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+      ?? await client.channels?.fetch?.(interaction.channelId)?.catch(() => null);
     if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
     try {

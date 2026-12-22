@@ -8,7 +8,8 @@ const { getPanelMessage, savePanelMessage } = require('../database');
 async function findBotEmbedMessage(channel, botId, title) {
   let before;
   const visited = new Set();
-  while (true) {
+  // Avoid an unbounded history scan in busy attribution channels.
+  for (let page = 0; page < 20; page++) {
     const options = { limit: 100 };
     if (before) options.before = before;
     const batch = await channel.messages.fetch(options);
@@ -23,6 +24,7 @@ async function findBotEmbedMessage(channel, botId, title) {
     visited.add(oldest);
     before = oldest;
   }
+  return null;
 }
 
 module.exports = {

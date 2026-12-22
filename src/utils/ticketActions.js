@@ -290,7 +290,13 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
       return;
     }
 
-    const latestTicket = await db.getTicketByChannel(ticket.channel_id).catch(() => null);
+    // The claim/release buttons pass the exact message they invoked and a
+    // freshly persisted ticket row. Do not add another SQLite round-trip before
+    // starting that message edit: rapid release → claim must enqueue the newer
+    // summary edit immediately, even while the previous Discord edit is pending.
+    const latestTicket = knownOpeningMessage
+      ? null
+      : await db.getTicketByChannel(ticket.channel_id).catch(() => null);
     const currentTicket = latestTicket ?? ticket;
     const priority = latestTicket?.priority ?? overrides.priority ?? currentTicket.priority ?? 'medium';
     const claimedBy = latestTicket

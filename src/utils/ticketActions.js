@@ -2187,10 +2187,12 @@ async function performTransfer(client, channel, ticket, newStaffId, actorId = nu
 
 async function performTransferUnlocked(client, channel, ticket, newStaffId, actorId = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
-  const fresh = await db.getTicketByChannel(ticket.channel_id);
+
+  const fresh = await db.getTicketByChannel(channel.id);
   if (!fresh || fresh.status !== 'open' || !fresh.claimed_by) {
     throw new Error('Solo se puede transferir un ticket abierto y reclamado.');
   }
+
   if (actorId) {
     const actor = channel.guild.members.cache?.get(actorId)
       ?? await channel.guild.members.fetch(actorId).catch(() => null);
@@ -2198,76 +2200,35 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
       throw new Error(client.t('messages.onlyStaff'));
     }
   }
-  if (fresh.claimed_by === newStaffId) throw new Error('Ese miembro ya es el encargado.');
+  if (!newStaffId || fresh.claimed_by === newStaffId) {
+    throw new Error('Ese miembro ya es el encargado o no es válido.');
+  }
+
   const targetMember = channel.guild.members.cache?.get(newStaffId)
     ?? await channel.guild.members.fetch(newStaffId).catch(() => null);
   if (!targetMember || !client.isStaff(targetMember, client.ticketTypeOf(fresh))) {
-    throw new Error('El miembro seleccionado ya no pertenece al equipo autorizado para este tipo de ticket.');
+    throw new Error('El miembro seleccionado no pertenece al equipo autorizado para este tipo de ticket.');
   }
 
-  const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(fresh), client.config)
-    .filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
-  const supervisorRoleIds = [...(client.supervisorRoleIds ?? [])].filter(id => channel.guild.roles.cache.has(id));
-  const [staffMemberIds, supervisorMemberIds, privilegedMemberIds] = await Promise.all([
-    getStaffMemberOverwriteIds(client, channel, fresh),
-    getSupervisorMemberIds(client, channel),
-    getPrivilegedMemberIds(client, channel.guild, [fresh.creator_id]),
-  ]);
-  const touchedIds = [...new Set([...roleIds, ...supervisorRoleIds, ...supervisorMemberIds, ...privilegedMemberIds, ...staffMemberIds, fresh.claimed_by, newStaffId])];
-  const snapshots = touchedIds.map(id => captureOverwrite(channel, id));
+  // Reuse the same permission transitions as claim/unclaim instead of a
+  // separate transfer-only overwrite algorithm. This preserves Café Soporte's
+  // private claimed-ticket policy while keeping the state change single-step.
+  const unclaimSnapshots = await applyUnclaimPermissions(client, channel, fresh);
+  const rollbackSnapshots = [
+    ...unclaimSnapshots,
+    captureOverwrite(channel, newStaffId),
+  ];
 
   try {
-    // Each overwrite targets an independent Discord role/member. Build one
-    // final operation per ID and submit them together instead of waiting for
-    // a REST round-trip per role/member.
-    const permissionOperations = new Map();
-    const setOperation = (id, operation) => permissionOperations.set(id, operation);
-    const staffDeny = {
-      ViewChannel: false,
-      SendMessages: false,
-      SendMessagesInThreads: false,
-      CreatePublicThreads: false,
-      CreatePrivateThreads: false,
-    };
-    const fullAccess = {
-      ViewChannel: true,
-      SendMessages: true,
-      SendMessagesInThreads: true,
-      ReadMessageHistory: true,
-      AttachFiles: true,
-      EmbedLinks: true,
-    };
-
-    for (const roleId of roleIds) {
-      setOperation(roleId, () => channel.permissionOverwrites.edit(roleId, staffDeny));
-    }
-    for (const memberId of staffMemberIds) {
-      if (memberId !== newStaffId) {
-        setOperation(memberId, () => channel.permissionOverwrites.cache.has(memberId)
-          ? channel.permissionOverwrites.delete(memberId)
-          : Promise.resolve());
-      }
-    }
-    if (fresh.claimed_by !== fresh.creator_id && fresh.claimed_by !== newStaffId) {
-      setOperation(fresh.claimed_by, () => channel.permissionOverwrites.cache.has(fresh.claimed_by)
-        ? channel.permissionOverwrites.delete(fresh.claimed_by)
-        : Promise.resolve());
-    }
-    for (const roleId of supervisorRoleIds) {
-      setOperation(roleId, () => channel.permissionOverwrites.edit(roleId, fullAccess));
-    }
-    for (const memberId of new Set([...supervisorMemberIds, ...privilegedMemberIds, newStaffId])) {
-      setOperation(memberId, () => channel.permissionOverwrites.edit(memberId, fullAccess));
-    }
-
-    const results = await Promise.allSettled(
-      [...permissionOperations.values()].map(operation => operation())
+    await applyClaimPermissions(
+      client,
+      channel,
+      { ...fresh, claimed_by: null },
+      newStaffId,
     );
-    const failed = results.find(result => result.status === 'rejected');
-    if (failed) throw failed.reason;
     await db.claimTicket(fresh.channel_id, newStaffId);
   } catch (error) {
-    await restoreOverwrites(channel, snapshots);
+    await restoreOverwrites(channel, rollbackSnapshots);
     throw new Error(`No se pudo transferir el ticket: ${error.message}`);
   }
 

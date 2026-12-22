@@ -7,6 +7,7 @@
  */
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel, setAutoClosePaused } = require('../database');
+const { sendTicketEventLog } = require('../utils/ticketLogs');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -50,10 +51,11 @@ module.exports = {
       // starts clean (the warning fires fresh once inactivity rules apply again).
       client.autoCloseWarned?.delete(interaction.channelId);
 
+      void sendTicketEventLog(client, interaction.channel, ticket, 'auto_close_paused', interaction.user.id);
       return interaction.editReply({
         embeds: [{
           description: client.t('embeds.autoClosePaused.description', { user: `<@${interaction.user.id}>` }),
-          color: 0xfee75c,
+          color: 0x6E473B,
         }],
       });
     }
@@ -69,10 +71,11 @@ module.exports = {
       await setAutoClosePaused(interaction.channelId, false);
       client.autoCloseWarned?.delete(interaction.channelId);
 
+      void sendTicketEventLog(client, interaction.channel, ticket, 'auto_close_resumed', interaction.user.id);
       return interaction.editReply({
         embeds: [{
           description: client.t('embeds.autoCloseResumed.description', { user: `<@${interaction.user.id}>` }),
-          color: 0x57f287,
+          color: 0xE89B42,
         }],
       });
     }

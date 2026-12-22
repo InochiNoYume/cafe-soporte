@@ -47,41 +47,60 @@ module.exports = {
       // then restore chronological order for display.
       const MAX_FIELDS  = 25;
       const CHAR_BUDGET = 5500;
-      const selected    = [];
-      let   usedChars   = 0;
+      const selected = [];
+      let usedChars = 0;
 
       for (let i = notes.length - 1; i >= 0 && selected.length < MAX_FIELDS; i--) {
-        const note   = notes[i];
-        const header = `<@${note.author_id}> <t:${Math.floor(note.created_at / 1000)}:R>`;
-        const cost   = header.length + (note.content?.length ?? 0);
+        const note = notes[i];
+        const cost = 80 + (note.content?.length ?? 0);
         if (usedChars + cost > CHAR_BUDGET) break;
         usedChars += cost;
         selected.unshift(note);
       }
 
       const embed = new EmbedBuilder()
+        .setAuthor({ name: 'CAFÉ SOPORTE  /  ARCHIVO INTERNO' })
         .setTitle(client.t('embeds.staffNotes.title', { count: String(ticket.id) }))
-        .setColor(parseColor(client.config.mainColor ?? '#B86B2B'))
+        .setDescription('Registro privado del equipo. Estas notas no son visibles para el solicitante.')
+        .setColor(parseColor(client.config.embedColors?.ticketOpened ?? client.config.mainColor ?? '#B86B2B'))
         .setTimestamp();
 
+      const authors = new Map();
+      await Promise.all([...new Set(selected.map(note => note.author_id))].map(async authorId => {
+        authors.set(authorId, await getNoteAuthorName(interaction.guild, client, authorId));
+      }));
+
       for (const note of selected) {
+        const createdAt = Math.floor(Number(note.created_at) / 1000);
         embed.addFields({
-          name:   `<@${note.author_id}> <t:${Math.floor(note.created_at / 1000)}:R>`,
-          value:  note.content,
+          name: `${authors.get(note.author_id) || 'Miembro no disponible'}  ·  <t:${createdAt}:R>`.slice(0, 256),
+          value: String(note.content || '—').slice(0, 1024),
           inline: false,
         });
       }
 
-      if (selected.length < notes.length) {
-        embed.setFooter({
-          text: client.t('embeds.staffNotes.footer', {
-            shown: String(selected.length),
-            total: String(notes.length),
-          }),
-        });
-      }
+      embed.setFooter({
+        text: `Notas internas · ${selected.length} de ${notes.length} · Solo personal autorizado`,
+      });
 
       return interaction.editReply({ embeds: [embed] });
     }
   },
 };
+
+
+async function getNoteAuthorName(guild, client, authorId) {
+  let member = guild?.members?.cache?.get(authorId) ?? null;
+  if (!member && guild?.members?.fetch) {
+    member = await guild.members.fetch(authorId).catch(() => null);
+  }
+  if (member?.displayName) return member.displayName;
+
+  let user = member?.user ?? null;
+  if (!user && client?.users?.fetch) {
+    user = await client.users.fetch(authorId).catch(() => null);
+  }
+  return user?.globalName || user?.username || 'Miembro no disponible';
+}
+
+module.exports.getNoteAuthorName = getNoteAuthorName;

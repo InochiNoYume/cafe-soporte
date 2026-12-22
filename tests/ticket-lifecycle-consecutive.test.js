@@ -57,7 +57,7 @@ function makeInteraction(channelId, responses) {
     message: { id: 'main-ticket-message' },
     options: { getString: () => 'Prueba consecutiva' },
     async deferReply() {},
-    async editReply(payload) { responses.push(payload); return payload; },
+    async editReply(payload) { const response = typeof payload === 'string' ? { content: payload } : payload; responses.push(response); return response; },
   };
 }
 

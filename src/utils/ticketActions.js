@@ -357,11 +357,6 @@ async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, 
     );
 
     const fields = buildTicketSummaryFields(oldEmbed?.fields ?? [], claimedBy, client, displayTicket, channel);
-    const activeType = typeof client.ticketTypeOf === 'function'
-      ? client.ticketTypeOf(displayTicket)
-      : null;
-    if (activeType) fields.push({ name: 'TIPO', value: activeType.name, inline: true });
-
     const newEmbed   = EmbedBuilder.from(oldEmbed).setDescription(newDescription).setFields(fields);
     const newButtons = buildTicketButtons(client, currentlyClaimed, displayTicket);
 
@@ -890,8 +885,13 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   let mainTicketMessage = null;
   try {
     mainTicketMessage = await findTicketMainMessage(channel, client);
-    const auxiliary = await findTicketAuxiliaryMessages(channel, client, mainTicketMessage?.id);
-    await Promise.all(auxiliary.map(message => message.edit({ components: [] }).catch(() => null)));
+    // Auxiliary controls are cosmetic. Do not hold ticket closure while
+    // scanning channel history; disable them in the background.
+    void findTicketAuxiliaryMessages(channel, client, mainTicketMessage?.id)
+      .then(auxiliary => Promise.allSettled(
+        auxiliary.map(message => message.edit({ components: [] }))
+      ))
+      .catch(error => client.logger.warn(`[performClose] Could not refresh auxiliary controls: ${error.message}`));
   } catch (error) {
     client.logger.warn(`[performClose] Could not refresh auxiliary controls: ${error.message}`);
   }

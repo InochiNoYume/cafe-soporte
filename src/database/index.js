@@ -383,13 +383,20 @@ async function getStats(guildId) {
   const avgDuration = num((await activeDriver.get(
     `SELECT AVG(closed_at - created_at) AS avg FROM tickets
      WHERE guild_id = ? AND status = 'closed' AND closed_at IS NOT NULL`, [guildId])).avg);
+  const weekStart = getChileWeekStart(Date.now());
   const topStaffRows = await activeDriver.all(
     `SELECT COALESCE(claimed_by, closed_by) AS staff_id, COUNT(*) AS count FROM tickets
      WHERE guild_id = ? AND status = 'closed' AND COALESCE(claimed_by, closed_by) IS NOT NULL
      GROUP BY COALESCE(claimed_by, closed_by) ORDER BY count DESC LIMIT 3`, [guildId]);
   const topStaff = topStaffRows.map(s => ({ closed_by: s.staff_id, count: num(s.count) }));
+  const weeklyRows = await activeDriver.all(
+    `SELECT COALESCE(claimed_by, closed_by) AS staff_id, COUNT(*) AS count FROM tickets
+     WHERE guild_id = ? AND status = 'closed' AND closed_at >= ?
+       AND COALESCE(claimed_by, closed_by) IS NOT NULL
+     GROUP BY COALESCE(claimed_by, closed_by) ORDER BY count DESC LIMIT 5`, [guildId, weekStart]);
+  const weeklyTopStaff = weeklyRows.map(s => ({ staff_id: s.staff_id, count: num(s.count) }));
 
-  return { total, open, closed, slaBreaches, avgRating, avgDuration, topStaff };
+  return { total, open, closed, slaBreaches, avgRating, avgDuration, topStaff, weeklyTopStaff };
 }
 
 async function getUserStats(userId, guildId) {

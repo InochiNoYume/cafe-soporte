@@ -17,6 +17,7 @@ const path = require('path');
 const { randomUUID } = require('crypto');
 const { ASSETS_DIR, resolvePanelAsset } = require('./assetResolver');
 const db = require('../database');
+const { sendTicketEventLog } = require('./ticketLogs');
 const { generateTranscript, fetchAllMessages } = require('./transcript');
 const { uploadTranscript, isMskConfigured } = require('./mskApi');
 const {
@@ -840,6 +841,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     );
     return null;
   }
+  void sendTicketEventLog(client, channel, ticket, 'opened', user.id, { 'Prioridad inicial': priority });
   return channel;
 }
 
@@ -1276,6 +1278,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
   const updated = await db.getTicketByChannel(channel.id)
     ?? { ...fresh, status: 'open', closed_by: null, closed_at: null, close_reason: null };
   if (updated.status !== 'open') throw new Error('La base de datos no confirmó la reapertura del ticket.');
+  void sendTicketEventLog(client, channel, updated, 'reopened', reopener?.id);
 
   // 3. The ticket remains in the one shared ticket category.
 
@@ -1482,6 +1485,7 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
   }
 
   const updated = { ...fresh, type: newType.codeName };
+  void sendTicketEventLog(client, channel, updated, 'moved', movedBy?.id, { 'Tipo anterior': fresh.type, 'Tipo nuevo': newType.name || newType.codeName });
   // Finish the channel rename, notice and summary refresh before reporting success.
       const renamedForType = replaceTicketTypeInChannelName(
         channel.name, oldType, newType, cfg.ticketTypes, fresh.priority
@@ -1950,6 +1954,7 @@ async function addTicketParticipant(client, channel, ticket, userId, actor = nul
   // Match the MSK action flow: finish the permission change, then await the
   // persistent ticket summary refresh so the participant list is not stale.
   await refreshTicketMessage(channel, Boolean(fresh.claimed_by), fresh, {}, client, null, true);
+  void sendTicketEventLog(client, channel, fresh, 'participant_removed', actor?.id, { Participante: `<@${userId}>` });
   return fresh;
 }
 
@@ -2304,6 +2309,7 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
   // Persisted transfer is followed by awaited summary refresh; the topic is secondary.
   void updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client);
   await refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client);
+  void sendTicketEventLog(client, channel, updated, 'transferred', actorId, { 'Responsable anterior': `<@${fresh.claimed_by}>`, 'Nuevo responsable': `<@${newStaffId}>` });
   return updated;
 }
 
@@ -2344,6 +2350,7 @@ async function performClaim(client, channel, ticket, staffId, mainMessage = null
       });
     }
   }
+  void sendTicketEventLog(client, channel, updated, 'claimed', staffId);
   return updated;
 }
 
@@ -2367,6 +2374,7 @@ async function performUnclaim(client, channel, ticket, actorId = null, mainMessa
     void updateChannelTopic(channel, updated, { claimedBy: null }, client);
     await refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage, true);
   }
+  void sendTicketEventLog(client, channel, updated, 'unclaimed', actorId);
   return updated;
 }
 
@@ -2396,6 +2404,7 @@ async function performPriorityChange(client, channel, ticket, priority, actor = 
   void updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client)
     .catch(error => client.logger?.warn?.(`[Priority] Topic update failed: ${error.message}`));
   await refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { priority }, client);
+  void sendTicketEventLog(client, channel, updated, 'priority', actor?.id, { 'Prioridad anterior': fresh.priority, 'Nueva prioridad': priority });
   return updated;
 }
 
@@ -2428,6 +2437,7 @@ async function performLockChange(client, channel, ticket, shouldLock, actor = nu
 
     const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
     await refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { locked: updated.locked }, client);
+    void sendTicketEventLog(client, channel, updated, shouldLock ? 'locked' : 'unlocked', actor?.id);
     return updated;
   });
 }

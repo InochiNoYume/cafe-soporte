@@ -916,46 +916,37 @@ async function performCloseInner(client, channel, ticket, closer, reason) {
   const updatedTicket = await db.getTicketByChannel(channel.id);
   if (!updatedTicket) throw new Error('El ticket se cerró en la base de datos, pero no se pudo recuperar su registro.');
 
-  // Persist the closed state before contacting the external transcript host.
-  // A slow or unavailable upload can no longer leave an apparently open ticket.
-  if (transcriptHtml && isMskConfigured()) {
-    try {
-      const result = await uploadTranscript({
-        ticketId: ticket.id,
-        transcriptHtml,
-        attachments: attachmentsForUpload,
-      });
-      if (result.success) {
-        transcriptUrl = result.url;
-        client.logger.info(`[performClose] Transcript uploaded: ${transcriptUrl} (tier: ${result.tier})`);
-      } else {
-        transcriptUploadError = result.error;
-        client.logger.error(`[performClose] Transcript upload failed: ${result.error}`);
-      }
-    } catch (error) {
-      transcriptUploadError = error.message;
-      client.logger.error('[performClose] Transcript upload threw:', error);
-    }
-  }
-
-  if (transcriptHtml && !transcriptUrl) {
+  // Never keep the close interaction waiting for the optional MSK host.
+  // The standalone HTML is already persisted in SQLite and is sent to the
+  // configured log channel immediately; hosted upload continues independently.
+  if (transcriptHtml) {
     if (isMskConfigured()) {
-      if (transcriptFallbackHtml) {
-        transcriptHtml = transcriptFallbackHtml;
-      } else {
+      if (!transcriptFallbackHtml) {
         try {
-          transcriptHtml = await generateTranscript(
+          transcriptFallbackHtml = await generateTranscript(
             channel, ticket, channel.guild.name, client.config.transcriptDesign,
             fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
             transcriptMessages, transcriptSharedData,
           );
-          await db.setTicketTranscript(channel.id, transcriptHtml);
+          if (transcriptFallbackHtml) await db.setTicketTranscript(channel.id, transcriptFallbackHtml);
         } catch (err) {
           client.logger.error('[performClose] Could not build standalone transcript fallback:', err);
         }
       }
+      const hostedHtml = transcriptHtml;
+      void uploadTranscript({
+        ticketId: ticket.id,
+        transcriptHtml: hostedHtml,
+        attachments: attachmentsForUpload,
+      }).then(result => {
+        if (result.success) {
+          client.logger.info(`[performClose] Transcript uploaded: ${result.url} (tier: ${result.tier})`);
+        } else {
+          client.logger.error(`[performClose] Transcript upload failed: ${result.error}`);
+        }
+      }).catch(error => client.logger.error('[performClose] Transcript upload threw:', error));
     }
-    transcriptFile = buildTranscriptFile(client, ticket, transcriptHtml);
+    transcriptFile = buildTranscriptFile(client, ticket, transcriptFallbackHtml ?? transcriptHtml);
   }
 
   // Remove banners posted as standalone messages by older bot versions.
@@ -1711,25 +1702,13 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
   // Record the close before attempting the external upload.
   await db.closeTicket(channel.id, deleter?.id ?? client.user.id, ticket.close_reason, transcriptFallbackHtml ?? transcriptHtml);
 
-  if (transcriptHtml && isMskConfigured()) {
-    try {
-      const result = await uploadTranscript({ ticketId: ticket.id, transcriptHtml, attachments: attachmentsForUpload });
-      if (result.success) {
-        transcriptUrl = result.url;
-        client.logger.info(`[Delete] Final transcript uploaded (replaced in place): ${transcriptUrl}`);
-      } else {
-        client.logger.error(`[Delete] Final transcript upload failed: ${result.error}`);
-      }
-    } catch (err) {
-      client.logger.error('[Delete] Final transcript upload threw:', err);
-    }
-  }
-  if (transcriptHtml && !transcriptUrl) {
+  // Deletion must not wait for the optional hosted-transcript service either.
+  // Preserve the local HTML fallback in the deletion log while upload runs in
+  // the background; a slow MSK response cannot hold the delete interaction.
+  if (transcriptHtml) {
     if (isMskConfigured()) {
-      if (transcriptFallbackHtml) {
-        transcriptHtml = transcriptFallbackHtml;
-      } else {
-        transcriptHtml = await generateTranscript(
+      if (!transcriptFallbackHtml) {
+        transcriptFallbackHtml = await generateTranscript(
           channel, ticket, channel.guild.name, client.config.transcriptDesign,
           fallbackAttachmentUrls, client.config.transcriptLang, client.config.mainColor,
           transcriptMessages, transcriptSharedData,
@@ -1737,12 +1716,18 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
           client.logger.error('[Delete] Could not build standalone transcript fallback:', err);
           return transcriptHtml;
         });
-        await db.setTicketTranscript(channel.id, transcriptHtml).catch(err =>
+        await db.setTicketTranscript(channel.id, transcriptFallbackHtml).catch(err =>
           client.logger.error('[Delete] Could not persist standalone transcript fallback:', err)
         );
       }
+      void uploadTranscript({ ticketId: ticket.id, transcriptHtml, attachments: attachmentsForUpload })
+        .then(result => {
+          if (result.success) client.logger.info(`[Delete] Final transcript uploaded: ${result.url}`);
+          else client.logger.error(`[Delete] Final transcript upload failed: ${result.error}`);
+        })
+        .catch(err => client.logger.error('[Delete] Final transcript upload threw:', err));
     }
-    transcriptFile = buildTranscriptFile(client, ticket, transcriptHtml);
+    transcriptFile = buildTranscriptFile(client, ticket, transcriptFallbackHtml ?? transcriptHtml);
   }
 
   // Return the file as well as the hosted URL: without this, deletion logs

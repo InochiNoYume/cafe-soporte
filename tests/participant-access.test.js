@@ -118,3 +118,37 @@ test('permission rollback starts independent Discord edits concurrently', async 
   ]);
   assert.ok(maxActive > 1, 'rollback should not serialize independent REST operations');
 });
+
+test('participant permission updates run concurrently instead of waiting per member', async () => {
+  let active = 0;
+  let maxActive = 0;
+  const channel = {
+    guild: {
+      members: {
+        fetch: async () => ({ roles: { cache: new Set() } }),
+      },
+    },
+    permissionOverwrites: {
+      cache: new Map([
+        ['creator', { id: 'creator', type: OverwriteType.Member }],
+        ['guest-a', { id: 'guest-a', type: OverwriteType.Member }],
+        ['guest-b', { id: 'guest-b', type: OverwriteType.Member }],
+      ]),
+      edit: async () => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        await new Promise(resolve => setImmediate(resolve));
+        active--;
+      },
+    },
+  };
+  const client = {
+    user: { id: 'bot' },
+    ticketTypeOf: () => null,
+    isStaff: () => false,
+    logger: { warn() {} },
+  };
+
+  await editParticipantAccess(client, channel, { creator_id: 'creator', type: 'support' }, { SendMessages: false });
+  assert.ok(maxActive > 1, 'participant permission edits should run concurrently');
+});

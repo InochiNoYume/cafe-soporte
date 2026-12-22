@@ -41,7 +41,7 @@ test('internal note author uses a safe fallback if the account cannot be resolve
 });
 
 
-test('internal notes can be listed on closed tickets', () => {
+test('adding internal notes is restricted to open tickets', () => {
   const { canAddNote } = require('../src/commands/note');
   assert.equal(canAddNote({ status: 'closed' }), false);
   assert.equal(canAddNote({ status: 'open' }), true);

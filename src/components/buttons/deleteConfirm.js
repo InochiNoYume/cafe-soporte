@@ -25,7 +25,7 @@ module.exports = {
     if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
     await interaction.editReply(client.t('messages.deletingChannel'));
-    const wasOpen = ticket.status === 'open';
+    let closedByDelete = false;
     let transcriptUrl = null;
     let transcriptFile = null;
     let transcriptBackground = null;
@@ -42,6 +42,7 @@ module.exports = {
         }
 
         if (fresh.status === 'open') {
+          closedByDelete = true;
           const captured = await captureFinalTranscript(client, channel, fresh, interaction.user);
           transcriptUrl = captured?.transcriptUrl ?? null;
           transcriptFile = captured?.transcriptFile ?? null;
@@ -104,7 +105,7 @@ module.exports = {
       // If deletion failed after an open ticket was snapshotted as closed,
       // restore it through the same complete reopen function, not a DB-only
       // status flip that leaves the channel permissions and summary stale.
-      if (wasOpen) {
+      if (closedByDelete) {
         const remainingChannel = await interaction.guild.channels.fetch(interaction.channelId).catch(() => null);
         if (remainingChannel) {
           const latestTicket = await getTicketByChannel(interaction.channelId).catch(() => null);

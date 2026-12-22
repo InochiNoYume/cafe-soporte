@@ -16,7 +16,7 @@ module.exports = {
 
     const reopenCfg = client.config.reopenOption ?? {};
     if (!reopenCfg.enabled) return interaction.editReply(client.t('messages.reopenDisabled'));
-    if (ticket.status !== 'closed') return interaction.editReply(client.t('messages.ticketNotClosed'));
+    // performReopen valida el estado dentro de la transición protegida.
 
     if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' &&
         !(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {

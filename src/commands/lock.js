@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
+const { parseColor } = require('../utils/embeds');
 const { getTicketByChannel } = require('../database');
 const { performLockChange } = require('../utils/ticketActions');
 
@@ -42,14 +43,14 @@ module.exports = {
             description: reason
               ? client.t('embeds.locked.withReason', { user: `<@${interaction.user.id}>`, reason })
               : client.t('embeds.locked.description', { user: `<@${interaction.user.id}>` }),
-            color: parseInt(String(client.config.embedColors?.ticketClosed ?? '#6E473B').replace('#', ''), 16) || 0x6E473B,
+            color: parseColor(client.config.embedColors?.ticketClosed ?? '#6E473B'),
           }],
         });
       }
       return interaction.editReply({
         embeds: [{
           description: client.t('embeds.unlocked.description', { user: `<@${interaction.user.id}>` }),
-          color: parseInt(String(client.config.embedColors?.ticketReopened ?? '#586E38').replace('#', ''), 16) || 0x586E38,
+          color: parseColor(client.config.embedColors?.ticketReopened ?? '#B86B2B'),
         }],
       });
     } catch (error) {

@@ -44,6 +44,24 @@ function withPriorityChannelName(name, priority) {
   return `${priorityEmoji(priority)}-${base || 'ticket'}`.slice(0, 100);
 }
 
+
+function replaceTicketTypeInChannelName(name, oldType, newType, ticketTypes, priority) {
+  const oldSlug = sanitizeName(oldType?.codeName || oldType?.name || '');
+  const newSlug = sanitizeName(newType?.codeName || newType?.name || '');
+  const knownSlugs = new Set((ticketTypes ?? []).map(type => sanitizeName(type.codeName || type.name)));
+  const parts = String(name ?? 'ticket').split('-');
+  const firstTypeIndex = parts.findIndex(part => knownSlugs.has(part));
+  let renamed = String(name ?? 'ticket');
+  if (firstTypeIndex >= 0) {
+    const withoutTypeSlugs = parts.filter(part => !knownSlugs.has(part));
+    withoutTypeSlugs.splice(Math.min(firstTypeIndex, withoutTypeSlugs.length), 0, newSlug);
+    renamed = withoutTypeSlugs.join('-');
+  } else if (oldSlug && renamed.includes(oldSlug)) {
+    renamed = renamed.replace(oldSlug, newSlug);
+  }
+  return withPriorityChannelName(renamed, priority);
+}
+
 function buildTicketMessageComponents(client, ticket, actionRow) {
   const rows = [actionRow];
   if (client.config.userNotifications?.enabled) {
@@ -1465,21 +1483,11 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
 
   const updated = { ...fresh, type: newType.codeName };
   // Finish the channel rename, notice and summary refresh before reporting success.
-      const oldTypeSlug = sanitizeName(oldType?.codeName || fresh.type);
-      const newTypeSlug = sanitizeName(newType.codeName || newType.name);
-      const knownTypeSlugs = new Set((cfg.ticketTypes ?? []).map(type => sanitizeName(type.codeName || type.name)));
-      const nameParts = channel.name.split('-');
-      const firstTypeIndex = nameParts.findIndex(part => knownTypeSlugs.has(part));
-      let renamedForType = channel.name;
-      if (firstTypeIndex >= 0) {
-        const withoutTypeSlugs = nameParts.filter(part => !knownTypeSlugs.has(part));
-        withoutTypeSlugs.splice(Math.min(firstTypeIndex, withoutTypeSlugs.length), 0, newTypeSlug);
-        renamedForType = withoutTypeSlugs.join('-');
-      } else if (oldTypeSlug && channel.name.includes(oldTypeSlug)) {
-        renamedForType = channel.name.replace(oldTypeSlug, newTypeSlug);
-      }
+      const renamedForType = replaceTicketTypeInChannelName(
+        channel.name, oldType, newType, cfg.ticketTypes, fresh.priority
+      );
       if (renamedForType !== channel.name) {
-        await channel.setName(withPriorityChannelName(renamedForType, fresh.priority)).catch(error =>
+        await channel.setName(renamedForType).catch(error =>
           client.logger.warn(`[Move] Could not rename ticket channel for its new type: ${error.message}`)
         );
       }
@@ -2449,6 +2457,7 @@ module.exports = {
   buildClosedButtons,
   buildTicketMessageComponents,
   withPriorityChannelName,
+  replaceTicketTypeInChannelName,
   priorityEmoji,
   buildTicketBanner,
   removeStandaloneTicketBanners,

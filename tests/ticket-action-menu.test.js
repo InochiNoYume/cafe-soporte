@@ -36,7 +36,7 @@ test('unclaimed ticket menu offers claim and operational actions with restrained
   const icons = Object.fromEntries(menu.map(option => [option.value, option.emoji?.name]));
   assert.equal(icons.claim, String.fromCodePoint(0x2795));
   assert.equal(icons['participant:remove'], String.fromCodePoint(0x2796));
-  assert.equal(icons['priority:urgent'], String.fromCodePoint(0x2757));
+  assert.equal(icons['priority:urgent'], String.fromCodePoint(0x1F534));
   assert.equal(icons.close, String.fromCodePoint(0x1F6AA));
   assert.equal(icons.move, String.fromCodePoint(0x1F500));
   assert.equal(icons.note, String.fromCodePoint(0x1F4DD));
@@ -47,7 +47,9 @@ test('unclaimed ticket menu offers claim and operational actions with restrained
     String.fromCodePoint(0x2795), String.fromCodePoint(0x2796),
     String.fromCodePoint(0x1F500), String.fromCodePoint(0x1F512),
     String.fromCodePoint(0x1F513), String.fromCodePoint(0x2B07, 0xFE0F),
-    String.fromCodePoint(0x2B06, 0xFE0F), String.fromCodePoint(0x2757),
+    String.fromCodePoint(0x2B06, 0xFE0F), String.fromCodePoint(0x2757), String.fromCodePoint(0x1F7E2),
+    String.fromCodePoint(0x1F7E1), String.fromCodePoint(0x1F7E0),
+    String.fromCodePoint(0x1F534),
     String.fromCodePoint(0x1F4DD), String.fromCodePoint(0x1F6AA),
     String.fromCodePoint(0x1F501), String.fromCodePoint(0x1F5D1, 0xFE0F),
   ]);

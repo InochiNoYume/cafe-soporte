@@ -1797,27 +1797,38 @@ async function editParticipantAccess(client, channel, ticket, perms, { strict = 
   }
 
   const ticketType = client.ticketTypeOf(ticket);
-  const snapshots = strict ? [...ids].map(id => captureOverwrite(channel, id)) : [];
-  try {
-    for (const id of ids) {
-      if (id !== ticket.creator_id) {
-        const member = await channel.guild.members.fetch(id).catch(() => null);
-        if (member && client.isStaff(member, ticketType)) continue;
-      }
-      const participantPerms = { ...perms };
-      if (Object.prototype.hasOwnProperty.call(perms, 'SendMessages')) {
-        participantPerms.SendMessagesInThreads = perms.SendMessages;
-      }
-      try {
-        await channel.permissionOverwrites.edit(id, participantPerms);
-      } catch (error) {
-        client.logger.warn(`[Tickets] Permission edit for ${id} failed: ${error.message}`);
-        if (strict) throw error;
-      }
-    }
-  } catch (error) {
+  const participantIds = [...ids];
+  const snapshots = strict ? participantIds.map(id => captureOverwrite(channel, id)) : [];
+
+  // Resolve member roles in parallel, then apply independent overwrites in
+  // parallel. A ticket with several added participants must not spend one REST
+  // timeout per person while the slash interaction remains pending.
+  const members = await Promise.all(participantIds.map(async id => {
+    if (id === ticket.creator_id) return null;
+    return channel.guild.members.cache?.get(id)
+      ?? await channel.guild.members.fetch(id).catch(() => null);
+  }));
+  const targets = participantIds.filter((id, index) =>
+    id === ticket.creator_id || !members[index] || !client.isStaff(members[index], ticketType)
+  );
+
+  const participantPerms = { ...perms };
+  if (Object.prototype.hasOwnProperty.call(perms, 'SendMessages')) {
+    participantPerms.SendMessagesInThreads = perms.SendMessages;
+  }
+  const results = await Promise.allSettled(targets.map(id =>
+    channel.permissionOverwrites.edit(id, participantPerms)
+  ));
+  const failures = results
+    .map((result, index) => ({ result, id: targets[index] }))
+    .filter(item => item.result.status === 'rejected');
+
+  for (const { result, id } of failures) {
+    client.logger.warn(`[Tickets] Permission edit for ${id} failed: ${result.reason?.message ?? result.reason}`);
+  }
+  if (strict && failures.length > 0) {
     await restoreOverwrites(channel, snapshots);
-    throw new Error(`No se pudieron actualizar los permisos de los participantes: ${error.message}`);
+    throw new Error(`No se pudieron actualizar los permisos de los participantes: ${failures[0].result.reason?.message ?? failures[0].result.reason}`);
   }
   return snapshots;
 }

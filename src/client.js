@@ -128,6 +128,13 @@ class TicketClient extends Client {
     if (configuredAdminIds.length !== this.adminUserIds.size) {
       this.logger.warn('[Access] ADMIN_USER_IDS contiene IDs inválidos; se ignorarán.');
     }
+    const configuredDeveloperRoleId = String(process.env.DEVELOPER_ROLE_ID || '').trim();
+    this.developerRoleId = configuredDeveloperRoleId && snowflakePattern.test(configuredDeveloperRoleId)
+      ? configuredDeveloperRoleId
+      : '';
+    if (configuredDeveloperRoleId && !this.developerRoleId) {
+      this.logger.warn('[Access] DEVELOPER_ROLE_ID no es un ID de Discord válido (17–20 dígitos); se ignorará.');
+    }
     const configuredSupervisorRoleIds = String(process.env.SUPERVISOR_ROLE_IDS || '')
       .split(',').map(id => id.trim()).filter(Boolean);
     this.supervisorRoleIds = new Set(configuredSupervisorRoleIds.filter(id => snowflakePattern.test(id)));
@@ -258,10 +265,20 @@ class TicketClient extends Client {
     return Boolean(this.ownerUserId && userId === this.ownerUserId);
   }
 
-  /** Only IDs listed in ADMIN_USER_IDS, plus the configured owner, are bot admins. */
+  /** The configured developer role receives global administrative access, except OWNERBOT-only commands. */
+  isDeveloperUser(member) {
+    if (!member || !this.developerRoleId) return false;
+    return Boolean(member.roles?.cache?.has(this.developerRoleId));
+  }
+
+  /** Explicit admins, OWNERBOT and the configured Developer role are administrators. */
   isAdminUser(user) {
     const userId = user?.user?.id || user?.id;
-    return Boolean(userId && (this.isOwner(user) || this.adminUserIds?.has(userId)));
+    return Boolean(userId && (
+      this.isOwner(user) ||
+      this.adminUserIds?.has(userId) ||
+      this.isDeveloperUser(user)
+    ));
   }
 
   isSupervisor(member) {

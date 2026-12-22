@@ -1,3 +1,4 @@
+const { parseColor } = require('../utils/embeds');
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 const { addToBlacklist, removeFromBlacklist, isBlacklisted, getBlacklist } = require('../database');
 
@@ -63,7 +64,7 @@ module.exports = {
 
       const embed = new EmbedBuilder()
         .setTitle(client.t('embeds.blacklistList.title'))
-        .setColor(0xed4245)
+        .setColor(parseColor(client.config.mainColor ?? '#B86B2B'))
         .setTimestamp()
         .setFooter({ text: client.t('embeds.blacklistList.footer', { count: String(list.length) }) })
         .setDescription(

@@ -1883,39 +1883,47 @@ async function editParticipantAccess(client, channel, ticket, perms, { strict = 
  */
 async function addTicketParticipant(client, channel, ticket, userId, actor = null) {
   if (!channel || !userId) throw new Error('No se pudo identificar el canal o participante.');
-  return withTicketPermissionTransition(channel.id, 'participant:add', async () => {
-    const fresh = await db.getTicketByChannel(channel.id);
-    if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-    if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
-    if (userId === fresh.creator_id) throw new Error('El creador ya tiene acceso al ticket.');
-    await channel.permissionOverwrites.edit(userId, {
-      ViewChannel: true, SendMessages: !fresh.locked, ReadMessageHistory: true,
-    });
-    return fresh;
+
+  // Keep MSK's direct action semantics: a selected user gets one member
+  // overwrite immediately. Do not route this through the lifecycle guard;
+  // participant changes must not get stuck behind close/reopen or each other.
+  const fresh = await db.getTicketByChannel(channel.id);
+  if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+  if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
+  if (userId === fresh.creator_id) throw new Error('El creador ya tiene acceso al ticket.');
+
+  await channel.permissionOverwrites.edit(userId, {
+    ViewChannel: true,
+    SendMessages: !fresh.locked,
+    ReadMessageHistory: true,
   });
+  return fresh;
 }
 
 async function removeTicketParticipant(client, channel, ticket, userId, actor = null) {
   if (!channel || !userId) throw new Error('No se pudo identificar el canal o participante.');
-  return withTicketPermissionTransition(channel.id, 'participant:remove', async () => {
-    const fresh = await db.getTicketByChannel(channel.id);
-    if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-    if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
-    if (userId === fresh.creator_id) throw new Error(client.t('messages.cannotRemoveCreator'));
-    if (userId === fresh.claimed_by) throw new Error('Transfiere o libera el ticket antes de retirar al encargado.');
-    const overwrite = channel.permissionOverwrites.cache.get(userId);
-    if (!overwrite || overwrite.type !== OverwriteType.Member) {
-      throw new Error('Esa persona no tiene acceso añadido directamente a este ticket.');
-    }
-    const member = channel.guild.members.cache?.get(userId)
-      ?? await channel.guild.members.fetch(userId).catch(() => null);
-    if (userId === client.ownerUserId || client.adminUserIds?.has(userId) ||
-        (member && (client.isSupervisor?.(member) || client.isAdminUser?.(member)))) {
-      throw new Error('No puedes retirar el acceso de un administrador o supervisor.');
-    }
-    await channel.permissionOverwrites.delete(userId);
-    return fresh;
-  });
+
+  // Match MSK: removing a participant is a direct deletion of that member
+  // overwrite. No action queue/lock is involved.
+  const fresh = await db.getTicketByChannel(channel.id);
+  if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+  if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
+  if (userId === fresh.creator_id) throw new Error(client.t('messages.cannotRemoveCreator'));
+  if (userId === fresh.claimed_by) throw new Error('Transfiere o libera el ticket antes de retirar al encargado.');
+
+  const overwrite = channel.permissionOverwrites.cache.get(userId);
+  if (!overwrite || overwrite.type !== OverwriteType.Member) {
+    throw new Error('Esa persona no tiene acceso añadido directamente a este ticket.');
+  }
+  const member = channel.guild.members.cache?.get(userId)
+    ?? await channel.guild.members.fetch(userId).catch(() => null);
+  if (userId === client.ownerUserId || client.adminUserIds?.has(userId) ||
+      (member && (client.isSupervisor?.(member) || client.isAdminUser?.(member)))) {
+    throw new Error('No puedes retirar el acceso de un administrador o supervisor.');
+  }
+
+  await channel.permissionOverwrites.delete(userId);
+  return fresh;
 }
 
 function buildRatingRow(ticketId) {

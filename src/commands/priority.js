@@ -37,6 +37,7 @@ module.exports = {
       const updated = await withTicketActionLock(channel.id, 'priority change', async () => {
         const fresh = await getTicketByChannel(interaction.channelId);
         if (!fresh) throw new Error(client.t('messages.notATicket'));
+        if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) throw new Error(client.t('messages.onlyStaff'));
         if (fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
         if (fresh.priority === priority) {
           throw new Error(client.t('messages.priorityAlreadySet', { priority: client.t(`priorities.${priority}`) }));

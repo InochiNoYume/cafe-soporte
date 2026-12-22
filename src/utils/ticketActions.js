@@ -1105,7 +1105,7 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
         ticketClosedEmbed(client, { closer, reason }),
         ...(closedBanner ? [closedBanner.embed] : []),
       ],
-      components: [deleteRow],
+      components: buildTicketMessageComponents(client, updatedTicket, deleteRow),
       ...(closedBanner?.files.length ? { files: closedBanner.files } : {}),
     });
   }
@@ -1215,7 +1215,7 @@ function buildReopenedTicketFields(existingFields, ticket = null, client = null)
     ? (client.config.ticketTypes?.find(type => type.codeName === ticket.type)?.name || ticket.type)
     : first(['tipo', 'type'])?.value;
   const priorityValue = ticket?.priority && client
-    ? client.t(`priorities.${ticket.priority}`)
+    ? `${priorityEmoji(ticket.priority)} ${client.t(`priorities.${ticket.priority}`)}`
     : first(['prioridad', 'priority'])?.value;
   fields.push({ name: 'RESPONSABLE', value: String(assignee).slice(0, 1024), inline: true });
   if (typeValue != null) fields.push({ name: 'TIPO', value: String(typeValue).slice(0, 1024), inline: true });

@@ -1,6 +1,6 @@
 const { MessageFlags, OverwriteType } = require('discord.js');
 const { getTicketByChannel } = require('../../database');
-const { refreshTicketMessage, scheduleTicketPresentation } = require('../../utils/ticketActions');
+const { refreshTicketMessage, scheduleTicketPresentation, withTicketPermissionTransition } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_participantRemove',
@@ -59,7 +59,7 @@ module.exports = {
 
       // Match MSK's direct participant removal: remove only the selected
       // member's explicit participant overwrite, without a shared action queue.
-      await channel.permissionOverwrites.delete(userId);
+      await withTicketPermissionTransition(channel.id, 'participant:remove', () => channel.permissionOverwrites.delete(userId));
       scheduleTicketPresentation(client, channel.id, 'Participant', [
         () => refreshTicketMessage(channel, !!fresh.claimed_by, fresh, {}, client),
       ]);

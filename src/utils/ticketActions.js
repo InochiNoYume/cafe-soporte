@@ -286,7 +286,7 @@ function buildTicketBanner(client, state) {
 
   const stateLabel = state === 'closed' ? 'Ticket Cerrado' : 'Ticket Abierto';
   const embed = new EmbedBuilder()
-    .setColor(parseInt(String(client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
+    .setColor(parseColor(client.config.mainColor ?? '#B86B2B'))
     .setImage(config.url || `attachment://${path.basename(config.file)}`)
     .setFooter({ text: `${marker} ${stateLabel}` });
   const files = imagePath
@@ -1022,7 +1022,7 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
     const fields = buildClosedTicketFields(previousEmbed.fields ?? [], ticket, closer, reason, client);
     const closedEmbed = EmbedBuilder.from(previousEmbed)
       .setTitle(client.t('embeds.ticketClosed.title'))
-      .setColor(parseInt(String(client.config.embedColors?.ticketClosed ?? '#6E473B').replace('#', ''), 16) || 0x6E473B)
+      .setColor(parseColor(client.config.embedColors?.ticketClosed ?? '#6E473B'))
       .setFields(fields);
     // Replace the old open-state banner in-place instead of posting a second banner.
     const preservedEmbeds = mainTicketMessage.embeds.slice(1)
@@ -1095,39 +1095,51 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
         }
       }
     
-      // 8. Rating request
+      // 8. A ticket is eligible for one rating request only, even if it is reopened and closed again.
       const ratingCfg = client.config.ratingSystem;
       if (ratingCfg?.enabled) {
-        const ratingRow   = buildRatingRow(ticket.id);
-        const ratingEmbed = ratingRequestEmbed(client, { count: ticket.id });
-    
-        let ratingSentByDm = false;
-        if (ratingCfg.dmUser) {
-          try {
-            const creator = await channel.guild.members.fetch(ticket.creator_id);
-            await creator.user.send({ embeds: [ratingEmbed], components: [ratingRow] });
-            ratingSentByDm = true;
-            client.logger.info(`[performClose] Rating DM sent to ${creator.user.tag}`);
-          } catch (err) {
-            client.logger.warn(`[performClose] Could not send rating DM (${ticket.creator_id}): ${err.message}`);
+        const existingRating = await db.getRating(ticket.id).catch(error => {
+          client.logger.warn(`[Rating] Could not check existing rating for ticket #${ticket.id}: ${error.message}`);
+          return { lookupFailed: true };
+        });
+        if (existingRating) {
+          client.logger.info(`[Rating] Skipped duplicate rating request for ticket #${ticket.id}; a rating already exists or could not be checked.`);
+        } else {
+        const ratingCfg = client.config.ratingSystem;
+        if (ratingCfg?.enabled) {
+          const ratingRow   = buildRatingRow(ticket.id);
+          const ratingEmbed = ratingRequestEmbed(client, { count: ticket.id });
+      
+          let ratingSentByDm = false;
+          if (ratingCfg.dmUser) {
+            try {
+              const creator = await channel.guild.members.fetch(ticket.creator_id);
+              await creator.user.send({ embeds: [ratingEmbed], components: [ratingRow] });
+              ratingSentByDm = true;
+              client.logger.info(`[performClose] Rating DM sent to ${creator.user.tag}`);
+            } catch (err) {
+              client.logger.warn(`[performClose] Could not send rating DM (${ticket.creator_id}): ${err.message}`);
+            }
+          }
+      
+          // If DM delivery is disabled or unavailable, keep the creator's closed
+          // ticket visible as read-only so the rating controls remain reachable.
+          if (!ratingSentByDm) {
+            await channel.permissionOverwrites.edit(ticket.creator_id, {
+              ViewChannel: true, ReadMessageHistory: true, SendMessages: false,
+            }).catch(error => client.logger.warn(`[Rating] Could not grant read-only access to ${ticket.creator_id}: ${error.message}`));
+            await channel.send({
+              content: `<@${ticket.creator_id}>`,
+              embeds: [ratingEmbed],
+              components: [ratingRow],
+              allowedMentions: { users: [ticket.creator_id], parse: [], repliedUser: false },
+            }).catch(error => client.logger.warn(`[Rating] Could not publish in-channel request: ${error.message}`));
           }
         }
-    
-        // If DM delivery is disabled or unavailable, keep the creator's closed
-        // ticket visible as read-only so the rating controls remain reachable.
-        if (!ratingSentByDm) {
-          await channel.permissionOverwrites.edit(ticket.creator_id, {
-            ViewChannel: true, ReadMessageHistory: true, SendMessages: false,
-          }).catch(error => client.logger.warn(`[Rating] Could not grant read-only access to ${ticket.creator_id}: ${error.message}`));
-          await channel.send({
-            content: `<@${ticket.creator_id}>`,
-            embeds: [ratingEmbed],
-            components: [ratingRow],
-            allowedMentions: { users: [ticket.creator_id], parse: [], repliedUser: false },
-          }).catch(error => client.logger.warn(`[Rating] Could not publish in-channel request: ${error.message}`));
-        }
+      
+          }
       }
-    
+
       // 9. Keep the channel in the shared ticket category; only its name changes.
       // Strip legacy priority markers + separator, then prepend "closed-"
       // e.g. legacy priority-prefixed channel names become "closed-ticket-max"
@@ -1245,7 +1257,7 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
         if (openBanner) preservedEmbeds.push(openBanner.embed);
         const reopenedEmbed = EmbedBuilder.from(previousEmbed)
           .setTitle(client.t('embeds.ticketOpened.title'))
-          .setColor(parseInt(String(client.config.embedColors?.ticketReopened ?? client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
+          .setColor(parseColor(client.config.embedColors?.ticketReopened ?? client.config.mainColor ?? '#B86B2B'))
           .setFields(fields);
         const reopenPayload = {
           embeds: [reopenedEmbed, ...preservedEmbeds],

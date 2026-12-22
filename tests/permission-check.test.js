@@ -46,3 +46,42 @@ test('startup hierarchy check only warns for roles the bot actually edits', () =
     else process.env.GUILD_ID = previousGuild;
   }
 });
+
+
+test('developer role grants admin access only when the guild member is available', () => {
+  const { TicketClient } = require('../src/client');
+  const member = {
+    id: 'developer-user',
+    roles: { cache: new Set(['developer-role']) },
+  };
+  const client = {
+    developerRoleId: 'developer-role',
+    ownerUserId: '',
+    adminUserIds: new Set(),
+    guilds: { cache: new Map() },
+    isOwner: TicketClient.prototype.isOwner,
+    isDeveloperUser: TicketClient.prototype.isDeveloperUser,
+  };
+
+  assert.equal(TicketClient.prototype.isAdminUser.call(client, member), true);
+  assert.equal(
+    TicketClient.prototype.isAdminUser.call(client, { id: 'developer-user' }),
+    false,
+    'a bare User without a cached GuildMember must not inherit the developer role',
+  );
+});
+
+test('explicit admin IDs and OWNERBOT remain administrators', () => {
+  const { TicketClient } = require('../src/client');
+  const client = {
+    developerRoleId: 'developer-role',
+    ownerUserId: 'owner-user',
+    adminUserIds: new Set(['admin-user']),
+    guilds: { cache: new Map() },
+    isOwner: TicketClient.prototype.isOwner,
+    isDeveloperUser: TicketClient.prototype.isDeveloperUser,
+  };
+
+  assert.equal(TicketClient.prototype.isAdminUser.call(client, { id: 'admin-user' }), true);
+  assert.equal(TicketClient.prototype.isAdminUser.call(client, { id: 'owner-user' }), true);
+});

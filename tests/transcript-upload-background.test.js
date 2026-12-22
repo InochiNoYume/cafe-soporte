@@ -8,6 +8,10 @@ process.env.DATABASE_URL = 'sqlite::memory:';
 process.env.MSK_API_KEY = 'test-api-key';
 process.env.MSK_API_URL = 'https://msk.example.test';
 
+let releaseGeneration;
+let generationStarted = false;
+let generationCalls = 0;
+
 const transcriptPath = path.resolve(__dirname, '../src/utils/transcript.js');
 require.cache[transcriptPath] = {
   id: transcriptPath,
@@ -15,8 +19,14 @@ require.cache[transcriptPath] = {
   loaded: true,
   exports: {
     fetchAllMessages: async () => [],
-    generateTranscript: async (_channel, _ticket, _guild, _design, attachmentUrls) =>
-      attachmentUrls ? '<html>hosted transcript</html>' : '<html>fallback transcript</html>',
+    generateTranscript: async (_channel, _ticket, _guild, _design, attachmentUrls) => {
+      generationCalls++;
+      if (generationCalls === 1) {
+        generationStarted = true;
+        await new Promise(resolve => { releaseGeneration = resolve; });
+      }
+      return attachmentUrls ? '<html>hosted transcript</html>' : '<html>fallback transcript</html>';
+    },
   },
 };
 
@@ -85,10 +95,17 @@ test('closing a ticket does not wait for the hosted transcript upload', async t 
   );
 
   assert.equal(closed.status, 'closed');
-  for (let i = 0; i < 5 && !uploadStarted; i++) {
+  for (let i = 0; i < 50 && !generationStarted; i++) {
     await new Promise(resolve => setImmediate(resolve));
   }
-  assert.equal(uploadStarted, true, 'the upload should have started in the background');
+  assert.equal(generationStarted, true, 'HTML generation should continue after close has returned');
+  assert.equal(uploadStarted, false, 'the upload must wait for the deliberately paused HTML generation');
+  releaseGeneration();
+
+  for (let i = 0; i < 50 && !uploadStarted; i++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(uploadStarted, true, 'the upload should start after background HTML generation');
   assert.equal(logPayloads.length, 1);
   assert.equal(logPayloads[0].files, undefined);
 
@@ -98,7 +115,7 @@ test('closing a ticket does not wait for the hosted transcript upload', async t 
     status: 200,
     json: async () => ({ url: 'https://msk.example.test/transcript/test', tier: 'test' }),
   });
-  for (let i = 0; i < 5 && logPayloads.length < 2; i++) {
+  for (let i = 0; i < 50 && logPayloads.length < 2; i++) {
     await new Promise(resolve => setImmediate(resolve));
   }
   assert.equal(logPayloads.length, 2);

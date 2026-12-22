@@ -76,16 +76,24 @@ function setup({ slowPresentation = false, claimedBy = null } = {}) {
   };
 }
 
-test('slow presentation never blocks the next ticket action', async t => {
+test('claim and release await the main summary but never wait for the channel topic', async t => {
   const f = setup({ slowPresentation: true, claimedBy: 'staff' });
   t.after(f.restore);
-  const release = performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
+  let releaseFinished = false;
+  const release = performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage)
+    .then(value => { releaseFinished = true; return value; });
+
+  // SQLite changes first, while the visible summary remains part of the awaited action.
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.state.claimed_by, null);
+  assert.equal(releaseFinished, false);
+
+  // Resolving the summary edit completes release; the detached topic request is still pending.
+  f.editGate.resolve();
   const updated = await release;
   assert.equal(updated.claimed_by, null);
-  assert.equal(f.state.claimed_by, null);
+  assert.equal(releaseFinished, true);
 
-  // Reclaim while the previous topic/message edits are still pending.
-  // The new presentation must start immediately rather than queue behind them.
   const reclaimed = await performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
   assert.equal(reclaimed.claimed_by, 'staff');
   assert.equal(f.state.claimed_by, 'staff');
@@ -94,10 +102,8 @@ test('slow presentation never blocks the next ticket action', async t => {
     '<@staff>',
   );
 
-  // The presentation calls are still pending, but later actions are not held.
   assert.equal(await withTicketActionLock(f.channel.id, 'claim', async () => 'next action can start'), 'next action can start');
   f.topicGate.resolve();
-  f.editGate.resolve();
   await new Promise(resolve => setImmediate(resolve));
 });
 

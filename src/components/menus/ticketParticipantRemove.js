@@ -1,5 +1,6 @@
 const { MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../../database');
+const { refreshTicketMessage } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_participantRemove',
@@ -47,6 +48,7 @@ module.exports = {
       // Match MSK's direct participant removal: remove the selected member
       // overwrite without routing through a shared action queue.
       await channel.permissionOverwrites.delete(userId);
+      await refreshTicketMessage(channel, !!fresh.claimed_by, fresh, {}, client);
       return interaction.editReply(`Se retiró el acceso a <@${userId}>.`);
     } catch (error) {
       client.logger.error('[TicketParticipants/Remove] ', error);

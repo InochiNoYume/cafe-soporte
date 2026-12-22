@@ -1954,7 +1954,7 @@ async function addTicketParticipant(client, channel, ticket, userId, actor = nul
   // Match the MSK action flow: finish the permission change, then await the
   // persistent ticket summary refresh so the participant list is not stale.
   await refreshTicketMessage(channel, Boolean(fresh.claimed_by), fresh, {}, client, null, true);
-  void sendTicketEventLog(client, channel, fresh, 'participant_removed', actor?.id, { Participante: `<@${userId}>` });
+  void sendTicketEventLog(client, channel, fresh, 'participant_added', actor?.id, { Participante: `<@${userId}>` });
   return fresh;
 }
 

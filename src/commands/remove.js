@@ -25,6 +25,7 @@ module.exports = {
       await withTicketActionLock(channel.id, 'remove participant', async () => {
         const ticket = await getTicketByChannel(interaction.channelId);
         if (!ticket) throw new Error(client.t('messages.notATicket'));
+        if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) throw new Error(client.t('messages.onlyStaff'));
         if (ticket.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
         if (user.id === ticket.creator_id) throw new Error(client.t('messages.cannotRemoveCreator'));
         if (user.id === ticket.claimed_by) throw new Error('Transfiere o libera el ticket antes de retirar al encargado.');

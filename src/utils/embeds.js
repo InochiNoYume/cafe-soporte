@@ -103,7 +103,8 @@ function panelAttributionEmbed(client) {
 }
 
 function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers }) {
-  const priorityLabel = client.t(`priorities.${priority}`);
+  const priorityEmoji = ({ low: '🟢', medium: '🟡', high: '🟠', urgent: '🔴' })[priority] ?? '🟡';
+  const priorityLabel = `${priorityEmoji} ${client.t(`priorities.${priority}`)}`;
 
   let description = configuredText(client, 'ticketOpenedDescription', client.t('embeds.ticketOpened.description'), {
     user: `<@${user.id}>`, type: ticketType.name, priority: priorityLabel,

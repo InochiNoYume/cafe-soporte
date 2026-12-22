@@ -4,6 +4,7 @@
  * Subcommands: send <name> | list
  * Staff-only. Supports autocomplete.
  */
+const { parseColor } = require('../utils/embeds');
 const {
   SlashCommandBuilder,
   EmbedBuilder,
@@ -99,7 +100,7 @@ module.exports = {
 
       const embed = new EmbedBuilder()
         .setTitle(client.t('embeds.snippetList.title'))
-        .setColor(client.config.mainColor ?? '#5865F2')
+        .setColor(parseColor(client.config.mainColor ?? '#B86B2B'))
         .setDescription(
           snippets
             .map(s =>
@@ -151,7 +152,7 @@ module.exports = {
       if (snippet.embed) {
         const embed = new EmbedBuilder()
           .setDescription(content)
-          .setColor(snippet.embed.color ?? client.config.mainColor ?? '#5865F2');
+          .setColor(parseColor(snippet.embed.color ?? client.config.mainColor ?? '#B86B2B'));
         if (snippet.embed.title) embed.setTitle(snippet.embed.title);
         payload.embeds = [embed];
       } else {

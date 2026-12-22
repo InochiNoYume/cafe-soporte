@@ -21,7 +21,7 @@ function applicationComponents(isOpen) {
     new ButtonBuilder()
       .setCustomId('tb_staffApply')
       .setLabel('Enviar postulación')
-      .setStyle(ButtonStyle.Primary)
+      .setStyle(ButtonStyle.Secondary)
   )];
 }
 

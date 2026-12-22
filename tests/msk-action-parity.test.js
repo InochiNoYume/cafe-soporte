@@ -5,10 +5,15 @@ const { OverwriteType } = require('discord.js');
 const db = require('../src/database');
 const originalGetTicketByChannel = db.getTicketByChannel;
 const originalClaimTicket = db.claimTicket;
+const originalSetPriority = db.setPriority;
+const originalLockTicket = db.lockTicket;
+const originalUnlockTicket = db.unlockTicket;
 const {
   addTicketParticipant,
   removeTicketParticipant,
   performTransfer,
+  performPriorityChange,
+  performLockChange,
 } = require('../src/utils/ticketActions');
 
 const ticket = {
@@ -125,7 +130,43 @@ test('transfer reuses the claim/unclaim permission transitions and updates the a
   assert.equal(calls.some(([kind, id]) => kind === 'edit' && id === 'staff-role'), true);
 });
 
+
+test('priority helper commits the selected value through the shared action', async () => {
+  let savedPriority = null;
+  db.getTicketByChannel = async () => ({ ...ticket, priority: 'medium' });
+  db.setPriority = async (_channelId, value) => { savedPriority = value; };
+  const { channel } = makeChannel();
+  const updated = await performPriorityChange(makeClient(), channel, ticket, 'urgent', { id: 'actor' });
+  assert.equal(savedPriority, 'urgent');
+  assert.equal(updated.priority, 'urgent');
+});
+
+test('lock helper updates participant permissions and persists the locked state', async () => {
+  let locked = false;
+  db.getTicketByChannel = async () => ({ ...ticket, locked: 0 });
+  db.lockTicket = async () => { locked = true; };
+  const { channel, calls } = makeChannel();
+  const updated = await performLockChange(makeClient(), channel, ticket, true, { id: 'actor' });
+  assert.equal(locked, true);
+  assert.equal(updated.locked, 1);
+  assert.equal(calls.some(([kind, id, perms]) => kind === 'edit' && id === 'creator' && perms.SendMessages === false), true);
+});
+
+test('lock helper restores permission snapshots when the database write fails', async () => {
+  db.getTicketByChannel = async () => ({ ...ticket, locked: 0 });
+  db.lockTicket = async () => { throw new Error('database unavailable'); };
+  const { channel, calls } = makeChannel();
+  await assert.rejects(
+    performLockChange(makeClient(), channel, ticket, true, { id: 'actor' }),
+    /database unavailable/
+  );
+  assert.equal(calls.some(([kind, id, perms]) => kind === 'edit' && id === 'creator' && perms.SendMessages === true), true);
+});
+
 test.after(() => {
   db.getTicketByChannel = originalGetTicketByChannel;
   db.claimTicket = originalClaimTicket;
+  db.setPriority = originalSetPriority;
+  db.lockTicket = originalLockTicket;
+  db.unlockTicket = originalUnlockTicket;
 });

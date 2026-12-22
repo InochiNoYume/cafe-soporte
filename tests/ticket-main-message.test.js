@@ -36,7 +36,7 @@ test('the main ticket message is found beyond the newest 100 messages', async ()
 
   const found = await findTicketMainMessage(channel, {
     user: { id: 'bot' },
-    logger: { warn() {} },
+    logger: { warn(...args) { console.error(...args); } },
   });
 
   assert.equal(found, olderMain);

@@ -1983,10 +1983,12 @@ async function restoreOverwrites(channel, snapshots) {
 async function applyClaimPermissions(client, channel, ticket, staffId) {
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(ticket), client.config)
     .filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
-  const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, ticket);
   const supervisorRoleIds = [...(client.supervisorRoleIds ?? [])].filter(id => channel.guild.roles.cache.has(id));
-  const supervisorMemberIds = await getSupervisorMemberIds(client, channel);
-  const privilegedMemberIds = await getPrivilegedMemberIds(client, channel.guild, [ticket.creator_id]);
+  const [staffMemberIds, supervisorMemberIds, privilegedMemberIds] = await Promise.all([
+    getStaffMemberOverwriteIds(client, channel, ticket),
+    getSupervisorMemberIds(client, channel),
+    getPrivilegedMemberIds(client, channel.guild, [ticket.creator_id]),
+  ]);
   const ids = [...new Set([...roleIds, ...supervisorRoleIds, ...supervisorMemberIds, ...privilegedMemberIds, ...staffMemberIds, staffId])];
   const snapshots = ids.map(id => captureOverwrite(channel, id));
 
@@ -2141,10 +2143,12 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
 
   const roleIds = getEffectiveStaffRoles(client.ticketTypeOf(fresh), client.config)
     .filter(id => channel.guild.roles.cache.has(id) && !client.supervisorRoleIds?.has(id));
-  const staffMemberIds = await getStaffMemberOverwriteIds(client, channel, fresh);
   const supervisorRoleIds = [...(client.supervisorRoleIds ?? [])].filter(id => channel.guild.roles.cache.has(id));
-  const supervisorMemberIds = await getSupervisorMemberIds(client, channel);
-  const privilegedMemberIds = await getPrivilegedMemberIds(client, channel.guild, [fresh.creator_id]);
+  const [staffMemberIds, supervisorMemberIds, privilegedMemberIds] = await Promise.all([
+    getStaffMemberOverwriteIds(client, channel, fresh),
+    getSupervisorMemberIds(client, channel),
+    getPrivilegedMemberIds(client, channel.guild, [fresh.creator_id]),
+  ]);
   const touchedIds = [...new Set([...roleIds, ...supervisorRoleIds, ...supervisorMemberIds, ...privilegedMemberIds, ...staffMemberIds, fresh.claimed_by, newStaffId])];
   const snapshots = touchedIds.map(id => captureOverwrite(channel, id));
 

@@ -11,10 +11,10 @@ module.exports = {
         .setDescription('Nivel de prioridad del ticket.')
         .setRequired(true)
         .addChoices(
-          { name: '▽ Baja', value: 'low' },
-          { name: '◇ Media', value: 'medium' },
-          { name: '◆ Alta', value: 'high' },
-          { name: '! Urgente', value: 'urgent' },
+          { name: '🟢 Baja', value: 'low' },
+          { name: '🟡 Media', value: 'medium' },
+          { name: '🟠 Alta', value: 'high' },
+          { name: '🔴 Urgente', value: 'urgent' },
         )
     ),
 

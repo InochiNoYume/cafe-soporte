@@ -343,7 +343,7 @@ function userStatsEmbed(client, user, stats) {
   );
 
   const weeklyRanking = (stats.weeklyTopStaff ?? []).length
-    ? stats.weeklyTopStaff.map((staff, index) => `${index + 1}. <@${staff.staff_id}> — ${staff.count}`).join('\\n')
+    ? stats.weeklyTopStaff.map((staff, index) => `${index + 1}. <@${staff.staff_id}> — ${staff.count} resueltos · ${staff.avgRating != null ? `${Number(staff.avgRating).toFixed(1)}/5` : 'Sin valoraciones'} (${staff.ratingCount ?? 0})`).join('\\n')
     : 'Aún no hay tickets resueltos esta semana.';
   embed.addFields({ name: 'Clasificación semanal del equipo', value: weeklyRanking, inline: false });
 

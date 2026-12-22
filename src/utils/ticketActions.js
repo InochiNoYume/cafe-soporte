@@ -1166,8 +1166,7 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
       // Strip legacy priority markers + separator, then prepend "closed-"
       // e.g. legacy priority-prefixed channel names become "closed-ticket-max"
       //      "ticket-max"    → "closed-ticket-max"
-      const legacyPriorityMarkers = String.fromCodePoint(0x1F7E2, 0x1F7E1, 0x1F7E0, 0x1F534);
-      const baseName = channel.name.replace(new RegExp('^[' + legacyPriorityMarkers + ']-?'), '');
+      const baseName = channel.name.replace(/^(?:🟢|🟡|🟠|🔴|🟤)-?/u, '');
       const closedName = `closed-${withPriorityChannelName(baseName, updatedTicket.priority)}`.substring(0, 100);
       await channel.setName(closedName).catch(err =>
         client.logger.warn(`[performClose] setName failed: ${err.message}`)

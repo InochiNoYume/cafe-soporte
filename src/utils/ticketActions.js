@@ -1213,14 +1213,18 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
   }
   ticket = fresh;
 
-  // 1. Follow upstream MSK's direct lifecycle sequence: persist the reopen,
-  // then restore participant access. Permission cleanup is best-effort so a
-  // stale overwrite cannot leave a successfully reopened ticket half-finished.
+  // Match upstream MSK's lifecycle order: restore the creator's and added
+  // participants' access first, then persist the open state. If the permission
+  // operation itself throws, the database remains closed instead of advertising
+  // an open ticket whose requester still cannot access the channel.
+  await editParticipantAccess(client, channel, fresh, {
+    ViewChannel: true,
+    SendMessages: !fresh.locked,
+  });
   await db.reopenTicket(channel.id);
   const updated = await db.getTicketByChannel(channel.id)
-    ?? { ...ticket, status: 'open', closed_by: null, closed_at: null, close_reason: null };
+    ?? { ...fresh, status: 'open', closed_by: null, closed_at: null, close_reason: null };
   if (updated.status !== 'open') throw new Error('La base de datos no confirmó la reapertura del ticket.');
-  await editParticipantAccess(client, channel, updated, { ViewChannel: true, SendMessages: !updated.locked });
 
   // 3. The ticket remains in the one shared ticket category.
 

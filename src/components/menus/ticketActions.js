@@ -1,6 +1,6 @@
 const { ActionRowBuilder, UserSelectMenuBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const { getTicketByChannel, setPriority, lockTicket, unlockTicket } = require('../../database');
-const { updateChannelTopic, refreshTicketMessage, editParticipantAccess, restoreOverwrites, scheduleTicketPresentation } = require('../../utils/ticketActions');
+const { updateChannelTopic, refreshTicketMessage, editParticipantAccess, restoreOverwrites, scheduleTicketPresentation, withTicketPermissionTransition } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_ticketActions',
@@ -105,28 +105,30 @@ module.exports = {
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
       try {
-        // Match MSK's lock/unlock sequence: update participant permissions,
-        // persist the lock state, then refresh the summary asynchronously.
-        const fresh = await getTicketByChannel(interaction.channelId);
-        if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-        if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) {
-          throw new Error(client.t('messages.onlyStaff'));
-        }
-        if (!!fresh.locked === shouldLock) {
-          throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
-        }
-        const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: !shouldLock }, { strict: true });
-        try {
-          if (shouldLock) await lockTicket(fresh.channel_id);
-          else await unlockTicket(fresh.channel_id);
-        } catch (error) {
-          await restoreOverwrites(channel, permissionSnapshots);
-          throw error;
-        }
-        const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
-        scheduleTicketPresentation(client, channel.id, 'Lock', [
-          () => refreshTicketMessage(channel, !!fresh.claimed_by, updated, { locked: updated.locked }, client),
-        ]);
+        await withTicketPermissionTransition(channel.id, action, async () => {
+          // Match MSK's direct permission flow, but prevent a conflicting
+          // participant/lifecycle overwrite from interleaving this transition.
+          const fresh = await getTicketByChannel(interaction.channelId);
+          if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+          if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) {
+            throw new Error(client.t('messages.onlyStaff'));
+          }
+          if (!!fresh.locked === shouldLock) {
+            throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
+          }
+          const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: !shouldLock }, { strict: true });
+          try {
+            if (shouldLock) await lockTicket(fresh.channel_id);
+            else await unlockTicket(fresh.channel_id);
+          } catch (error) {
+            await restoreOverwrites(channel, permissionSnapshots);
+            throw error;
+          }
+          const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
+          scheduleTicketPresentation(client, channel.id, 'Lock', [
+            () => refreshTicketMessage(channel, !!fresh.claimed_by, updated, { locked: updated.locked }, client),
+          ]);
+        });
         return interaction.editReply(shouldLock ? 'La conversación quedó bloqueada.' : 'La conversación quedó desbloqueada.');
       } catch (error) {
         client.logger.error(`[TicketLock] ${error.message}`);

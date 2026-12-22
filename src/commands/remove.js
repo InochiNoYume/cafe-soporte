@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../database');
-const { withTicketPermissionTransition } = require('../utils/ticketActions');
+const { removeTicketParticipant } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -22,15 +22,7 @@ module.exports = {
     const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
     if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
     try {
-      await withTicketPermissionTransition(channel.id, 'remove participant', async () => {
-        const ticket = await getTicketByChannel(interaction.channelId);
-        if (!ticket) throw new Error(client.t('messages.notATicket'));
-        if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) throw new Error(client.t('messages.onlyStaff'));
-        if (ticket.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-        if (user.id === ticket.creator_id) throw new Error(client.t('messages.cannotRemoveCreator'));
-        if (user.id === ticket.claimed_by) throw new Error('Transfiere o libera el ticket antes de retirar al encargado.');
-        await channel.permissionOverwrites.delete(user.id);
-      });
+      await removeTicketParticipant(client, channel, ticket, user.id, interaction.member);
       return interaction.editReply(client.t('messages.userRemoved', { user: `<@${user.id}>` }));
     } catch (err) {
       client.logger.error('[Remove] Error:', err);

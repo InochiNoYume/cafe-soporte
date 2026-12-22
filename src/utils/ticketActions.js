@@ -27,6 +27,7 @@ const {
   ticketReopenedEmbed,
   ticketLogEmbed,
   ratingRequestEmbed,
+  parseColor,
 } = require('./embeds');
 
 const PRIORITY_SYMBOL = { low: '▽', medium: '◇', high: '◆', urgent: '!' };
@@ -1095,7 +1096,8 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
         }
       }
     
-      // 8. A ticket is eligible for one rating request only, even if it is reopened and closed again.
+      // 8. A ticket receives one rating request for its entire lifecycle.
+      // Reopening and closing it again must never generate another opportunity to rate.
       const ratingCfg = client.config.ratingSystem;
       if (ratingCfg?.enabled) {
         const existingRating = await db.getRating(ticket.id).catch(error => {
@@ -1103,13 +1105,10 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
           return { lookupFailed: true };
         });
         if (existingRating) {
-          client.logger.info(`[Rating] Skipped duplicate rating request for ticket #${ticket.id}; a rating already exists or could not be checked.`);
+          client.logger.info(`[Rating] Skipped rating request for ticket #${ticket.id}; a rating already exists or could not be checked.`);
         } else {
-        const ratingCfg = client.config.ratingSystem;
-        if (ratingCfg?.enabled) {
-          const ratingRow   = buildRatingRow(ticket.id);
+          const ratingRow = buildRatingRow(ticket.id);
           const ratingEmbed = ratingRequestEmbed(client, { count: ticket.id });
-      
           let ratingSentByDm = false;
           if (ratingCfg.dmUser) {
             try {
@@ -1121,9 +1120,8 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
               client.logger.warn(`[performClose] Could not send rating DM (${ticket.creator_id}): ${err.message}`);
             }
           }
-      
           // If DM delivery is disabled or unavailable, keep the creator's closed
-          // ticket visible as read-only so the rating controls remain reachable.
+          // ticket visible as read-only so the one rating request remains reachable.
           if (!ratingSentByDm) {
             await channel.permissionOverwrites.edit(ticket.creator_id, {
               ViewChannel: true, ReadMessageHistory: true, SendMessages: false,
@@ -1136,8 +1134,6 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
             }).catch(error => client.logger.warn(`[Rating] Could not publish in-channel request: ${error.message}`));
           }
         }
-      
-          }
       }
 
       // 9. Keep the channel in the shared ticket category; only its name changes.

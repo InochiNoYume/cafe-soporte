@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../database');
 const { withTicketActionLock } = require('../utils/ticketActions');
+const { sendTicketEventLog } = require('../utils/ticketLogs');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -46,6 +47,7 @@ module.exports = {
         }
         await interaction.channel.setName(newName);
       });
+      void sendTicketEventLog(client, interaction.channel, ticket, 'renamed', interaction.user.id, { 'Nuevo nombre': newName });
       return interaction.editReply(client.t('messages.ticketRenamed', { name: newName }));
     } catch (err) {
       client.logger.warn(`[Rename] Could not rename channel: ${err.message}`);

@@ -76,3 +76,33 @@ test('an unregistered component receives an ephemeral response instead of timing
   assert.equal(calls.length, 1);
   assert.match(calls[0].content, /ya no está disponible/);
 });
+
+test('a missing slash command receives an ephemeral response', async () => {
+  let response;
+  const interaction = {
+    ...baseInteraction(),
+    isChatInputCommand: () => true,
+    commandName: 'missing',
+    reply: async payload => { response = payload; },
+  };
+
+  await handler.execute(client(), interaction);
+
+  assert.match(response.content, /no está disponible/);
+  assert.ok(response.flags);
+});
+
+test('autocomplete is acknowledged with an empty result when configuration is pending', async () => {
+  let choices;
+  const interaction = {
+    ...baseInteraction(),
+    isAutocomplete: () => true,
+    respond: async value => { choices = value; },
+  };
+  const bot = client();
+  bot.configPending = ['GUILD_ID missing'];
+
+  await handler.execute(bot, interaction);
+
+  assert.deepEqual(choices, []);
+});

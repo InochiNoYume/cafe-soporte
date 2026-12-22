@@ -2321,6 +2321,63 @@ async function performUnclaim(client, channel, ticket, actorId = null, mainMessa
   return updated;
 }
 
+/**
+ * Shared priority action used by the slash command and ticket action menu.
+ * The database write is authoritative; the summary refresh is awaited and
+ * the channel topic is secondary best-effort work.
+ */
+async function performPriorityChange(client, channel, ticket, priority, actor = null) {
+  if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
+  if (!VALID_PRIORITIES.has(priority)) throw new Error('La prioridad seleccionada no es válida.');
+  const fresh = await db.getTicketByChannel(channel.id);
+  if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+  if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) {
+    throw new Error(client.t('messages.onlyStaff'));
+  }
+  if (fresh.priority === priority) {
+    throw new Error(client.t('messages.priorityAlreadySet', { priority: client.t(`priorities.${priority}`) }));
+  }
+  await db.setPriority(channel.id, priority);
+  const updated = { ...fresh, priority };
+  void updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client)
+    .catch(error => client.logger?.warn?.(`[Priority] Topic update failed: ${error.message}`));
+  await refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { priority }, client);
+  return updated;
+}
+
+/**
+ * Shared lock/unlock action for slash commands and the ticket action menu.
+ * Permission changes are strict and rolled back if SQLite cannot commit.
+ */
+async function performLockChange(client, channel, ticket, shouldLock, actor = null) {
+  if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
+  return withTicketPermissionTransition(channel.id, shouldLock ? 'lock' : 'unlock', async () => {
+    const fresh = await db.getTicketByChannel(channel.id);
+    if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+    if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) {
+      throw new Error(client.t('messages.onlyStaff'));
+    }
+    if (Boolean(fresh.locked) === Boolean(shouldLock)) {
+      throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
+    }
+
+    const snapshots = await editParticipantAccess(
+      client, channel, fresh, { SendMessages: !shouldLock }, { strict: true }
+    );
+    try {
+      if (shouldLock) await db.lockTicket(channel.id);
+      else await db.unlockTicket(channel.id);
+    } catch (error) {
+      await restoreOverwrites(channel, snapshots);
+      throw error;
+    }
+
+    const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
+    await refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { locked: updated.locked }, client);
+    return updated;
+  });
+}
+
 module.exports = {
   collectInlineImages,
   resolveAttachmentBudget,
@@ -2333,6 +2390,8 @@ module.exports = {
   performMove,
   performClaim,
   performUnclaim,
+  performPriorityChange,
+  performLockChange,
   captureFinalTranscript,
   buildTranscriptFile,
   waitForPendingCloses,

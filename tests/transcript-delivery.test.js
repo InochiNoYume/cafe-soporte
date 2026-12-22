@@ -14,7 +14,10 @@ const path = require('path');
 const transcriptPath = path.resolve(__dirname, '../src/utils/transcript.js');
 require.cache[transcriptPath] = {
   id: transcriptPath, filename: transcriptPath, loaded: true,
-  exports: { generateTranscript: async () => '<html>transcript</html>' },
+  exports: {
+    fetchAllMessages: async () => [],
+    generateTranscript: async () => '<html>transcript</html>',
+  },
 };
 
 process.env.DATABASE_URL = 'sqlite::memory:';
@@ -88,6 +91,10 @@ async function closeWith(closeOption) {
   } finally {
     global.fetch = realFetch;
   }
+  // Transcript rendering and delivery are intentionally detached from close.
+  for (let i = 0; i < 5 && sent.log.length < 2; i++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
   return sent;
 }
 
@@ -100,9 +107,9 @@ test('performClose returns the database row after the ticket is closed', async (
 test('without a key the transcript is attached to the log channel, with no warning', async () => {
   const sent = await closeWith({ dmUser: false });
 
-  assert.equal(sent.log.length, 1);
-  assert.equal(sent.log[0].files?.length, 1);
-  assert.equal(sent.log[0].content, undefined);
+  assert.equal(sent.log.length, 2);
+  assert.equal(sent.log[0].files, undefined);
+  assert.equal(sent.log[1].files?.[0]?.name, 'transcript-2.html');
 });
 
 test('dmUser: false sends no DM at all', async () => {

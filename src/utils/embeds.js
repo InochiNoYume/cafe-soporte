@@ -342,6 +342,11 @@ function userStatsEmbed(client, user, stats) {
     { name: client.t('embeds.userStats.avgRatingGiven'),  value: avgRatingGiven,                inline: true  },
   );
 
+  const weeklyRanking = (stats.weeklyTopStaff ?? []).length
+    ? stats.weeklyTopStaff.map((staff, index) => `${index + 1}. <@${staff.staff_id}> — ${staff.count}`).join('\\n')
+    : 'Aún no hay tickets resueltos esta semana.';
+  embed.addFields({ name: 'Clasificación semanal del equipo', value: weeklyRanking, inline: false });
+
   const hasStaffActivity = stats.closedAsStaff > 0 || stats.claimed > 0;
   if (hasStaffActivity) {
     const avgStaffRating = stats.staffRating != null

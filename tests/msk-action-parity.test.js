@@ -1,0 +1,131 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { OverwriteType } = require('discord.js');
+
+const db = require('../src/database');
+const originalGetTicketByChannel = db.getTicketByChannel;
+const originalClaimTicket = db.claimTicket;
+const {
+  addTicketParticipant,
+  removeTicketParticipant,
+  performTransfer,
+} = require('../src/utils/ticketActions');
+
+const ticket = {
+  id: 42,
+  channel_id: 'ticket-msk-actions',
+  status: 'open',
+  creator_id: 'creator',
+  type: 'support',
+  locked: 0,
+  claimed_by: 'old-staff',
+  priority: 'medium',
+};
+
+function overwrite(id, type, allow = [], deny = []) {
+  return {
+    id,
+    type,
+    allow: { toArray: () => [...allow] },
+    deny: { toArray: () => [...deny] },
+  };
+}
+
+function makeChannel() {
+  const cache = new Map([
+    ['staff-role', overwrite('staff-role', OverwriteType.Role, ['ViewChannel', 'SendMessages'])],
+    ['old-staff', overwrite('old-staff', OverwriteType.Member, ['ViewChannel', 'SendMessages'])],
+    ['creator', overwrite('creator', OverwriteType.Member, ['ViewChannel', 'SendMessages'])],
+  ]);
+  const calls = [];
+  const members = new Map([
+    ['actor', { id: 'actor', roles: { cache: new Set(['staff-role']) } }],
+    ['old-staff', { id: 'old-staff', roles: { cache: new Set(['staff-role']) } }],
+    ['new-staff', { id: 'new-staff', roles: { cache: new Set(['staff-role']) } }],
+    ['guest', { id: 'guest', roles: { cache: new Set() } }],
+  ]);
+  const channel = {
+    id: ticket.channel_id,
+    name: 'ticket-support',
+    guild: {
+      roles: { cache: new Map([['staff-role', { id: 'staff-role' }]]) },
+      members: {
+        cache: members,
+        fetch: async id => members.get(id) ?? null,
+      },
+    },
+    permissionOverwrites: {
+      cache,
+      edit: async (id, permissions) => {
+        calls.push(['edit', id, permissions]);
+        const allow = Object.entries(permissions).filter(([, value]) => value === true).map(([key]) => key);
+        const deny = Object.entries(permissions).filter(([, value]) => value === false).map(([key]) => key);
+        cache.set(id, overwrite(id, cache.get(id)?.type ?? OverwriteType.Member, allow, deny));
+      },
+      delete: async id => {
+        calls.push(['delete', id]);
+        cache.delete(id);
+      },
+    },
+    setTopic: async () => {},
+    messages: { fetch: async () => [] },
+  };
+  return { channel, calls };
+}
+
+function makeClient() {
+  return {
+    user: { id: 'bot' },
+    ownerUserId: null,
+    adminUserIds: new Set(),
+    supervisorRoleIds: new Set(),
+    config: {
+      rolesWhoHaveAccessToTheTickets: ['staff-role'],
+      ticketTypes: [{ codeName: 'support', staffRoles: ['staff-role'] }],
+      claimOption: {},
+    },
+    ticketTypeOf: () => ({ codeName: 'support', staffRoles: ['staff-role'] }),
+    isStaff: member => member.roles.cache.has('staff-role'),
+    isStaffIn: async () => true,
+    isSupervisor: () => false,
+    isAdminUser: () => false,
+    t: key => key,
+    logger: { info() {}, warn() {}, error() {} },
+  };
+}
+
+test('add participant follows the direct MSK permission-overwrite flow', async () => {
+  db.getTicketByChannel = async () => ({ ...ticket, locked: 0 });
+  const { channel, calls } = makeChannel();
+  await addTicketParticipant(makeClient(), channel, ticket, 'guest', { id: 'actor' });
+  assert.deepEqual(calls, [['edit', 'guest', {
+    ViewChannel: true, SendMessages: true, ReadMessageHistory: true,
+  }]]);
+});
+
+test('remove participant deletes only the selected member overwrite', async () => {
+  db.getTicketByChannel = async () => ({ ...ticket, claimed_by: 'old-staff' });
+  const { channel, calls } = makeChannel();
+  channel.permissionOverwrites.cache.set('guest', overwrite('guest', OverwriteType.Member, ['ViewChannel']));
+  await removeTicketParticipant(makeClient(), channel, ticket, 'guest', { id: 'actor' });
+  assert.deepEqual(calls, [['delete', 'guest']]);
+  assert.equal(channel.permissionOverwrites.cache.has('guest'), false);
+});
+
+test('transfer reuses the claim/unclaim permission transitions and updates the assignee', async () => {
+  let assignedTo = null;
+  db.getTicketByChannel = async () => ({ ...ticket });
+  db.claimTicket = async (_channelId, staffId) => { assignedTo = staffId; };
+  const { channel, calls } = makeChannel();
+  await performTransfer(makeClient(), channel, ticket, 'new-staff', 'actor');
+
+  assert.equal(assignedTo, 'new-staff');
+  assert.equal(channel.permissionOverwrites.cache.has('old-staff'), false);
+  assert.equal(channel.permissionOverwrites.cache.get('new-staff')?.allow.toArray().includes('ViewChannel'), true);
+  assert.equal(calls.some(([kind, id]) => kind === 'edit' && id === 'staff-role'), true);
+});
+
+test.after(() => {
+  db.getTicketByChannel = originalGetTicketByChannel;
+  db.claimTicket = originalClaimTicket;
+});

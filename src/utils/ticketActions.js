@@ -1897,6 +1897,10 @@ async function addTicketParticipant(client, channel, ticket, userId, actor = nul
     SendMessages: !fresh.locked,
     ReadMessageHistory: true,
   });
+
+  // Match the MSK action flow: finish the permission change, then await the
+  // persistent ticket summary refresh so the participant list is not stale.
+  await refreshTicketMessage(channel, Boolean(fresh.claimed_by), fresh, {}, client, null, true);
   return fresh;
 }
 
@@ -1923,6 +1927,9 @@ async function removeTicketParticipant(client, channel, ticket, userId, actor = 
   }
 
   await channel.permissionOverwrites.delete(userId);
+
+  // Keep the menu/summary synchronized with the direct permission change.
+  await refreshTicketMessage(channel, Boolean(fresh.claimed_by), fresh, {}, client, null, true);
   return fresh;
 }
 

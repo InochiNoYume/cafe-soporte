@@ -2388,9 +2388,11 @@ async function performPriorityChange(client, channel, ticket, priority, actor = 
   }
   await db.setPriority(channel.id, priority);
   const updated = { ...fresh, priority };
-  await channel.setName(withPriorityChannelName(channel.name, priority)).catch(error =>
-    client.logger.warn(`[Priority] Could not update channel priority marker: ${error.message}`)
-  );
+  if (typeof channel.setName === 'function') {
+    await channel.setName(withPriorityChannelName(channel.name, priority)).catch(error =>
+      client.logger.warn(`[Priority] Could not update channel priority marker: ${error.message}`)
+    );
+  }
   void updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client)
     .catch(error => client.logger?.warn?.(`[Priority] Topic update failed: ${error.message}`));
   await refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { priority }, client);

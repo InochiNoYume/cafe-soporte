@@ -59,13 +59,13 @@ module.exports = {
 
   // ── Execute ─────────────────────────────────────────────────────────────────
   async execute(client, interaction) {
-    const { options, channel, member } = interaction;
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const { options, member } = interaction;
 
     // ── Staff check ────────────────────────────────────────────────────────────
     if (!(await client.isStaffIn(member, interaction.channelId))) {
-      return interaction.reply({
+      return interaction.editReply({
         content: client.t('messages.noPermission'),
-        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -73,9 +73,8 @@ module.exports = {
     const ticket = await getTicketByChannel(interaction.channelId);
 
     if (!ticket || ticket.status !== 'open') {
-      return interaction.reply({
+      return interaction.editReply({
         content: client.t('messages.snippet_not_in_ticket'),
-        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -87,16 +86,14 @@ module.exports = {
       try {
         snippets = getAllSnippets();
       } catch (err) {
-        return interaction.reply({
+        return interaction.editReply({
           content: `◇ ${err.message}`,
-          flags: MessageFlags.Ephemeral,
         });
       }
 
       if (snippets.length === 0) {
-        return interaction.reply({
+        return interaction.editReply({
           content: client.t('messages.snippet_list_empty'),
-          flags: MessageFlags.Ephemeral,
         });
       }
 
@@ -114,7 +111,7 @@ module.exports = {
           text: client.t('embeds.snippetList.footer', { count: String(snippets.length) }),
         });
 
-      return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ embeds: [embed], flags: MessageFlags.Ephemeral });
     }
 
     // ── /snippet send <name> ───────────────────────────────────────────────────
@@ -125,16 +122,14 @@ module.exports = {
       try {
         snippet = getSnippet(name);
       } catch (err) {
-        return interaction.reply({
+        return interaction.editReply({
           content: `◇ ${err.message}`,
-          flags: MessageFlags.Ephemeral,
         });
       }
 
       if (!snippet) {
-        return interaction.reply({
+        return interaction.editReply({
           content: client.t('messages.snippet_not_found', { name }),
-          flags: MessageFlags.Ephemeral,
         });
       }
 
@@ -163,8 +158,10 @@ module.exports = {
         payload.content = content;
       }
 
-      // Defer ephemerally, send snippet publicly, confirm back
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      // The interaction was deferred before database/config reads above.
+      const channel = interaction.channel
+        ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+      if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
       await channel.send({ ...payload, allowedMentions: { parse: [], users: [], roles: [], repliedUser: false } });
 
       return interaction.editReply({

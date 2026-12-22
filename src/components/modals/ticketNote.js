@@ -1,5 +1,6 @@
 const { MessageFlags } = require('discord.js');
 const { getTicketByChannel, addNote } = require('../../database');
+const { sendTicketEventLog } = require('../../utils/ticketLogs');
 
 module.exports = {
   customId: 'tb_ticketNoteModal',
@@ -23,6 +24,7 @@ module.exports = {
 
     try {
       await addNote(ticket.id, interaction.user.id, content);
+      void sendTicketEventLog(client, interaction.channel, ticket, 'note_added', interaction.user.id, { Nota: 'Se añadió una nota interna (contenido privado).' });
       return interaction.editReply('Nota interna guardada. No se mostrará al usuario.');
     } catch (error) {
       client.logger.error(`[TicketNote] ${error.message}`);

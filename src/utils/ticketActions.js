@@ -1821,9 +1821,16 @@ async function editParticipantAccess(client, channel, ticket, perms, { strict = 
     return channel.guild.members.cache?.get(id)
       ?? await channel.guild.members.fetch(id).catch(() => null);
   }));
-  const targets = participantIds.filter((id, index) =>
-    id === ticket.creator_id || !members[index] || !client.isStaff(members[index], ticketType)
-  );
+  const privilegedIds = new Set([client.ownerUserId, ...(client.adminUserIds ?? [])].filter(Boolean));
+  const targets = participantIds.filter((id, index) => {
+    if (id === ticket.creator_id) return true;
+    if (privilegedIds.has(id)) return false;
+    const member = members[index];
+    if (!member) return true;
+    return !client.isStaff(member, ticketType) &&
+      !client.isSupervisor?.(member) &&
+      !client.isAdminUser?.(member);
+  });
 
   const participantPerms = { ...perms };
   if (Object.prototype.hasOwnProperty.call(perms, 'SendMessages')) {

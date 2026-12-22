@@ -4,6 +4,7 @@
  */
 const { EmbedBuilder, MessageFlags } = require('discord.js');
 const { getRating, addRating, getTicketById } = require('../../database');
+const { parseColor } = require('../../utils/embeds');
 
 function formatRatingLabel(client, rating) {
   const score = Number(rating);
@@ -67,7 +68,7 @@ module.exports = {
         new EmbedBuilder()
           .setTitle(client.t('embeds.ratingReceived.title'))
           .setDescription(client.t('embeds.ratingReceived.description', { label }))
-          .setColor(client.config.embedColors?.ratingReceived || client.config.mainColor)
+          .setColor(parseColor(client.config.embedColors?.ratingReceived || client.config.mainColor))
           .setTimestamp(),
       ],
       components: [],
@@ -93,7 +94,7 @@ module.exports = {
             { name: client.t('embeds.ratingPost.ratingField'), value: label,                       inline: true },
           )
           .setThumbnail(interaction.user.displayAvatarURL({ size: 128 }))
-          .setColor(client.config.embedColors?.ratingPost || client.config.embedColors?.ratingRequest || client.config.mainColor)
+          .setColor(parseColor(client.config.embedColors?.ratingPost || client.config.embedColors?.ratingRequest || client.config.mainColor))
           .setTimestamp();
 
         if (categoryName) {

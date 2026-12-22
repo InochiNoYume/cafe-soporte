@@ -1,6 +1,6 @@
 const { ActionRowBuilder, UserSelectMenuBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
-const { getTicketByChannel, setPriority, lockTicket, unlockTicket } = require('../../database');
-const { updateChannelTopic, refreshTicketMessage, editParticipantAccess, restoreOverwrites, scheduleTicketPresentation, withTicketPermissionTransition } = require('../../utils/ticketActions');
+const { getTicketByChannel } = require('../../database');
+const { performPriorityChange, performLockChange } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_ticketActions',
@@ -63,76 +63,31 @@ module.exports = {
 
     if (action?.startsWith('priority:')) {
       const priority = action.split(':')[1];
-      if (!['low', 'medium', 'high', 'urgent'].includes(priority)) {
-        return interaction.editReply('La prioridad seleccionada no es válida.');
-      }
-      if (ticket.priority === priority) {
-        return interaction.editReply('El ticket ya tiene esa prioridad.');
-      }
-
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
-
       try {
-        // Follow MSK's direct action flow: persist the state first, then start
-        // topic and summary updates without holding the menu interaction.
-        const fresh = await getTicketByChannel(interaction.channelId);
-        if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-        if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) {
-          throw new Error(client.t('messages.onlyStaff'));
-        }
-        if (fresh.priority === priority) throw new Error('El ticket ya tiene esa prioridad.');
-        await setPriority(fresh.channel_id, priority);
-        const updated = { ...fresh, priority };
-        // Keep the DB transition and the visible summary in one awaited flow.
-        // The topic is secondary and may update independently, as in upstream MSK.
-        void updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client);
-        await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { priority }, client);
-        return interaction.editReply(`Prioridad actualizada: ${client.t(`priorities.${priority}`)}.`);
+        const updated = await performPriorityChange(client, channel, ticket, priority, interaction.member);
+        return interaction.editReply(`Prioridad actualizada: ${client.t(`priorities.${updated.priority}`)}.`);
       } catch (error) {
-        client.logger.error(`[TicketPriority] ${error.message}`);
+        client.logger.error(`[TicketPriority] ${error.stack ?? error.message}`);
         return interaction.editReply(`No se pudo cambiar la prioridad: ${error.message}`);
       }
     }
 
     if (action === 'lock' || action === 'unlock') {
       const shouldLock = action === 'lock';
-      if (!!ticket.locked === shouldLock) {
-        return interaction.editReply(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
-      }
-
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
-
       try {
-        await withTicketPermissionTransition(channel.id, action, async () => {
-          // Match MSK's direct permission flow, but prevent a conflicting
-          // participant/lifecycle overwrite from interleaving this transition.
-          const fresh = await getTicketByChannel(interaction.channelId);
-          if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-          if (!(await client.isStaffIn(interaction.member, interaction.channelId, fresh))) {
-            throw new Error(client.t('messages.onlyStaff'));
-          }
-          if (!!fresh.locked === shouldLock) {
-            throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
-          }
-          const permissionSnapshots = await editParticipantAccess(client, channel, fresh, { SendMessages: !shouldLock }, { strict: true });
-          try {
-            if (shouldLock) await lockTicket(fresh.channel_id);
-            else await unlockTicket(fresh.channel_id);
-          } catch (error) {
-            await restoreOverwrites(channel, permissionSnapshots);
-            throw error;
-          }
-          const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
-          // Permission and DB changes are complete; await the single summary edit
-          // so the menu and lock state cannot remain visibly stale.
-          await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { locked: updated.locked }, client);
-        });
-        return interaction.editReply(shouldLock ? 'La conversación quedó bloqueada.' : 'La conversación quedó desbloqueada.');
+        await performLockChange(client, channel, ticket, shouldLock, interaction.member);
+        return interaction.editReply(
+          shouldLock ? 'La conversación quedó bloqueada.' : 'La conversación quedó desbloqueada.'
+        );
       } catch (error) {
-        client.logger.error(`[TicketLock] ${error.message}`);
-        return interaction.editReply(`No se pudo ${shouldLock ? 'bloquear' : 'desbloquear'} el ticket: ${error.message}`);
+        client.logger.error(`[TicketLock] ${error.stack ?? error.message}`);
+        return interaction.editReply(
+          `No se pudo ${shouldLock ? 'bloquear' : 'desbloquear'} el ticket: ${error.message}`
+        );
       }
     }
 

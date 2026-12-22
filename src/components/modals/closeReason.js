@@ -13,9 +13,8 @@ module.exports = {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const reason = interaction.fields.getTextInputValue('close_reason') || null;
     const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket || ticket.status !== 'open') {
-      return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
-    }
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    // performClose valida el estado dentro de la transición protegida.
 
     const whoCanClose = client.config.closeOption?.whoCanCloseTicket;
     if (whoCanClose === 'STAFFONLY' &&

@@ -4,26 +4,19 @@ const { getTicketByChannel } = require('../../database');
 const { performClaim } = require('../../utils/ticketActions');
 
 async function notifyTicketCreator(client, channel, ticket, staffId) {
+  if (!client.config.userNotifications?.enabled || !Number(ticket.notify_on_reply)) return null;
   const embed = new EmbedBuilder()
-    .setColor(parseInt(String(client.config.embedColors?.ticketOpened ?? client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
+    .setColor(require('../../utils/embeds').parseColor(client.config.embedColors?.ticketOpened ?? client.config.mainColor ?? '#B86B2B'))
     .setTitle('Tu ticket fue asignado')
     .setDescription(`Un miembro del equipo, <@${staffId}>, se ha hecho responsable de tu solicitud.`)
-    .setFooter({ text: `Café Soporte • Solicitud #${ticket.id}` });
+    .setFooter({ text: `Cafetería Humilde • Solicitud #${ticket.id}` });
   try {
     const creator = await client.users.fetch(ticket.creator_id);
     await creator.send({ embeds: [embed] });
-    client.logger.info(`[Claim] DM de asignación enviado al creador del ticket #${ticket.id}.`);
+    client.logger.info(`[Claim] DM de asignación enviado al creador del ticket #${ticket.id} (notificaciones activadas).`);
     return 'dm';
   } catch (error) {
     client.logger.warn(`[Claim] No se pudo enviar DM al creador ${ticket.creator_id}: ${error.message}`);
-  }
-  try {
-    await channel.send({ content: `<@${ticket.creator_id}>`, embeds: [embed],
-      allowedMentions: { users: [ticket.creator_id], parse: [], repliedUser: false } });
-    client.logger.info(`[Claim] Aviso de asignación publicado en el ticket #${ticket.id}.`);
-    return 'channel';
-  } catch (error) {
-    client.logger.warn(`[Claim] No se pudo publicar el aviso de asignación del ticket #${ticket.id}: ${error.message}`);
     return null;
   }
 }

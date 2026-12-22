@@ -84,10 +84,10 @@ module.exports = {
         if (fresh.priority === priority) throw new Error('El ticket ya tiene esa prioridad.');
         await setPriority(fresh.channel_id, priority);
         const updated = { ...fresh, priority };
-        scheduleTicketPresentation(client, channel.id, 'Priority', [
-          () => updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client),
-          () => refreshTicketMessage(channel, !!fresh.claimed_by, updated, { priority }, client),
-        ]);
+        // Keep the DB transition and the visible summary in one awaited flow.
+        // The topic is secondary and may update independently, as in upstream MSK.
+        void updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client);
+        await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { priority }, client);
         return interaction.editReply(`Prioridad actualizada: ${client.t(`priorities.${priority}`)}.`);
       } catch (error) {
         client.logger.error(`[TicketPriority] ${error.message}`);
@@ -125,9 +125,9 @@ module.exports = {
             throw error;
           }
           const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
-          scheduleTicketPresentation(client, channel.id, 'Lock', [
-            () => refreshTicketMessage(channel, !!fresh.claimed_by, updated, { locked: updated.locked }, client),
-          ]);
+          // Permission and DB changes are complete; await the single summary edit
+          // so the menu and lock state cannot remain visibly stale.
+          await refreshTicketMessage(channel, !!fresh.claimed_by, updated, { locked: updated.locked }, client);
         });
         return interaction.editReply(shouldLock ? 'La conversación quedó bloqueada.' : 'La conversación quedó desbloqueada.');
       } catch (error) {

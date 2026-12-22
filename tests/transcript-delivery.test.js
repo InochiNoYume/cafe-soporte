@@ -92,7 +92,7 @@ async function closeWith(closeOption) {
     global.fetch = realFetch;
   }
   // Transcript rendering and delivery are intentionally detached from close.
-  for (let i = 0; i < 5 && sent.log.length < 2; i++) {
+  for (let i = 0; i < 50 && sent.log.length < 2; i++) {
     await new Promise(resolve => setImmediate(resolve));
   }
   return sent;

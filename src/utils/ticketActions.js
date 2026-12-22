@@ -1702,7 +1702,6 @@ async function captureFinalTranscript(client, channel, ticket, deleter) {
 
   const background = (async () => {
     try {
-      if (!messages.length) return { transcriptUrl: null, transcriptFile: null };
       const transcriptData = await transcriptAttachments(channel, client, messages);
       const transcriptHtml = await generateTranscript(
         channel, ticket, channel.guild.name,

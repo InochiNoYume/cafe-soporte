@@ -977,6 +977,22 @@ async function performCloseUnlocked(client, channel, ticket, closer, reason, kno
   }
 }
 
+async function shouldSendRatingRequest(ticketId, client) {
+  try {
+    const existingRating = await db.getRating(ticketId);
+    if (existingRating) {
+      client?.logger?.info?.(`[Rating] Skipped rating request for ticket #${ticketId}; it has already been rated.`);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    // If the database cannot confirm that no rating exists, fail closed: do not
+    // create another rating prompt that could distort staff statistics.
+    client?.logger?.warn?.(`[Rating] Could not check existing rating for ticket #${ticketId}; request suppressed: ${error.message}`);
+    return false;
+  }
+}
+
 async function performCloseInner(client, channel, ticket, closer, reason, knownOpeningMessage = null) {
   const cfg = client.config.closeOption ?? {};
 
@@ -1099,38 +1115,30 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
       // 8. A ticket receives one rating request for its entire lifecycle.
       // Reopening and closing it again must never generate another opportunity to rate.
       const ratingCfg = client.config.ratingSystem;
-      if (ratingCfg?.enabled) {
-        const existingRating = await db.getRating(ticket.id).catch(error => {
-          client.logger.warn(`[Rating] Could not check existing rating for ticket #${ticket.id}: ${error.message}`);
-          return { lookupFailed: true };
-        });
-        if (existingRating) {
-          client.logger.info(`[Rating] Skipped rating request for ticket #${ticket.id}; a rating already exists or could not be checked.`);
-        } else {
-          const ratingRow = buildRatingRow(ticket.id);
-          const ratingEmbed = ratingRequestEmbed(client, { count: ticket.id });
-          let ratingSentByDm = false;
-          if (ratingCfg.dmUser) {
-            try {
-              const creator = await channel.guild.members.fetch(ticket.creator_id);
-              await creator.user.send({ embeds: [ratingEmbed], components: [ratingRow] });
-              ratingSentByDm = true;
-              client.logger.info(`[performClose] Rating DM sent to ${creator.user.tag}`);
-            } catch (err) {
-              client.logger.warn(`[performClose] Could not send rating DM (${ticket.creator_id}): ${err.message}`);
-            }
+      if (ratingCfg?.enabled && await shouldSendRatingRequest(ticket.id, client)) {
+        const ratingRow = buildRatingRow(ticket.id);
+        const ratingEmbed = ratingRequestEmbed(client, { count: ticket.id });
+        let ratingSentByDm = false;
+        if (ratingCfg.dmUser) {
+          try {
+            const creator = await channel.guild.members.fetch(ticket.creator_id);
+            await creator.user.send({ embeds: [ratingEmbed], components: [ratingRow] });
+            ratingSentByDm = true;
+            client.logger.info(`[performClose] Rating DM sent to ${creator.user.tag}`);
+          } catch (err) {
+            client.logger.warn(`[performClose] Could not send rating DM (${ticket.creator_id}): ${err.message}`);
           }
-          if (!ratingSentByDm) {
-            await channel.permissionOverwrites.edit(ticket.creator_id, {
-              ViewChannel: true, ReadMessageHistory: true, SendMessages: false,
-            }).catch(error => client.logger.warn(`[Rating] Could not grant read-only access to ${ticket.creator_id}: ${error.message}`));
-            await channel.send({
-              content: `<@${ticket.creator_id}>`,
-              embeds: [ratingEmbed],
-              components: [ratingRow],
-              allowedMentions: { users: [ticket.creator_id], parse: [], repliedUser: false },
-            }).catch(error => client.logger.warn(`[Rating] Could not publish in-channel request: ${error.message}`));
-          }
+        }
+        if (!ratingSentByDm) {
+          await channel.permissionOverwrites.edit(ticket.creator_id, {
+            ViewChannel: true, ReadMessageHistory: true, SendMessages: false,
+          }).catch(error => client.logger.warn(`[Rating] Could not grant read-only access to ${ticket.creator_id}: ${error.message}`));
+          await channel.send({
+            content: `<@${ticket.creator_id}>`,
+            embeds: [ratingEmbed],
+            components: [ratingRow],
+            allowedMentions: { users: [ticket.creator_id], parse: [], repliedUser: false },
+          }).catch(error => client.logger.warn(`[Rating] Could not publish in-channel request: ${error.message}`));
         }
       }
 
@@ -2426,4 +2434,5 @@ module.exports = {
   withTicketActionLock,
   withTicketPermissionTransition,
   scheduleTicketPresentation,
+  shouldSendRatingRequest,
 };

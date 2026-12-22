@@ -52,7 +52,13 @@ module.exports = {
       // Same registry as slash commands: names cannot collide, so one lookup works.
       if (interaction.isContextMenuCommand()) {
         const command = client.commands.get(interaction.commandName);
-        if (!command) return;
+        if (!command) {
+          await interaction.reply({
+            content: 'Este comando no está disponible en esta versión del bot.',
+            flags: MessageFlags.Ephemeral,
+          }).catch(() => null);
+          return;
+        }
         await command.execute(client, interaction);
         return;
       }

@@ -276,7 +276,7 @@ class TicketClient extends Client {
   /** Explicit admins, OWNERBOT and the configured Developer role are administrators. */
   isAdminUser(user) {
     const userId = user?.user?.id || user?.id;
-    const guild = this.guilds.cache.get(process.env.GUILD_ID);
+    const guild = this.guilds?.cache?.get(process.env.GUILD_ID);
     const member = user?.roles?.cache ? user : guild?.members?.cache?.get(userId);
     return Boolean(userId && (
       this.isOwner(user) ||
@@ -294,7 +294,7 @@ class TicketClient extends Client {
   isStaff(member, ticketType = null) {
     if (!member) return false;
     if (this.isOwner(member) || this.isAdminUser(member) || this.isSupervisor(member)) return true;
-    if (member.permissions.has('Administrator')) return true;
+    if (member.permissions?.has?.('Administrator')) return true;
 
     const roles = (ticketType?.staffRoles?.length > 0)
       ? ticketType.staffRoles

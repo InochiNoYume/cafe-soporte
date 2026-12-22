@@ -90,7 +90,7 @@ test('slow presentation never blocks the next ticket action', async t => {
   assert.equal(reclaimed.claimed_by, 'staff');
   assert.equal(f.state.claimed_by, 'staff');
   assert.equal(
-    f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value,
+    f.mainMessage.lastPayload.embeds[0].fields.find(x => x.name === 'RESPONSABLE').value,
     '<@staff>',
   );
 
@@ -110,19 +110,19 @@ test('claim → release → claim repeatedly leaves database and summary in clai
     await flushPresentation();
     assert.equal(claimed.claimed_by, 'staff');
     assert.equal(f.state.claimed_by, 'staff');
-    assert.equal(f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');
+    assert.equal(f.mainMessage.lastPayload.embeds[0].fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');
 
     const released = await performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
     await flushPresentation();
     assert.equal(released.claimed_by, null);
     assert.equal(f.state.claimed_by, null);
-    assert.equal(f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value, 'Sin asignar');
+    assert.equal(f.mainMessage.lastPayload.embeds[0].fields.find(x => x.name === 'RESPONSABLE').value, 'Sin asignar');
   }
   const finalClaim = await performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
   await flushPresentation();
   assert.equal(finalClaim.claimed_by, 'staff');
   assert.equal(f.state.claimed_by, 'staff');
-  assert.equal(f.mainMessage.lastPayload.embeds[0].data.fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');
+  assert.equal(f.mainMessage.lastPayload.embeds[0].fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');
 });
 
 

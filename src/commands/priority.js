@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel, setPriority } = require('../database');
-const { updateChannelTopic, refreshTicketMessage, withTicketActionLock } = require('../utils/ticketActions');
+const { updateChannelTopic, refreshTicketMessage, withTicketActionLock, scheduleTicketPresentation } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -45,8 +45,10 @@ module.exports = {
 
         await setPriority(interaction.channelId, priority);
         const next = { ...fresh, priority };
-        await updateChannelTopic(channel, next, { priority, claimedBy: fresh.claimed_by ?? null }, client);
-        await refreshTicketMessage(channel, !!fresh.claimed_by, next, { priority, claimedBy: fresh.claimed_by ?? null }, client);
+        scheduleTicketPresentation(client, channel.id, 'Priority', [
+          () => updateChannelTopic(channel, next, { priority, claimedBy: fresh.claimed_by ?? null }, client),
+          () => refreshTicketMessage(channel, !!fresh.claimed_by, next, { priority, claimedBy: fresh.claimed_by ?? null }, client),
+        ]);
         return next;
       });
 

@@ -51,7 +51,7 @@ module.exports = {
       const targetMember = interaction.guild.members.cache?.get(userId)
         ?? await interaction.guild.members.fetch(userId).catch(() => null);
       const isPrivileged = userId === client.ownerUserId ||
-        (client.adminUserIds ?? []).includes(userId) ||
+        [...(client.adminUserIds ?? [])].includes(userId) ||
         (targetMember && (client.isSupervisor?.(targetMember) || client.isAdminUser?.(targetMember)));
       if (isPrivileged) {
         return interaction.editReply('No puedes retirar el acceso de un administrador o supervisor.');

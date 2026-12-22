@@ -997,24 +997,16 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
   // 2. Transcript generation is deliberately deferred until after the close is committed.
   const transcriptUrl = null;
 
-  // 3. Revoke creator/participant access before marking the ticket closed.
-  // If Discord refuses an overwrite, abort the close; if SQLite fails, restore
-  // the previous access so the ticket does not become half-closed.
-  const participantSnapshots = await editParticipantAccess(
+  // 3. Commit the same state transition as upstream MSK first. Permission
+  // cleanup is best-effort: one stale participant overwrite must not cancel the
+  // close or leave the ticket open in SQLite.
+  await db.closeTicket(channel.id, closer.id, reason, null);
+  const updatedTicket = await db.getTicketByChannel(channel.id)
+    ?? { ...ticket, status: 'closed', closed_by: closer?.id ?? null, closed_at: Date.now(), close_reason: reason ?? null };
+  void editParticipantAccess(
     client, channel, ticket,
     { ViewChannel: false, SendMessages: false },
-    { strict: true },
-  );
-  try {
-    await db.closeTicket(channel.id, closer.id, reason, null);
-  } catch (error) {
-    await restoreOverwrites(channel, participantSnapshots);
-    throw error;
-  }
-  // Do not restore customer access if the DB close succeeded but this read fails:
-  // the ticket is already closed and its access must remain revoked.
-  const updatedTicket = await db.getTicketByChannel(channel.id);
-  if (!updatedTicket) throw new Error('El ticket se cerró en la base de datos, pero no se pudo recuperar su registro.');
+  ).catch(error => client.logger.warn(`[performClose] Participant permission cleanup failed: ${error.message}`));
 
   // Transcript generation, attachment processing and optional hosting run independently.
   if (cfg.createTranscript) {
@@ -1224,32 +1216,17 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
   }
   ticket = fresh;
 
-  // 1. Restore participant access strictly. If SQLite cannot reopen the ticket,
-  // restore the closed-state overwrites so permissions and DB stay consistent.
-  const participantSnapshots = await editParticipantAccess(
-    client, channel, ticket,
-    { ViewChannel: true, SendMessages: !ticket.locked },
-    { strict: true },
-  );
-
-  let updated;
-  let databaseReopened = false;
-  try {
-    await db.reopenTicket(channel.id);
-    databaseReopened = true;
-    updated = await db.getTicketByChannel(channel.id);
-    if (!updated || updated.status !== 'open') {
-      throw new Error('La base de datos no confirmó la reapertura del ticket.');
-    }
-  } catch (error) {
-    // Once SQLite confirms the reopen, the ticket is open even if the follow-up
-    // read fails. Keep participant access restored; reverting only Discord
-    // overwrites here would leave an open ticket inaccessible.
-    if (!databaseReopened) {
-      await restoreOverwrites(channel, participantSnapshots);
-    }
-    throw error;
-  }
+  // 1. Follow upstream MSK's direct lifecycle sequence: persist the reopen,
+  // then restore participant access. Permission cleanup is best-effort so a
+  // stale overwrite cannot leave a successfully reopened ticket half-finished.
+  await db.reopenTicket(channel.id);
+  const updated = await db.getTicketByChannel(channel.id)
+    ?? { ...ticket, status: 'open', closed_by: null, closed_at: null, close_reason: null };
+  if (updated.status !== 'open') throw new Error('La base de datos no confirmó la reapertura del ticket.');
+  void editParticipantAccess(
+    client, channel, updated,
+    { ViewChannel: true, SendMessages: !updated.locked },
+  ).catch(error => client.logger.warn(`[performReopen] Participant permission restoration failed: ${error.message}`));
 
   // 3. The ticket remains in the one shared ticket category.
 
@@ -2166,7 +2143,9 @@ async function applyUnclaimPermissions(client, channel, ticket) {
  * accepts every overwrite. A failed transition restores the previous overwrites.
  */
 async function performTransfer(client, channel, ticket, newStaffId, actorId = null) {
-  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'transfer', () =>
+  // Transfer is a permission mutation, not a queued ticket action. Use the same
+  // immediate guard as add/remove/lock so it cannot interleave with close/reopen.
+  return withTicketPermissionTransition(channel?.id ?? ticket?.channel_id, 'transfer', () =>
     performTransferUnlocked(client, channel, ticket, newStaffId, actorId)
   );
 }

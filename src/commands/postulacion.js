@@ -48,7 +48,7 @@ module.exports = {
       let parsed;
       try { parsed = new URL(formUrl); } catch { parsed = null; }
       if (!parsed || parsed.protocol !== 'https:' || !/(^|\.)docs\.google\.com$/i.test(parsed.hostname) || !parsed.pathname.includes('/forms/')) {
-        return interaction.reply({ content: 'Configura STAFF_APPLICATION_FORM_URL con el enlace HTTPS de Google Forms antes de abrir la convocatoria.', flags: MessageFlags.Ephemeral });
+        return interaction.editReply('Configura STAFF_APPLICATION_FORM_URL con el enlace HTTPS de Google Forms antes de abrir la convocatoria.');
       }
     }
     const channel = await interaction.guild.channels.fetch(channelId).catch(() => null);
@@ -63,7 +63,7 @@ module.exports = {
       if (message?.author?.id === client.user.id) {
         await message.edit({ embeds: [applicationEmbed(isOpen)], components: applicationComponents(isOpen, formUrl) });
       } else {
-        message = await channel.send({ embeds: [applicationEmbed(isOpen)], components: applicationComponents(isOpen) });
+        message = await channel.send({ embeds: [applicationEmbed(isOpen)], components: applicationComponents(isOpen, formUrl) });
       }
       await saveStaffApplicationPanel(interaction.guildId, channel.id, message.id, isOpen);
       return interaction.editReply(isOpen

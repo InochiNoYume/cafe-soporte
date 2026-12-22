@@ -28,8 +28,6 @@ module.exports = {
         if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) throw new Error(client.t('messages.onlyStaff'));
         if (ticket.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
         if (user.id === ticket.creator_id) throw new Error('El creador ya tiene acceso al ticket.');
-        const member = await interaction.guild.members.fetch(user.id).catch(() => null);
-        if (!member) throw new Error('No se pudo encontrar a esa persona en el servidor.');
         await channel.permissionOverwrites.edit(user.id, {
           ViewChannel: true,
           SendMessages: !ticket.locked,

@@ -176,7 +176,8 @@ async function refreshTicketPanel(client) {
   let before;
   const visited = new Set();
   try {
-    while (true) {
+    // Bound the startup scan so a busy attribution channel cannot delay ready.
+    for (let page = 0; page < 20; page++) {
       const options = { limit: 100 };
       if (before) options.before = before;
       const batch = await attributionChannel.messages.fetch(options);

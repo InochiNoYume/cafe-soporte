@@ -98,6 +98,7 @@ function getCreateStatements(dialect) {
       user_id    ${t.id}  NOT NULL,
       rating     ${t.int} NOT NULL CHECK (rating BETWEEN 1 AND 5),
       comment    ${t.text},
+      staff_id   ${t.id},
       created_at ${t.ts}  NOT NULL,
       FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE
     )`,
@@ -172,6 +173,7 @@ function getMigrations(dialect) {
     { table: 'tickets', column: 'auto_close_paused', definition: `${t.bool} NOT NULL DEFAULT 0` },
     { table: 'tickets', column: 'first_response_at', definition: t.ts },
     { table: 'tickets', column: 'sla_breached_at', definition: t.ts },
+    { table: 'ratings', column: 'staff_id', definition: t.id },
   ];
 }
 

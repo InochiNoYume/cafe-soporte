@@ -1,13 +1,17 @@
-const { EmbedBuilder, Colors } = require('discord.js');
+const { EmbedBuilder } = require('discord.js');
+
+const CAFE_BROWN_PALETTE = new Set([
+  '#FFF7E6', '#F7D08A', '#F2B857', '#E89B42', '#E09A48',
+  '#B86B2B', '#6E473B', '#5C3824', '#3B2216',
+]);
 
 function parseColor(hex) {
-  if (!hex || typeof hex !== 'string') return Colors.Blurple;
-  const raw = hex.trim().replace(/^#/, '');
+  const raw = typeof hex === 'string' ? hex.trim().replace(/^#/, '') : '';
   const normalized = raw.length === 3 ? raw.split('').map(char => char + char).join('') : raw;
-  if (!/^[0-9a-f]{6}$/i.test(normalized)) return Colors.Blurple;
-  return parseInt(normalized, 16);
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return 0xB86B2B;
+  const value = `#${normalized.toUpperCase()}`;
+  return CAFE_BROWN_PALETTE.has(value) ? parseInt(normalized, 16) : 0xB86B2B;
 }
-
 function configuredText(client, key, fallback, vars = {}) {
   const raw = client.config.embedText?.[key];
   let value = typeof raw === 'string' && raw.trim() ? raw.trim() : fallback;
@@ -211,12 +215,12 @@ function ticketClosedEmbed(client, { closer, reason }) {
 
 function ticketReopenedEmbed(client, { reopener }) {
   return new EmbedBuilder()
-    .setAuthor({ name: 'CAFÉ SOPORTE  /  ESTADO DE SOLICITUD' })
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  ESTADO DE SOLICITUD' })
     .setTitle(configuredText(client, 'ticketReopenedTitle', client.t('embeds.ticketReopened.title')))
     .setDescription(configuredText(client, 'ticketReopenedDescription', client.t('embeds.ticketReopened.description', { reopener: `<@${reopener.id}>` }), { reopener: `<@${reopener.id}>` }))
     .addFields({ name: 'ESTADO', value: 'REABIERTO', inline: true }, { name: 'REABIERTO POR', value: `<@${reopener.id}>`, inline: true })
     .setColor(configuredColor(client, 'ticketReopened', '#B86B2B'))
-    .setFooter({ text: 'Café Soporte  ·  Registro de atención' })
+    .setFooter({ text: 'Cafetería Humilde  ·  Atención gestionada por Café Soporte' })
     .setTimestamp();
 }
 

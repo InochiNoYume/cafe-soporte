@@ -14,19 +14,19 @@ module.exports = {
     if (!experience || !motivation || !availability) {
       return interaction.editReply('Completa todos los campos antes de enviar la postulación.');
     }
+    const reviewChannelId = client.config.staffApplication?.reviewChannelId;
+    const reviewChannel = /^\\d{17,20}$/.test(String(reviewChannelId ?? ''))
+      ? await client.channels.fetch(reviewChannelId).catch(() => null)
+      : null;
+    if (!reviewChannel?.isTextBased?.() || !reviewChannel.send) {
+      client.logger.error('[Postulacion] Falta configurar staffApplication.reviewChannelId o el canal no está disponible.');
+      return interaction.editReply('El canal privado de revisión no está configurado. Avisa a un administrador; tu postulación no se ha guardado.');
+    }
     try {
       const result = await createStaffApplication({
         guildId: interaction.guildId, userId: interaction.user.id,
         experience, motivation, availability,
       });
-      const reviewChannelId = client.config.staffApplication?.reviewChannelId;
-      const reviewChannel = /^\d{17,20}$/.test(String(reviewChannelId ?? ''))
-        ? await client.channels.fetch(reviewChannelId).catch(() => null)
-        : null;
-      if (!reviewChannel?.isTextBased?.() || !reviewChannel.send) {
-        client.logger.error('[Postulacion] Falta configurar staffApplication.reviewChannelId o el canal no está disponible.');
-        return interaction.editReply('Tu postulación se guardó, pero el equipo aún no tiene un canal de revisión configurado. Avisa a un administrador.');
-      }
       const embed = new EmbedBuilder()
         .setAuthor({ name: 'CAFETERÍA HUMILDE  /  NUEVA POSTULACIÓN' })
         .setTitle(`Postulación #${result.lastInsertRowid ?? result.insertId ?? 'registrada'}`)

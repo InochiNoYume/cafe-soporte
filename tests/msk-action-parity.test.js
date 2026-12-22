@@ -73,6 +73,7 @@ function makeChannel() {
       },
     },
     setTopic: async () => {},
+    setName: async name => { channel.name = name; },
     messages: { fetch: async () => [] },
   };
   return { channel, calls };
@@ -139,6 +140,7 @@ test('priority helper commits the selected value through the shared action', asy
   const updated = await performPriorityChange(makeClient(), channel, ticket, 'urgent', { id: 'actor' });
   assert.equal(savedPriority, 'urgent');
   assert.equal(updated.priority, 'urgent');
+  assert.match(channel.name, /^🔴-/u);
 });
 
 test('lock helper updates participant permissions and persists the locked state', async () => {

@@ -1,3 +1,4 @@
+const { parseColor } = require('../utils/embeds');
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel, addNote, getNotes } = require('../database');
 
@@ -60,7 +61,7 @@ module.exports = {
 
       const embed = new EmbedBuilder()
         .setTitle(client.t('embeds.staffNotes.title', { count: String(ticket.id) }))
-        .setColor(parseInt(String(client.config.mainColor ?? '#B86B2B').replace('#', ''), 16) || 0xB86B2B)
+        .setColor(parseColor(client.config.mainColor ?? '#B86B2B'))
         .setTimestamp();
 
       for (const note of selected) {

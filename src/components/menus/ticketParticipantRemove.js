@@ -1,6 +1,6 @@
 const { MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../../database');
-const { removeTicketParticipant, refreshTicketMessage, scheduleTicketPresentation } = require('../../utils/ticketActions');
+const { removeTicketParticipant } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_participantRemove',
@@ -23,9 +23,6 @@ module.exports = {
 
     try {
       const fresh = await removeTicketParticipant(client, channel, ticket, userId, interaction.member);
-      scheduleTicketPresentation(client, channel.id, 'Participant', [
-        () => refreshTicketMessage(channel, !!fresh.claimed_by, fresh, {}, client),
-      ]);
       return interaction.editReply(`Se retiró el acceso a <@${userId}>.`);
     } catch (error) {
       client.logger.error('[TicketParticipants/Remove] ', error);

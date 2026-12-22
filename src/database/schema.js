@@ -103,6 +103,25 @@ function getCreateStatements(dialect) {
       FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE
     )`,
 
+    `CREATE TABLE IF NOT EXISTS staff_application_panels (
+      guild_id   ${t.id} PRIMARY KEY,
+      channel_id ${t.id} NOT NULL,
+      message_id ${t.id} NOT NULL,
+      is_open    ${t.bool} NOT NULL DEFAULT 0,
+      updated_at ${t.ts} NOT NULL
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS staff_applications (
+      id         ${t.pk},
+      guild_id   ${t.id} NOT NULL,
+      user_id    ${t.id} NOT NULL,
+      experience ${t.text} NOT NULL,
+      motivation ${t.text} NOT NULL,
+      availability ${t.text} NOT NULL,
+      status     ${t.label} NOT NULL DEFAULT 'pending',
+      created_at ${t.ts} NOT NULL
+    )`,
+
     `CREATE TABLE IF NOT EXISTS panel_messages (
       guild_id   ${t.id} PRIMARY KEY,
       channel_id ${t.id} NOT NULL,

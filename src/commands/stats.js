@@ -5,7 +5,7 @@ const { statsEmbed, userStatsEmbed } = require('../utils/embeds');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('stats')
-    .setDescription('[STAFF/SUPERVISOR] Muestra estadísticas de tickets.')
+    .setDescription('[STAFF/SUPERVISOR] Consulta tus estadísticas o las de otro miembro del staff.')
     .addUserOption(opt =>
       opt.setName('user')
          .setDescription('Consulta las estadísticas de una persona.')
@@ -18,14 +18,10 @@ module.exports = {
     }
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const targetUser = interaction.options.getUser('user');
-
-    if (targetUser) {
-      const stats = await getUserStats(targetUser.id, interaction.guildId);
-      return interaction.editReply({ embeds: [userStatsEmbed(client, targetUser, stats)] });
-    }
-
-    const stats = await getStats(interaction.guildId);
-    return interaction.editReply({ embeds: [statsEmbed(client, stats)] });
+    const selectedUser = interaction.options.getUser('user') ?? interaction.user;
+    const targetMember = await interaction.guild.members.fetch(selectedUser.id).catch(() => null);
+    const displayUser = targetMember ?? selectedUser;
+    const stats = await getUserStats(selectedUser.id, interaction.guildId);
+    return interaction.editReply({ embeds: [userStatsEmbed(client, displayUser, stats)] });
   },
 };

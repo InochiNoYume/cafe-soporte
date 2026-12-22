@@ -845,6 +845,24 @@ async function withTicketActionLock(channelId, action, operation) {
 const ticketStateTransitionChannels = new Set();
 
 /**
+ * A narrow, non-queuing guard for permission mutations. It coordinates lock,
+ * unlock, participant edits and lifecycle transitions without serializing the
+ * rest of the ticket actions or leaving interactions waiting behind a queue.
+ */
+async function withTicketPermissionTransition(channelId, action, operation) {
+  if (!channelId) throw new Error('No se pudo identificar el canal del ticket.');
+  if (ticketStateTransitionChannels.has(channelId)) {
+    throw new Error('Ya se está modificando el acceso de este ticket. Espera a que termine e inténtalo de nuevo.');
+  }
+  ticketStateTransitionChannels.add(channelId);
+  try {
+    return await operation();
+  } finally {
+    ticketStateTransitionChannels.delete(channelId);
+  }
+}
+
+/**
  * Resolve once no close is in progress, or after timeoutMs. Used on shutdown so
  * a SIGTERM does not cut a close off between the Discord changes and the DB write.
  */
@@ -1042,85 +1060,90 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
     });
   }
 
-  const duration = updatedTicket.closed_at - updatedTicket.created_at;
-
-  // 6. Send to log channel
-  if (client.config.logs && client.config.logsChannelId) {
-    const logChannel = await channel.guild.channels.fetch(client.config.logsChannelId).catch(() => null);
-    if (logChannel) {
-      const logPayload = {
-        embeds: [ticketLogEmbed(client, { ticket: updatedTicket, closer, reason, duration, transcriptUrl })],
-      };
-      // The HTML transcript is delivered by the detached background task.
-      await logChannel.send(logPayload).catch(err => client.logger.error('[performClose] Failed to send log:', err));
-    } else {
-      client.logger.warn('[performClose] Log channel not found.');
-    }
-  }
-
-  // 7. DM the ticket creator — only when dmUser is on. The transcript (link or
-  //    file) is included only when transcriptToUser allows it.
-  if (cfg.dmUser) {
-    try {
-      const creator = await channel.guild.members.fetch(ticket.creator_id);
-
-      const dmPayload = {
-        embeds: [ticketClosedDMEmbed(client, {
-          count: ticket.id, type: ticket.type, closer, reason,
-          transcriptUrl: null,
-        })],
-      };
-
-      await creator.user.send(dmPayload);
-      client.logger.info(`[performClose] Close notification DM sent to ${creator.user.tag} (without transcript).`);
-    } catch (err) {
-      client.logger.warn(`[performClose] Could not DM creator (${ticket.creator_id}): ${err.message}`);
-    }
-  }
-
-  // 8. Rating request
-  const ratingCfg = client.config.ratingSystem;
-  if (ratingCfg?.enabled) {
-    const ratingRow   = buildRatingRow(ticket.id);
-    const ratingEmbed = ratingRequestEmbed(client, { count: ticket.id });
-
-    let ratingSentByDm = false;
-    if (ratingCfg.dmUser) {
-      try {
-        const creator = await channel.guild.members.fetch(ticket.creator_id);
-        await creator.user.send({ embeds: [ratingEmbed], components: [ratingRow] });
-        ratingSentByDm = true;
-        client.logger.info(`[performClose] Rating DM sent to ${creator.user.tag}`);
-      } catch (err) {
-        client.logger.warn(`[performClose] Could not send rating DM (${ticket.creator_id}): ${err.message}`);
+  // Logging, DMs, ratings and channel renaming are secondary Discord work.
+  // Detach them after the DB transition and persistent summary are committed so
+  // none of these optional requests can keep the slash/button interaction waiting.
+  void (async () => {
+      const duration = updatedTicket.closed_at - updatedTicket.created_at;
+    
+      // 6. Send to log channel
+      if (client.config.logs && client.config.logsChannelId) {
+        const logChannel = await channel.guild.channels.fetch(client.config.logsChannelId).catch(() => null);
+        if (logChannel) {
+          const logPayload = {
+            embeds: [ticketLogEmbed(client, { ticket: updatedTicket, closer, reason, duration, transcriptUrl })],
+          };
+          // The HTML transcript is delivered by the detached background task.
+          await logChannel.send(logPayload).catch(err => client.logger.error('[performClose] Failed to send log:', err));
+        } else {
+          client.logger.warn('[performClose] Log channel not found.');
+        }
       }
-    }
-
-    // If DM delivery is disabled or unavailable, keep the creator's closed
-    // ticket visible as read-only so the rating controls remain reachable.
-    if (!ratingSentByDm) {
-      await channel.permissionOverwrites.edit(ticket.creator_id, {
-        ViewChannel: true, ReadMessageHistory: true, SendMessages: false,
-      }).catch(error => client.logger.warn(`[Rating] Could not grant read-only access to ${ticket.creator_id}: ${error.message}`));
-      await channel.send({
-        content: `<@${ticket.creator_id}>`,
-        embeds: [ratingEmbed],
-        components: [ratingRow],
-        allowedMentions: { users: [ticket.creator_id], parse: [], repliedUser: false },
-      }).catch(error => client.logger.warn(`[Rating] Could not publish in-channel request: ${error.message}`));
-    }
-  }
-
-  // 9. Keep the channel in the shared ticket category; only its name changes.
-  // Strip legacy priority markers + separator, then prepend "closed-"
-  // e.g. legacy priority-prefixed channel names become "closed-ticket-max"
-  //      "ticket-max"    → "closed-ticket-max"
-  const legacyPriorityMarkers = String.fromCodePoint(0x1F7E2, 0x1F7E1, 0x1F7E0, 0x1F534);
-  const baseName = channel.name.replace(new RegExp('^[' + legacyPriorityMarkers + ']-?'), '');
-  const closedName = `closed-${baseName}`.substring(0, 100);
-  await channel.setName(closedName).catch(err =>
-    client.logger.warn(`[performClose] setName failed: ${err.message}`)
-  );
+    
+      // 7. DM the ticket creator — only when dmUser is on. The transcript (link or
+      //    file) is included only when transcriptToUser allows it.
+      if (cfg.dmUser) {
+        try {
+          const creator = await channel.guild.members.fetch(ticket.creator_id);
+    
+          const dmPayload = {
+            embeds: [ticketClosedDMEmbed(client, {
+              count: ticket.id, type: ticket.type, closer, reason,
+              transcriptUrl: null,
+            })],
+          };
+    
+          await creator.user.send(dmPayload);
+          client.logger.info(`[performClose] Close notification DM sent to ${creator.user.tag} (without transcript).`);
+        } catch (err) {
+          client.logger.warn(`[performClose] Could not DM creator (${ticket.creator_id}): ${err.message}`);
+        }
+      }
+    
+      // 8. Rating request
+      const ratingCfg = client.config.ratingSystem;
+      if (ratingCfg?.enabled) {
+        const ratingRow   = buildRatingRow(ticket.id);
+        const ratingEmbed = ratingRequestEmbed(client, { count: ticket.id });
+    
+        let ratingSentByDm = false;
+        if (ratingCfg.dmUser) {
+          try {
+            const creator = await channel.guild.members.fetch(ticket.creator_id);
+            await creator.user.send({ embeds: [ratingEmbed], components: [ratingRow] });
+            ratingSentByDm = true;
+            client.logger.info(`[performClose] Rating DM sent to ${creator.user.tag}`);
+          } catch (err) {
+            client.logger.warn(`[performClose] Could not send rating DM (${ticket.creator_id}): ${err.message}`);
+          }
+        }
+    
+        // If DM delivery is disabled or unavailable, keep the creator's closed
+        // ticket visible as read-only so the rating controls remain reachable.
+        if (!ratingSentByDm) {
+          await channel.permissionOverwrites.edit(ticket.creator_id, {
+            ViewChannel: true, ReadMessageHistory: true, SendMessages: false,
+          }).catch(error => client.logger.warn(`[Rating] Could not grant read-only access to ${ticket.creator_id}: ${error.message}`));
+          await channel.send({
+            content: `<@${ticket.creator_id}>`,
+            embeds: [ratingEmbed],
+            components: [ratingRow],
+            allowedMentions: { users: [ticket.creator_id], parse: [], repliedUser: false },
+          }).catch(error => client.logger.warn(`[Rating] Could not publish in-channel request: ${error.message}`));
+        }
+      }
+    
+      // 9. Keep the channel in the shared ticket category; only its name changes.
+      // Strip legacy priority markers + separator, then prepend "closed-"
+      // e.g. legacy priority-prefixed channel names become "closed-ticket-max"
+      //      "ticket-max"    → "closed-ticket-max"
+      const legacyPriorityMarkers = String.fromCodePoint(0x1F7E2, 0x1F7E1, 0x1F7E0, 0x1F534);
+      const baseName = channel.name.replace(new RegExp('^[' + legacyPriorityMarkers + ']-?'), '');
+      const closedName = `closed-${baseName}`.substring(0, 100);
+      await channel.setName(closedName).catch(err =>
+        client.logger.warn(`[performClose] setName failed: ${err.message}`)
+      );
+  })().catch(error => client.logger.warn(`[performClose] Secondary close tasks failed: ${error.message}`));
 
   return updatedTicket;
 }
@@ -2334,5 +2357,6 @@ module.exports = {
   reconcileClosedTicketAccess,
   performTransfer,
   withTicketActionLock,
+  withTicketPermissionTransition,
   scheduleTicketPresentation,
 };

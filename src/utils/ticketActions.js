@@ -2415,32 +2415,35 @@ async function performPriorityChange(client, channel, ticket, priority, actor = 
  */
 async function performLockChange(client, channel, ticket, shouldLock, actor = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
-  return withTicketPermissionTransition(channel.id, shouldLock ? 'lock' : 'unlock', async () => {
-    const fresh = await db.getTicketByChannel(channel.id);
-    if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-    if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) {
-      throw new Error(client.t('messages.onlyStaff'));
-    }
-    if (Boolean(fresh.locked) === Boolean(shouldLock)) {
-      throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
-    }
 
-    const snapshots = await editParticipantAccess(
-      client, channel, fresh, { SendMessages: !shouldLock }, { strict: true }
-    );
-    try {
-      if (shouldLock) await db.lockTicket(channel.id);
-      else await db.unlockTicket(channel.id);
-    } catch (error) {
-      await restoreOverwrites(channel, snapshots);
-      throw error;
-    }
+  // Follow the direct MSK-style action flow: do not place lock/unlock behind
+  // the shared permission-transition guard. The fresh DB read prevents stale
+  // requests, while strict overwrite snapshots preserve rollback if SQLite
+  // cannot commit the requested state.
+  const fresh = await db.getTicketByChannel(channel.id);
+  if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+  if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) {
+    throw new Error(client.t('messages.onlyStaff'));
+  }
+  if (Boolean(fresh.locked) === Boolean(shouldLock)) {
+    throw new Error(shouldLock ? client.t('messages.alreadyLocked') : client.t('messages.notLocked'));
+  }
 
-    const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
-    await refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { locked: updated.locked }, client);
-    void sendTicketEventLog(client, channel, updated, shouldLock ? 'locked' : 'unlocked', actor?.id);
-    return updated;
-  });
+  const snapshots = await editParticipantAccess(
+    client, channel, fresh, { SendMessages: !shouldLock }, { strict: true }
+  );
+  try {
+    if (shouldLock) await db.lockTicket(channel.id);
+    else await db.unlockTicket(channel.id);
+  } catch (error) {
+    await restoreOverwrites(channel, snapshots);
+    throw error;
+  }
+
+  const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
+  await refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { locked: updated.locked }, client);
+  void sendTicketEventLog(client, channel, updated, shouldLock ? 'locked' : 'unlocked', actor?.id);
+  return updated;
 }
 
 module.exports = {

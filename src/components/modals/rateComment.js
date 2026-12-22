@@ -44,7 +44,7 @@ module.exports = {
     const comment    = rawComment ? rawComment : null;
 
     try {
-      await addRating(ticketId, interaction.user.id, rating, comment);
+      await addRating(ticketId, interaction.user.id, rating, comment, ticket.claimed_by ?? ticket.closed_by ?? null);
     } catch (error) {
       // The UNIQUE(ticket_id) constraint is the final arbiter when two modal
       // submissions race. Report the losing submission as already rated rather
@@ -92,6 +92,7 @@ module.exports = {
           .addFields(
             { name: client.t('embeds.ratingPost.userField'),   value: `<@${interaction.user.id}>`, inline: true },
             { name: client.t('embeds.ratingPost.ratingField'), value: label,                       inline: true },
+            { name: 'Staff valorado', value: ticket?.claimed_by || ticket?.closed_by ? `<@${ticket.claimed_by ?? ticket.closed_by}>` : 'Sin responsable registrado', inline: true },
           )
           .setThumbnail(interaction.user.displayAvatarURL({ size: 128 }))
           .setColor(parseColor(client.config.embedColors?.ratingPost || client.config.embedColors?.ratingRequest || client.config.mainColor))

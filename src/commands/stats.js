@@ -21,7 +21,10 @@ module.exports = {
     const selectedUser = interaction.options.getUser('user') ?? interaction.user;
     const targetMember = await interaction.guild.members.fetch(selectedUser.id).catch(() => null);
     const displayUser = targetMember ?? selectedUser;
-    const stats = await getUserStats(selectedUser.id, interaction.guildId);
-    return interaction.editReply({ embeds: [userStatsEmbed(client, displayUser, stats)] });
+    const [stats, guildStats] = await Promise.all([
+      getUserStats(selectedUser.id, interaction.guildId),
+      getStats(interaction.guildId),
+    ]);
+    return interaction.editReply({ embeds: [userStatsEmbed(client, displayUser, { ...stats, weeklyTopStaff: guildStats.weeklyTopStaff })] });
   },
 };

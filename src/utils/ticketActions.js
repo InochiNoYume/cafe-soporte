@@ -760,7 +760,17 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
  * scheduled update cannot intentionally render a stale assignee.
  */
 function scheduleTicketPresentation(client, channelId, label, operations) {
-  const tasks = operations.map(operation => Promise.resolve().then(operation));
+  // Start each presentation operation synchronously, then detach its promise.
+  // Deferring invocation to a microtask let the action return before the
+  // originating summary edit had even started; rapid release → claim could
+  // therefore leave the visible embed temporarily showing the old assignee.
+  const tasks = operations.map(operation => {
+    try {
+      return Promise.resolve(operation());
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  });
   void Promise.allSettled(tasks).then(results => {
     for (const result of results) if (result.status === 'rejected') {
       client?.logger?.warn?.(`[${label}] No se pudo actualizar la presentación: ${result.reason?.message ?? result.reason}`);

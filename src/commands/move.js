@@ -3,7 +3,6 @@ const {
 } = require('discord.js');
 const { typeOption } = require('../utils/typeOption');
 const { getTicketByChannel } = require('../database');
-const { performMove } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()

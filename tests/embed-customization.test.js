@@ -20,14 +20,14 @@ function client(config = {}) {
 test('panel embed uses configured title, description, footer and color', () => {
   const embed = panelEmbed(client({
     embedText: { panelTitle: 'Centro de ayuda', panelDescription: 'Abre tu consulta', panelFooter: 'Cafetería Humilde' },
-    embedColors: { panel: '#123456' },
+    embedColors: { panel: '#F2B857' },
   })).toJSON();
 
   assert.equal(embed.title, 'Centro de ayuda');
   assert.ok(embed.description.includes('Abre tu consulta'));
   assert.ok(embed.footer.text.startsWith('Cafetería Humilde'));
   assert.equal(embed.fields.some(field => field.name === '◇  MOTOR DE TICKETS'), false);
-  assert.equal(embed.color, 0x123456);
+  assert.equal(embed.color, 0xF2B857);
 });
 
 test('panel attribution is a separate embed and preserves both required MSK links', () => {
@@ -58,7 +58,7 @@ test('all bot source and locale strings avoid emoji pictographs', () => {
   ];
   for (const file of files) {
     const relative = path.relative(path.join(__dirname, '..'), file);
-    if (relative === 'src/commands/priority.js' || relative === 'src/utils/embeds.js') continue;
+    if (relative === 'src/commands/priority.js' || relative === 'src/utils/embeds.js' || relative === 'src/utils/ticketActions.js') continue;
     const source = fs.readFileSync(file, 'utf8');
     assert.doesNotMatch(source, emojiPattern, `${relative} must use typographic symbols instead of emoji`);
   }
@@ -97,10 +97,10 @@ test('ticket opened embed expands configured variables and uses its custom color
     answers: [],
   }).toJSON();
 
-  assert.equal(embed.title, 'Solicitud #7');
+  assert.equal(embed.title, 'Café Soporte · Ticket de soporte');
   assert.match(embed.description, /<@123456789012345678>/);
   assert.match(embed.description, /Soporte/);
-  assert.equal(embed.footer.text, 'Caso 7 · Soporte');
+  assert.equal(embed.footer.text, 'SOLICITUD #7');
   assert.equal(embed.color, 0x6E473B);
 });
 

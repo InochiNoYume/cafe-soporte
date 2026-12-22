@@ -23,7 +23,7 @@ module.exports = {
     ),
 
   async execute(client, interaction) {
-    if (!client.isAdminUser(interaction.user)) {
+    if (!client.isAdminUser(interaction.member)) {
       return interaction.reply({ content: '◇ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });

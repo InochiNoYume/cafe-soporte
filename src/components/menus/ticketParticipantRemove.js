@@ -22,7 +22,7 @@ module.exports = {
     if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
     try {
-      const fresh = await removeTicketParticipant(client, channel, ticket, userId, interaction.member);
+      await removeTicketParticipant(client, channel, ticket, userId, interaction.member);
       return interaction.editReply(`Se retiró el acceso a <@${userId}>.`);
     } catch (error) {
       client.logger.error('[TicketParticipants/Remove] ', error);

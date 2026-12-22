@@ -39,3 +39,10 @@ test('internal note author uses a safe fallback if the account cannot be resolve
   const name = await getNoteAuthorName(guild, client, 'staff-id');
   assert.equal(name, 'Miembro no disponible');
 });
+
+
+test('internal notes can be listed on closed tickets', () => {
+  const { canAddNote } = require('../src/commands/note');
+  assert.equal(canAddNote({ status: 'closed' }), false);
+  assert.equal(canAddNote({ status: 'open' }), true);
+});

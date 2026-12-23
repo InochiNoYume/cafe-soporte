@@ -48,39 +48,31 @@ module.exports = {
       return component.execute(client, interaction);
     }
 
-    // Acknowledge direct actions before SQLite, permission checks or REST calls.
+    // Priority and lock actions use the same authoritative operations as their
+    // slash commands. Those operations reload state and validate staff access,
+    // so this menu does not perform a second, potentially stale pre-check.
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
-
-    const isStaff = await client.isStaffIn(interaction.member, interaction.channelId, ticket);
-    if (!canUseTicketAction(client, ticket, action, isStaff)) {
-      return interaction.editReply(client.t('messages.onlyStaff'));
-    }
-    if (ticket.status !== 'open') {
-      return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
-    }
-
-    if (action?.startsWith('priority:')) {
-      const priority = action.split(':')[1];
-      const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+    if (action?.startsWith('priority:') || action === 'lock' || action === 'unlock') {
+      const channel = interaction.channel
+        ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
-      try {
-        const updated = await performPriorityChange(client, channel, ticket, priority, interaction.member, interaction.message);
-        return interaction.editReply(client.t('messages.priorityChanged', { priority: client.t(`priorities.${updated.priority}`) }));
-      } catch (error) {
-        client.logger.error(`[TicketPriority] ${error.stack ?? error.message}`);
-        return interaction.editReply(`No se pudo cambiar la prioridad: ${error.message}`);
-      }
-    }
 
-    if (action === 'lock' || action === 'unlock') {
-      const shouldLock = action === 'lock';
-      const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
-      if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
       try {
-        await performLockChange(client, channel, ticket, shouldLock, interaction.member, interaction.message);
+        if (action.startsWith('priority:')) {
+          const priority = action.slice('priority:'.length);
+          const updated = await performPriorityChange(
+            client, channel, { channel_id: interaction.channelId }, priority, interaction.member, interaction.message
+          );
+          return interaction.editReply(
+            client.t('messages.priorityChanged', { priority: client.t(`priorities.${updated.priority}`) })
+          );
+        }
+
+        const shouldLock = action === 'lock';
+        await performLockChange(
+          client, channel, { channel_id: interaction.channelId }, shouldLock, interaction.member, interaction.message
+        );
         return interaction.editReply({
           embeds: [{
             description: shouldLock
@@ -90,12 +82,17 @@ module.exports = {
           }],
         });
       } catch (error) {
-        client.logger.error(`[TicketLock] ${error.stack ?? error.message}`);
-        return interaction.editReply(
-          `No se pudo ${shouldLock ? 'bloquear' : 'desbloquear'} el ticket: ${error.message}`
-        );
+        client.logger.error(`[TicketAction:${action}] ${error.stack ?? error.message}`);
+        return interaction.editReply(`No se pudo completar la acción: ${error.message}`);
       }
     }
+
+    const ticket = await getTicketByChannel(interaction.channelId);
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+
+    const isStaff = await client.isStaffIn(interaction.member, interaction.channelId, ticket);
+    if (!isStaff) return interaction.editReply(client.t('messages.onlyStaff'));
+    if (ticket.status !== 'open') return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
 
     if (action === 'participant:add' || action === 'participant:remove' || action === 'transfer') {
       const isTransfer = action === 'transfer';

@@ -32,7 +32,7 @@
     },
     "ticketClosed": {
       "title": "Ticket cerrado",
-      "description": "El ticket fue cerrado por {closer}.\n**Motivo:** {reason}"
+      "description": "La solicitud se ha cerrado.\n**Motivo:** {reason}"
     },
     "ticketClosedDM": {
       "title": "Tu ticket ha sido cerrado",
@@ -42,7 +42,7 @@
     },
     "ticketReopened": {
       "title": "Ticket reabierto",
-      "description": "El ticket fue reabierto por {reopener}."
+      "description": "La solicitud vuelve a estar abierta. Puedes continuar la conversación en este canal."
     },
     "ticketLog": {
       "title": "Ticket #{count} cerrado",

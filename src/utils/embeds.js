@@ -53,7 +53,7 @@ function panelEmbed(client) {
   const embed = new EmbedBuilder()
     .setAuthor({ name: 'CAFETERÍA HUMILDE  /  CENTRO DE ATENCIÓN' })
     .setTitle(configuredText(client, 'panelTitle', '¿En qué podemos ayudarte?'))
-    .setDescription(`${description}\n\nSelecciona una opción en el menú inferior para iniciar tu solicitud.`)
+    .setDescription(`${description}\n\nSelecciona una de las nueve opciones del menú inferior y completa el formulario. Después, espera pacientemente hasta que el equipo correspondiente atienda tu ticket.`)
     .setColor(configuredColor(client, 'panel', client.config.mainColor))
     .setFooter({ text: footer })
     .setTimestamp();
@@ -75,7 +75,7 @@ function panelEmbed(client) {
   embed.addFields(
     {
       name: 'PROCESO DE ATENCIÓN',
-      value: '01  Selecciona el tipo de solicitud.\n02  Completa el formulario, si corresponde.\n03  Continúa la conversación en tu canal privado.',
+      value: '01  Selecciona una de las opciones del menú.\n02  Completa las cinco preguntas del formulario.\n03  Espera pacientemente a que el staff te atienda en tu canal privado.\n04  Para asuntos administrativos, espera a un Supervisor o Administrador; ellos evaluarán si requiere atención inmediata.',
       inline: false,
     },
     {

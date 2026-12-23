@@ -52,8 +52,8 @@ function panelEmbed(client) {
   );
   const embed = new EmbedBuilder()
     .setAuthor({ name: 'CAFETERÍA HUMILDE  /  CENTRO DE ATENCIÓN' })
-    .setTitle(configuredText(client, 'panelTitle', '¿En qué podemos ayudarte?'))
-    .setDescription(`${description}\n\nSelecciona una de las nueve opciones del menú inferior y completa el formulario. Después, espera pacientemente hasta que el equipo correspondiente atienda tu ticket.`)
+    .setTitle(configuredText(client, 'panelTitle', 'Centro de atención'))
+    .setDescription(`${description}\n\n**Abre una solicitud privada** seleccionando el motivo en el menú inferior. Completa el formulario para que el equipo pueda ayudarte con la información necesaria.`)
     .setColor(configuredColor(client, 'panel', client.config.mainColor))
     .setFooter({ text: footer })
     .setTimestamp();
@@ -61,21 +61,21 @@ function panelEmbed(client) {
   const types = (client.config.ticketTypes ?? []).filter(type => type.enabled !== false).slice(0, 20);
   if (types.length) {
     embed.addFields({
-      name: 'TIPOS DE SOLICITUD',
-      value: 'Cada opción dirige tu consulta al equipo correspondiente.',
+      name: 'ELIGE EL MOTIVO DE TU SOLICITUD',
+      value: 'Selecciona la categoría que mejor describa lo que necesitas.',
       inline: false,
     });
     embed.addFields(types.map((type, index) => ({
       name: `${String(index + 1).padStart(2, '0')}  /  ${String(type.name || 'Solicitud').slice(0, 230)}`,
       value: String(type.description || 'Abre una solicitud para recibir atención.').slice(0, 1024),
-      inline: false,
+      inline: true,
     })));
   }
 
   embed.addFields(
     {
-      name: 'PROCESO DE ATENCIÓN',
-      value: '01  Selecciona una de las opciones del menú.\n02  Completa las cinco preguntas del formulario.\n03  Espera pacientemente a que el staff te atienda en tu canal privado.\n04  Para asuntos administrativos, espera a un Supervisor o Administrador; ellos evaluarán si requiere atención inmediata.',
+      name: 'CÓMO FUNCIONA',
+      value: '01  Selecciona una categoría.\n02  Completa el formulario.\n03  Espera la respuesta del equipo en tu canal privado.\n\nLas solicitudes administrativas serán revisadas por un Supervisor o Administrador, que evaluará su urgencia.',
       inline: false,
     },
     {
@@ -150,11 +150,12 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   ).slice(0, 2048);
 
   const embed = new EmbedBuilder()
-    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  ATENCIÓN' })
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  SOLICITUD PRIVADA' })
     .setTitle(title)
     .setDescription(description.slice(0, 4096))
     .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
-    .setFooter({ text: footer });
+    .setFooter({ text: footer })
+    .setTimestamp();
 
   // Keep the welcome and submitted answers together in one concise embed.
   // The budget protects Discord's 6,000-character aggregate embed limit.
@@ -164,7 +165,8 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   for (let index = 0; index < questions.length && index < answerValues.length; index += 1) {
     const answer = String(answerValues[index] ?? '').trim();
     if (!answer || remaining <= 1) continue;
-    const name = String(questions[index].label || `Respuesta ${index + 1}`).slice(0, 256);
+    const questionLabel = String(questions[index].label || `Respuesta ${index + 1}`);
+    const name = `${String(index + 1).padStart(2, '0')}  /  ${questionLabel}`.slice(0, 256);
     const valueBudget = Math.min(1024, remaining - name.length);
     if (valueBudget <= 0) break;
     const value = answer.length > valueBudget

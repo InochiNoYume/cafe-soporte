@@ -2,6 +2,16 @@ const { StringSelectMenuOptionBuilder } = require('discord.js');
 
 // Minimal, consistent symbols keep ticket-type menus professional.
 const TYPE_EMOJI = {
+  consulta_general: '📩',
+  reclamo: '⚠️',
+  problemas_usuarios: '👤',
+  soporte_tecnico: '🛠️',
+  sugerencia: '💡',
+  apelacion: '🔒',
+  hablar_administracion: '📋',
+  reclamar_recompensas: '💖',
+  otro_motivo: '📌',
+  // Legacy codes remain supported for already-open tickets and custom configs.
   support: String.fromCodePoint(0x2754),
   report: String.fromCodePoint(0x2755),
   request: String.fromCodePoint(0x2795),

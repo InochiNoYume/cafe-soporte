@@ -102,89 +102,71 @@ function panelAttributionEmbed(client) {
     .setTimestamp();
 }
 
-function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers }) {
-  const description = configuredText(
+function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers = [] }) {
+  const typeName = String(ticketType?.name || 'Solicitud');
+  const title = configuredText(
+    client,
+    'ticketOpenedTitle',
+    `Solicitud recibida · #${count}`,
+    { count: String(count), type: typeName, user: `<@${user.id}>`, priority: client.t(`priorities.${priority}`) }
+  ).slice(0, 256);
+
+  const customDescription = String(ticketType?.customDescription || '').trim();
+  const hasReasonRefs = /REASON\\d+/.test(customDescription);
+  const intro = customDescription
+    ? customDescription
+      .split('\\n')
+      .filter(line => !hasReasonRefs || !/REASON\\d+/.test(line))
+      .join('\\n')
+      .replace(/USERNAME/g, String(user.username || user.id))
+      .replace(/USERID/g, String(user.id))
+      .replace(/TICKETCOUNT/g, String(count))
+      .trim()
+    : '';
+
+  const fallbackDescription =
+    `Hola <@${user.id}>. Tu solicitud de **${typeName}** se ha creado correctamente.\\n\\nEl equipo correspondiente revisará la información que enviaste. Espera pacientemente en este canal; recibirás atención aquí.`;
+  let description = configuredText(
     client,
     'ticketOpenedDescription',
-    client.t('embeds.ticketOpened.description'),
-    { user: `<@${user.id}>`, type: ticketType.name, priority: client.t(`priorities.${priority}`) }
-  ).split('\n')
-    .filter(line => !/^\s*\*\*(?:tipo|type|prioridad|priority):\*\*\s*/i.test(line))
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+    fallbackDescription,
+    { user: `<@${user.id}>`, type: typeName, priority: client.t(`priorities.${priority}`), count: String(count) }
+  );
+  if (intro) description += `\\n\\n${intro}`;
+  description = description.replace(/\\n{3,}/g, '\\n\\n').trim();
 
-  // Keep this embed immutable after creation. Operational state (assignee,
-  // priority, lock state and participants) lives in SQLite/channel permissions
-  // and is intentionally not duplicated into a frequently edited embed.
-  const customDesc = ticketType.customDescription?.trim();
-  const hasAnswers = ticketType.questions?.length > 0 && answers.length > 0;
-  const hasReasonRefs = customDesc ? /REASON\d+/.test(customDesc) : false;
-  let finalDescription = description;
-
-  if (customDesc) {
-    if (hasAnswers && hasReasonRefs) {
-      const introText = customDesc
-        .split('\n')
-        .filter(line => !/REASON\d+/.test(line))
-        .join('\n')
-        .trim();
-      if (introText) {
-        finalDescription += `\n\n${introText
-          .replace(/USERNAME/g, user.username)
-          .replace(/USERID/g, user.id)
-          .replace(/TICKETCOUNT/g, String(count))}`;
-      }
-    } else {
-      let custom = customDesc
-        .replace(/USERNAME/g, user.username)
-        .replace(/USERID/g, user.id)
-        .replace(/TICKETCOUNT/g, String(count));
-      (Array.isArray(answers) ? answers : []).forEach((answer, index) => {
-        custom = custom.replace(new RegExp(`REASON${index + 1}`, 'g'), answer || '—');
-      });
-      finalDescription += `\n\n${custom}`;
-    }
-  }
+  const footer = configuredText(
+    client,
+    'ticketOpenedFooter',
+    `Café Soporte · Ticket #${count}`,
+    { count: String(count), type: typeName }
+  ).slice(0, 2048);
 
   const embed = new EmbedBuilder()
-    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  REGISTRO DE SOLICITUD' })
-    .setTitle('Café Soporte · Ticket de soporte')
-    .setDescription(finalDescription.slice(0, 4096))
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  ATENCIÓN' })
+    .setTitle(title)
+    .setDescription(description.slice(0, 4096))
     .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
-    .setFooter({ text: `SOLICITUD #${count}` });
+    .setFooter({ text: footer });
 
-  if (typeof user.displayAvatarURL === 'function') {
-    embed.setThumbnail(user.displayAvatarURL({ extension: 'png', size: 128 }));
+  // Keep the welcome and submitted answers together in one concise embed.
+  // The budget protects Discord's 6,000-character aggregate embed limit.
+  let remaining = 5800 - title.length - Math.min(description.length, 4096) - footer.length;
+  const questions = (ticketType.questions ?? []).slice(0, 5);
+  for (let index = 0; index < questions.length && index < answers.length; index += 1) {
+    const answer = String(answers[index] ?? '').trim();
+    if (!answer || remaining <= 1) continue;
+    const name = String(questions[index].label || `Respuesta ${index + 1}`).slice(0, 256);
+    const valueBudget = Math.min(1024, remaining - name.length);
+    if (valueBudget <= 0) break;
+    const value = answer.length > valueBudget
+      ? `${answer.slice(0, Math.max(0, valueBudget - 1))}…`
+      : answer;
+    embed.addFields({ name, value, inline: false });
+    remaining -= name.length + value.length;
   }
 
   return embed;
-}
-
-/**
- * Keeps form answers in a separate embed so the ticket summary and all answers
- * stay below Discord's 6,000-character per-embed limit, even with five long
- * modal answers and a custom description.
- */
-function ticketAnswersEmbed(client, { ticketType, answers, count }) {
-  const answerValues = Array.isArray(answers) ? answers : [];
-  const fields = (ticketType.questions ?? []).slice(0, 5)
-    .map((question, index) => ({
-      name: String(question.label).slice(0, 256),
-      value: String(answerValues[index] ?? '').slice(0, 1024),
-      inline: false,
-    }))
-    .filter(field => field.value.length > 0);
-
-  if (fields.length === 0) return null;
-
-  return new EmbedBuilder()
-    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  DETALLES DE LA SOLICITUD' })
-    .setTitle('Respuestas del formulario')
-    .setDescription('Información proporcionada al crear el ticket.')
-    .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
-    .addFields(fields)
-    .setFooter({ text: `SOLICITUD #${count}  ·  RESPUESTAS` });
 }
 
 function ticketClosedEmbed(client, { closer, reason }) {

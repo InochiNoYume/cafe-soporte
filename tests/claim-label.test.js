@@ -63,7 +63,7 @@ test('unclaiming switches the action menu without editing the embed', async () =
   await refreshTicketMessage(
     channel, false, { priority: 'medium', claimed_by: null }, {}, makeClient(pl)
   );
-  const options = channel.state.edited.components[0].components[0].options.map(option => option.value);
+  const options = channel.state.edited.components[0].toJSON().components[0].options.map(option => option.value);
   assert.ok(options.includes('claim'));
   assert.ok(!options.includes('unclaim'));
   assert.equal(Object.hasOwn(channel.state.edited, 'embeds'), false);

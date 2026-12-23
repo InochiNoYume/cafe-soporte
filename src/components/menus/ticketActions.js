@@ -67,7 +67,7 @@ module.exports = {
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
       try {
-        const updated = await performPriorityChange(client, channel, ticket, priority, interaction.member);
+        const updated = await performPriorityChange(client, channel, ticket, priority, interaction.member, interaction.message);
         return interaction.editReply(client.t('messages.priorityChanged', { priority: client.t(`priorities.${updated.priority}`) }));
       } catch (error) {
         client.logger.error(`[TicketPriority] ${error.stack ?? error.message}`);
@@ -80,7 +80,7 @@ module.exports = {
       const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
       try {
-        await performLockChange(client, channel, ticket, shouldLock, interaction.member);
+        await performLockChange(client, channel, ticket, shouldLock, interaction.member, interaction.message);
         return interaction.editReply({
           embeds: [{
             description: shouldLock

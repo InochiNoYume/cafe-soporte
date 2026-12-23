@@ -2029,9 +2029,9 @@ async function getStaffMemberOverwriteIds(client, channel, ticket) {
   const candidates = [...channel.permissionOverwrites.cache.values()].filter(overwrite =>
     overwrite.type === OverwriteType.Member &&
     ![ticket.creator_id, client.user.id, client.ownerUserId].includes(overwrite.id) &&
-    // A staff member explicitly added with /add has a direct ViewChannel
-    // allow overwrite. Preserve that participant exception when the ticket is claimed.
-    !overwrite.allow?.toArray?.().includes('ViewChannel')
+    // Claimed tickets are private to the assignee, supervisors and admins.
+    // Explicit ViewChannel overwrites must not let another staff member bypass
+    // the role-level deny applied during claim.
   );
   const members = await Promise.all(candidates.map(overwrite =>
     Promise.resolve(channel.guild.members.cache?.get(overwrite.id)
@@ -2307,9 +2307,12 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
   }
 
   const updated = { ...fresh, claimed_by: newStaffId };
-  // Persisted transfer is followed by awaited summary refresh; the topic is secondary.
-  void updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client);
-  await refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client);
+  // Permissions and SQLite are committed above. Topic and summary are secondary
+  // presentation work and run independently so transfer responds promptly.
+  scheduleTicketPresentation(client, channel.id, 'Transfer', [
+    () => updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client),
+    () => refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client),
+  ]);
   void sendTicketEventLog(client, channel, updated, 'transferred', actorId, { 'Responsable anterior': `<@${fresh.claimed_by}>`, 'Nuevo responsable': `<@${newStaffId}>` });
   return updated;
 }
@@ -2335,10 +2338,18 @@ async function performClaim(client, channel, ticket, staffId, mainMessage = null
     }
   }
 
-  // Match MSK's action sequence: persist first, then await the main summary
-  // update and category move. Only the channel topic is detached because it
-  // must not hold the interaction open.
-  await db.claimTicket(fresh.channel_id, staffId);
+  // Apply the private claimed-ticket policy before committing the assignee.
+  // Every staff role/member except the selected assignee loses channel access.
+  // If SQLite fails, restore the exact pre-claim overwrites.
+  const permissionSnapshots = channel
+    ? await applyClaimPermissions(client, channel, fresh, staffId)
+    : [];
+  try {
+    await db.claimTicket(fresh.channel_id, staffId);
+  } catch (error) {
+    if (channel) await restoreOverwrites(channel, permissionSnapshots);
+    throw error;
+  }
   const updated = { ...fresh, claimed_by: staffId };
 
   if (channel) {
@@ -2368,7 +2379,17 @@ async function performUnclaim(client, channel, ticket, actorId = null, mainMessa
     }
   }
 
-  await db.unclaimTicket(fresh.channel_id);
+  // Restore team visibility and remove the former assignee exception
+  // before committing the release. Roll permissions back if SQLite fails.
+  const permissionSnapshots = channel
+    ? await applyUnclaimPermissions(client, channel, fresh)
+    : [];
+  try {
+    await db.unclaimTicket(fresh.channel_id);
+  } catch (error) {
+    if (channel) await restoreOverwrites(channel, permissionSnapshots);
+    throw error;
+  }
   const updated = { ...fresh, claimed_by: null };
 
   if (channel) {
@@ -2384,7 +2405,7 @@ async function performUnclaim(client, channel, ticket, actorId = null, mainMessa
  * The database write is authoritative; the summary refresh is awaited and
  * the channel topic is secondary best-effort work.
  */
-async function performPriorityChange(client, channel, ticket, priority, actor = null) {
+async function performPriorityChange(client, channel, ticket, priority, actor = null, mainMessage = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
   if (!VALID_PRIORITIES.has(priority)) throw new Error('La prioridad seleccionada no es válida.');
   const fresh = await db.getTicketByChannel(channel.id);
@@ -2397,14 +2418,15 @@ async function performPriorityChange(client, channel, ticket, priority, actor = 
   }
   await db.setPriority(channel.id, priority);
   const updated = { ...fresh, priority };
-  if (typeof channel.setName === 'function') {
-    await channel.setName(withPriorityChannelName(channel.name, priority)).catch(error =>
-      client.logger.warn(`[Priority] Could not update channel priority marker: ${error.message}`)
-    );
-  }
-  void updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client)
-    .catch(error => client.logger?.warn?.(`[Priority] Topic update failed: ${error.message}`));
-  await refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { priority }, client);
+  // Database is authoritative. Discord's name/topic/summary are presentation
+  // updates and must not keep the interaction waiting on several REST requests.
+  scheduleTicketPresentation(client, channel.id, 'Priority', [
+    () => typeof channel.setName === 'function'
+      ? channel.setName(withPriorityChannelName(channel.name, priority))
+      : Promise.resolve(),
+    () => updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client),
+    () => refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { priority }, client, mainMessage),
+  ]);
   void sendTicketEventLog(client, channel, updated, 'priority', actor?.id, { 'Prioridad anterior': fresh.priority, 'Nueva prioridad': priority });
   return updated;
 }
@@ -2413,7 +2435,7 @@ async function performPriorityChange(client, channel, ticket, priority, actor = 
  * Shared lock/unlock action for slash commands and the ticket action menu.
  * Permission changes are strict and rolled back if SQLite cannot commit.
  */
-async function performLockChange(client, channel, ticket, shouldLock, actor = null) {
+async function performLockChange(client, channel, ticket, shouldLock, actor = null, mainMessage = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
 
   // Follow the direct MSK-style action flow: do not place lock/unlock behind
@@ -2441,7 +2463,10 @@ async function performLockChange(client, channel, ticket, shouldLock, actor = nu
   }
 
   const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
-  await refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { locked: updated.locked }, client);
+  // Permission and SQLite changes are critical; updating the summary is not.
+  scheduleTicketPresentation(client, channel.id, shouldLock ? 'Lock' : 'Unlock', [
+    () => refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { locked: updated.locked }, client, mainMessage),
+  ]);
   void sendTicketEventLog(client, channel, updated, shouldLock ? 'locked' : 'unlocked', actor?.id);
   return updated;
 }

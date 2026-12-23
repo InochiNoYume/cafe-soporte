@@ -160,8 +160,9 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   // The budget protects Discord's 6,000-character aggregate embed limit.
   let remaining = 5800 - title.length - Math.min(description.length, 4096) - footer.length;
   const questions = (ticketType.questions ?? []).slice(0, 5);
-  for (let index = 0; index < questions.length && index < answers.length; index += 1) {
-    const answer = String(answers[index] ?? '').trim();
+  const answerValues = Array.isArray(answers) ? answers : [];
+  for (let index = 0; index < questions.length && index < answerValues.length; index += 1) {
+    const answer = String(answerValues[index] ?? '').trim();
     if (!answer || remaining <= 1) continue;
     const name = String(questions[index].label || `Respuesta ${index + 1}`).slice(0, 256);
     const valueBudget = Math.min(1024, remaining - name.length);

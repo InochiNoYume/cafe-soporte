@@ -76,31 +76,27 @@ function setup({ slowPresentation = false, claimedBy = null } = {}) {
   };
 }
 
-test('claim and release await the main summary but never wait for the channel topic', async t => {
+test('claim and release do not wait for component presentation or channel topic', async t => {
   const f = setup({ slowPresentation: true, claimedBy: 'staff' });
   t.after(f.restore);
   let releaseFinished = false;
   const release = performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage)
     .then(value => { releaseFinished = true; return value; });
 
-  // SQLite changes first, while the visible summary remains part of the awaited action.
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(f.state.claimed_by, null);
-  assert.equal(releaseFinished, false);
-
-  // Resolving the summary edit completes release; the detached topic request is still pending.
-  f.editGate.resolve();
+  // SQLite and the action complete while both cosmetic Discord edits are still pending.
   const updated = await release;
   assert.equal(updated.claimed_by, null);
   assert.equal(releaseFinished, true);
+  assert.equal(f.mainMessage.lastPayload.embeds, undefined);
+  f.editGate.resolve();
 
   const reclaimed = await performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
   assert.equal(reclaimed.claimed_by, 'staff');
   assert.equal(f.state.claimed_by, 'staff');
-  assert.equal(
-    f.mainMessage.lastPayload.embeds[0].fields.find(x => x.name === 'RESPONSABLE').value,
-    '<@staff>',
-  );
+  const claimedOptions = f.mainMessage.lastPayload.components[0].toJSON().components[0].options.map(option => option.value);
+  assert.ok(claimedOptions.includes('unclaim'));
+  assert.ok(!claimedOptions.includes('claim'));
+  assert.equal(f.mainMessage.lastPayload.embeds, undefined);
 
   assert.equal(await withTicketActionLock(f.channel.id, 'claim', async () => 'next action can start'), 'next action can start');
   f.topicGate.resolve();
@@ -116,19 +112,25 @@ test('claim → release → claim repeatedly leaves database and summary in clai
     await flushPresentation();
     assert.equal(claimed.claimed_by, 'staff');
     assert.equal(f.state.claimed_by, 'staff');
-    assert.equal(f.mainMessage.lastPayload.embeds[0].fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');
+    const claimedOptions = f.mainMessage.lastPayload.components[0].toJSON().components[0].options.map(option => option.value);
+    assert.ok(claimedOptions.includes('unclaim'));
+    assert.ok(!claimedOptions.includes('claim'));
 
     const released = await performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
     await flushPresentation();
     assert.equal(released.claimed_by, null);
     assert.equal(f.state.claimed_by, null);
-    assert.equal(f.mainMessage.lastPayload.embeds[0].fields.find(x => x.name === 'RESPONSABLE').value, 'Sin asignar');
+    const releasedOptions = f.mainMessage.lastPayload.components[0].toJSON().components[0].options.map(option => option.value);
+    assert.ok(releasedOptions.includes('claim'));
+    assert.ok(!releasedOptions.includes('unclaim'));
   }
   const finalClaim = await performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
   await flushPresentation();
   assert.equal(finalClaim.claimed_by, 'staff');
   assert.equal(f.state.claimed_by, 'staff');
-  assert.equal(f.mainMessage.lastPayload.embeds[0].fields.find(x => x.name === 'RESPONSABLE').value, '<@staff>');
+  const finalOptions = f.mainMessage.lastPayload.components[0].toJSON().components[0].options.map(option => option.value);
+  assert.ok(finalOptions.includes('unclaim'));
+  assert.ok(!finalOptions.includes('claim'));
 });
 
 

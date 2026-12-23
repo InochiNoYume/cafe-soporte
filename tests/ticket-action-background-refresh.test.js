@@ -76,31 +76,36 @@ function setup({ slowPresentation = false, claimedBy = null } = {}) {
   };
 }
 
-test('claim and release do not wait for component presentation or channel topic', async t => {
+test('claim/release wait for presentation before the next action can mutate the same ticket', async t => {
   const f = setup({ slowPresentation: true, claimedBy: 'staff' });
   t.after(f.restore);
   let releaseFinished = false;
   const release = performUnclaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage)
     .then(value => { releaseFinished = true; return value; });
 
-  // SQLite and the action complete while both cosmetic Discord edits are still pending.
-  const updated = await release;
-  assert.equal(updated.claimed_by, null);
-  assert.equal(releaseFinished, true);
-  assert.equal(f.mainMessage.lastPayload.embeds, undefined);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.state.claimed_by, null);
+  assert.equal(releaseFinished, false);
+
+  let claimFinished = false;
+  const claim = performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage)
+    .then(value => { claimFinished = true; return value; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(claimFinished, false);
+  assert.equal(f.state.claimed_by, null);
+
+  f.topicGate.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   f.editGate.resolve();
 
-  const reclaimed = await performClaim(f.client, f.channel, { ...f.state }, 'staff', f.mainMessage);
+  const released = await release;
+  const reclaimed = await claim;
+  assert.equal(released.claimed_by, null);
   assert.equal(reclaimed.claimed_by, 'staff');
   assert.equal(f.state.claimed_by, 'staff');
   const claimedOptions = f.mainMessage.lastPayload.components[0].toJSON().components[0].options.map(option => option.value);
   assert.ok(claimedOptions.includes('unclaim'));
   assert.ok(!claimedOptions.includes('claim'));
-  assert.equal(f.mainMessage.lastPayload.embeds, undefined);
-
-  assert.equal(await withTicketActionLock(f.channel.id, 'claim', async () => 'next action can start'), 'next action can start');
-  f.topicGate.resolve();
-  await new Promise(resolve => setImmediate(resolve));
 });
 
 test('claim → release → claim repeatedly leaves database and summary in claimed state', async t => {
@@ -134,7 +139,7 @@ test('claim → release → claim repeatedly leaves database and summary in clai
 });
 
 
-test('follow-up actions start immediately while another action is pending', async () => {
+test('follow-up actions wait for the previous action on the same ticket', async () => {
   const gate = deferred();
   const order = [];
   const first = withTicketActionLock('handoff-ticket', 'unclaim', async () => {
@@ -144,16 +149,20 @@ test('follow-up actions start immediately while another action is pending', asyn
   });
   await new Promise(resolve => setImmediate(resolve));
 
-  const second = await withTicketActionLock('handoff-ticket', 'claim', async () => {
+  let secondFinished = false;
+  const second = withTicketActionLock('handoff-ticket', 'claim', async () => {
     order.push('claim-start');
+    secondFinished = true;
     return 'claimed';
   });
-  assert.equal(second, 'claimed');
-  assert.deepEqual(order, ['unclaim-start', 'claim-start']);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(secondFinished, false);
+  assert.deepEqual(order, ['unclaim-start']);
 
   gate.resolve();
   await first;
-  assert.deepEqual(order, ['unclaim-start', 'claim-start', 'unclaim-end']);
+  assert.equal(await second, 'claimed');
+  assert.deepEqual(order, ['unclaim-start', 'unclaim-end', 'claim-start']);
 });
 
 test('presentation refresh uses the caller committed state without another database read', async t => {

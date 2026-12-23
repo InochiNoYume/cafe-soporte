@@ -2383,8 +2383,8 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
 
 /**
  * Shared priority action used by the slash command and ticket action menu.
- * The database write is authoritative; the summary refresh is awaited and
- * the channel topic is secondary best-effort work.
+ * The database write is authoritative; only channel name/topic are updated
+ * in the background. The opening embed remains immutable.
  */
 async function performPriorityChange(client, channel, ticket, priority, actor = null, mainMessage = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
@@ -2399,8 +2399,8 @@ async function performPriorityChange(client, channel, ticket, priority, actor = 
   }
   await db.setPriority(channel.id, priority);
   const updated = { ...fresh, priority };
-  // Database is authoritative. Discord's name/topic/summary are presentation
-  // updates and must not keep the interaction waiting on several REST requests.
+  // Database is authoritative. Channel name/topic are presentation updates;
+  // the immutable opening embed is deliberately not edited for priority changes.
   scheduleTicketPresentation(client, channel.id, 'Priority', [
     () => typeof channel.setName === 'function'
       ? channel.setName(withPriorityChannelName(channel.name, priority))
@@ -2449,7 +2449,7 @@ async function performLockChangeUnlocked(client, channel, ticket, shouldLock, ac
   }
 
   const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
-  // Permission and SQLite changes are critical; updating the summary is not.
+  // Permission and SQLite changes are critical; only the action-menu controls need refreshing.
   scheduleTicketPresentation(client, channel.id, shouldLock ? 'Lock' : 'Unlock', [
     () => refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { locked: updated.locked }, client, mainMessage),
   ]);

@@ -5,11 +5,11 @@ const { ticketClosedEmbed, ticketReopenedEmbed, ticketClosedDMEmbed } = require(
 function makeClient() {
   const translations = {
     'embeds.ticketClosed.title': 'Ticket cerrado',
-    'embeds.ticketClosed.description': 'La solicitud se ha cerrado.\\n**Motivo:** {reason}',
+    'embeds.ticketClosed.description': 'La solicitud se ha cerrado.\n**Motivo:** {reason}',
     'embeds.ticketReopened.title': 'Ticket reabierto',
     'embeds.ticketReopened.description': 'La solicitud vuelve a estar abierta. Puedes continuar la conversación en este canal.',
     'embeds.ticketClosedDM.title': 'Tu ticket ha sido cerrado',
-    'embeds.ticketClosedDM.description': 'Tu ticket **#{count}** ({type}) fue cerrado por {closer}.\\n**Motivo:** {reason}',
+    'embeds.ticketClosedDM.description': 'Tu ticket **#{count}** ({type}) fue cerrado por {closer}.\n**Motivo:** {reason}',
     'messages.noReasonGiven': 'Sin motivo indicado',
   };
   return {

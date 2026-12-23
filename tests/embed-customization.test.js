@@ -38,6 +38,28 @@ test('panel attribution is a separate embed and preserves both required MSK link
   assert.match(embed.fields[1].value, /\]\(https:\/\/www\.msk-scripts\.de\/ticketbot\)/);
 });
 
+test('panel lists the configured request types and explains staff waiting and administration routing', () => {
+  const ticketTypes = [
+    { codeName: 'consulta_general', name: 'Consulta general', description: 'Dudas y preguntas.' },
+    { codeName: 'reclamo', name: 'Reclamo', description: 'Inconformidades.' },
+    { codeName: 'problemas_usuarios', name: 'Problemas con usuarios', description: 'Reportes de usuarios.' },
+    { codeName: 'soporte_tecnico', name: 'Soporte técnico', description: 'Errores y fallos.' },
+    { codeName: 'sugerencia', name: 'Sugerencia', description: 'Ideas para la comunidad.' },
+    { codeName: 'apelacion', name: 'Apelación', description: 'Revisión de sanciones.' },
+    { codeName: 'hablar_administracion', name: 'Hablar con Administración', description: 'Gestiones y permisos.' },
+    { codeName: 'reclamar_recompensas', name: 'Reclamar Recompensas', description: 'Incluye el ID o enlace del mensaje del premio.' },
+    { codeName: 'otro_motivo', name: 'Otro motivo', description: 'Cualquier otro asunto.' },
+  ];
+  const embed = panelEmbed(client({ ticketTypes })).toJSON();
+  for (const type of ticketTypes) {
+    assert.ok(embed.fields.some(field => field.name.includes(type.name)), type.name);
+    assert.ok(embed.fields.some(field => field.value.includes(type.description)), type.description);
+  }
+  const process = embed.fields.find(field => field.name === 'PROCESO DE ATENCIÓN');
+  assert.match(process.value, /Espera pacientemente/);
+  assert.match(process.value, /Supervisor o Administrador/);
+});
+
 test('default panel distinguishes the Café Soporte bot from Cafetería Humilde server', () => {
   const embed = panelEmbed(client()).toJSON();
   assert.equal(embed.author.name, 'CAFETERÍA HUMILDE  /  CENTRO DE ATENCIÓN');

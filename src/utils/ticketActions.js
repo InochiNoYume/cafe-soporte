@@ -368,63 +368,27 @@ async function removeStandaloneTicketBanners(channel, client) {
 
 // ─── Opening Message Refresh ──────────────────────────────────────────────────
 
-async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, client, knownOpeningMessage = null, ticketStateIsFresh = false) {
+async function refreshTicketMessage(channel, isClaimed, ticket, overrides = {}, client, knownOpeningMessage = null) {
   try {
-    // Reuse the component message so claim/release never scans ticket history.
+    // The opening embed is immutable after creation. Only the action menu is
+    // refreshed for state transitions that change its available options.
+    // Use the caller's freshly-read/committed ticket row: no extra SQLite query
+    // and no history scan when the interaction already supplied its message.
     const openingMsg = knownOpeningMessage ?? await findTicketMainMessage(channel, client);
-
     if (!openingMsg) {
-      client.logger.warn('[refreshTicketMessage] Opening message not found.');
+      client?.logger?.warn?.('[refreshTicketMessage] Opening message not found.');
       return;
     }
 
-    // The claim/release buttons pass the exact message they invoked and a
-    // freshly persisted ticket row. Do not add another SQLite round-trip before
-    // starting that message edit: rapid release → claim must enqueue the newer
-    // summary edit immediately, even while the previous Discord edit is pending.
-    const latestTicket = ticketStateIsFresh
-      ? null
-      : await db.getTicketByChannel(ticket.channel_id).catch(() => null);
-    const currentTicket = latestTicket ?? ticket;
-    const priority = latestTicket?.priority ?? overrides.priority ?? currentTicket.priority ?? 'medium';
-    const claimedBy = latestTicket
-      ? latestTicket.claimed_by
-      : (overrides.claimedBy !== undefined ? overrides.claimedBy : currentTicket.claimed_by);
-    const currentlyClaimed = latestTicket ? Boolean(latestTicket.claimed_by) : isClaimed;
-    // A fresh database row is authoritative for every state field. Applying
-    // stale overrides after it can resurrect an old lock/type value when two
-    // independent presentation refreshes finish out of order.
-    const displayTicket = latestTicket
-      ? { ...latestTicket, priority, claimed_by: claimedBy }
-      : { ...ticket, ...overrides, priority, claimed_by: claimedBy };
-
-    const oldEmbed      = openingMsg.embeds[0];
-    const priorityLabel = `${priorityEmoji(priority)} ${client.t(`priorities.${priority}`)}`;
-
-    const descTemplate = client.locale?.embeds?.ticketOpened?.description ?? '';
-    const keyMatch     = descTemplate.match(/\*\*(.+?):\*\* \{priority\}/);
-    const priorityKey  = keyMatch ? keyMatch[1] : 'Priority';
-
-    // Type and priority live in structured fields; strip legacy copies
-    // from the description so older ticket embeds are normalized on refresh.
-    const newDescription = (oldEmbed?.description ?? '')
-      .split('\n')
-      .filter(line => !/^\s*\*\*(?:tipo|type|prioridad|priority):\*\*\s*/i.test(line))
-      .join('\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-
-    const fields = buildTicketSummaryFields(oldEmbed?.fields ?? oldEmbed?.data?.fields ?? [], claimedBy, client, displayTicket, channel);
-    const oldEmbedData = typeof oldEmbed?.toJSON === 'function' ? oldEmbed.toJSON() : (oldEmbed?.data ?? oldEmbed);
-    const newEmbed   = { ...oldEmbedData, description: newDescription, fields };
+    const displayTicket = { ...ticket, ...overrides };
+    const claimedBy = displayTicket.claimed_by ?? null;
+    const currentlyClaimed = Boolean(claimedBy);
     const newButtons = buildTicketButtons(client, currentlyClaimed, displayTicket);
-
-    const preservedEmbeds = openingMsg.embeds.slice(1).map(embed =>
-      typeof embed?.toJSON === 'function' ? embed.toJSON() : (embed?.data ?? embed)
-    );
-    await openingMsg.edit({ embeds: [newEmbed, ...preservedEmbeds], components: buildTicketMessageComponents(client, displayTicket, newButtons) });
+    await openingMsg.edit({
+      components: buildTicketMessageComponents(client, displayTicket, newButtons),
+    });
   } catch (err) {
-    client?.logger?.warn(`[refreshTicketMessage] ${err.message}`);
+    client?.logger?.warn?.(`[refreshTicketMessage] ${err.message}`);
   }
 }
 
@@ -1514,7 +1478,6 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
         color: parseColor(client.config.mainColor ?? '#B86B2B'),
       }],
     }),
-    () => refreshTicketMessage(channel, !!updated.claimed_by, updated, { type: updated.type }, client),
   ]);
   client.logger.info(`[Move] Ticket #${fresh.id} ${fresh.type} → ${newType.codeName} by ${movedBy.tag}`);
 
@@ -1960,9 +1923,8 @@ async function addTicketParticipant(client, channel, ticket, userId, actor = nul
     ReadMessageHistory: true,
   });
 
-  // Match the MSK action flow: finish the permission change, then await the
-  // persistent ticket summary refresh so the participant list is not stale.
-  await refreshTicketMessage(channel, Boolean(fresh.claimed_by), fresh, {}, client, null, true);
+  // Participant access is represented by Discord permissions, not by a
+  // dynamic field in the immutable opening embed; no message edit is needed.
   void sendTicketEventLog(client, channel, fresh, 'participant_added', actor?.id, { Participante: `<@${userId}>` });
   return fresh;
 }
@@ -1991,8 +1953,7 @@ async function removeTicketParticipant(client, channel, ticket, userId, actor = 
 
   await channel.permissionOverwrites.delete(userId);
 
-  // Keep the menu/summary synchronized with the direct permission change.
-  await refreshTicketMessage(channel, Boolean(fresh.claimed_by), fresh, {}, client, null, true);
+  // Removing access changes only channel permissions; the opening embed is static.
   void sendTicketEventLog(client, channel, fresh, 'participant_removed', actor?.id, { Participante: `<@${userId}>` });
   return fresh;
 }
@@ -2320,7 +2281,6 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
   // presentation work and run independently so transfer responds promptly.
   scheduleTicketPresentation(client, channel.id, 'Transfer', [
     () => updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client),
-    () => refreshTicketMessage(channel, true, updated, { claimedBy: newStaffId }, client),
   ]);
   void sendTicketEventLog(client, channel, updated, 'transferred', actorId, { 'Responsable anterior': `<@${fresh.claimed_by}>`, 'Nuevo responsable': `<@${newStaffId}>` });
   return updated;
@@ -2369,7 +2329,7 @@ async function performClaimUnlocked(client, channel, ticket, staffId, mainMessag
 
   if (channel) {
     void updateChannelTopic(channel, updated, { claimedBy: staffId }, client);
-    await refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage, true);
+    void refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage);
     const categoryId = client.config.claimOption?.categoryWhenClaimed;
     if (categoryId) {
       await channel.setParent(categoryId, { lockPermissions: false }).catch(error => {
@@ -2415,7 +2375,7 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
 
   if (channel) {
     void updateChannelTopic(channel, updated, { claimedBy: null }, client);
-    await refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage, true);
+    void refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage);
   }
   void sendTicketEventLog(client, channel, updated, 'unclaimed', actorId);
   return updated;
@@ -2446,7 +2406,6 @@ async function performPriorityChange(client, channel, ticket, priority, actor = 
       ? channel.setName(withPriorityChannelName(channel.name, priority))
       : Promise.resolve(),
     () => updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client),
-    () => refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { priority }, client, mainMessage),
   ]);
   void sendTicketEventLog(client, channel, updated, 'priority', actor?.id, { 'Prioridad anterior': fresh.priority, 'Nueva prioridad': priority });
   return updated;

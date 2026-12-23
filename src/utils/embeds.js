@@ -43,7 +43,7 @@ function panelEmbed(client) {
   const description = configuredText(
     client,
     'panelDescription',
-    'Bienvenido al centro de atención de **Cafetería Humilde**. Selecciona el motivo de tu solicitud en el menú inferior y completa el formulario correspondiente. Nuestro equipo recibirá la información para atenderte.'
+    'Bienvenido al centro de atención de **Cafetería Humilde**. Cuéntanos qué necesitas y nuestro equipo te orientará durante el proceso.'
   );
   const footer = configuredText(
     client,

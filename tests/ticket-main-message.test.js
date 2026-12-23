@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EmbedBuilder } = require('discord.js');
-const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner, buildTicketSummaryFields, buildClosedTicketFields, buildReopenedTicketFields, refreshTicketMessage } = require('../src/utils/ticketActions');
+const { findTicketMainMessage, findTicketAuxiliaryMessages, buildTicketBanner, buildTicketSummaryFields, buildClosedTicketFields, buildReopenedTicketFields, buildClosedChannelName, buildReopenedChannelName, refreshTicketMessage } = require('../src/utils/ticketActions');
 
 function collection(messages) {
   return {
@@ -303,4 +303,20 @@ test('open, closed and reopened summaries keep one type and priority field', () 
     assert.equal(fields.filter(field => field.name === 'PRIORIDAD').length, 1);
     assert.equal(fields.filter(field => field.name === 'ESTADO').length, 1);
   }
+});
+
+
+test('closing and reopening restore the same normalized channel name', () => {
+  const closed = buildClosedChannelName('🟡-consulta-general', 'high');
+  assert.equal(closed, 'closed-🟠-consulta-general');
+
+  const reopened = buildReopenedChannelName(closed, 'high');
+  assert.equal(reopened, '🟠-consulta-general');
+});
+
+test('reopening strips repeated legacy closed prefixes and normalizes priority', () => {
+  assert.equal(
+    buildReopenedChannelName('closed-closed-🟢-soporte-tecnico', 'urgent'),
+    '🔴-soporte-tecnico',
+  );
 });

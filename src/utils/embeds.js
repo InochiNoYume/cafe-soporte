@@ -112,12 +112,12 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   ).slice(0, 256);
 
   const customDescription = String(ticketType?.customDescription || '').trim();
-  const hasReasonRefs = /REASON\\d+/.test(customDescription);
+  const hasReasonRefs = /REASON\d+/.test(customDescription);
   const intro = customDescription
     ? customDescription
-      .split('\\n')
-      .filter(line => !hasReasonRefs || !/REASON\\d+/.test(line))
-      .join('\\n')
+      .split('\n')
+      .filter(line => !hasReasonRefs || !/REASON\d+/.test(line))
+      .join('\n')
       .replace(/USERNAME/g, String(user.username || user.id))
       .replace(/USERID/g, String(user.id))
       .replace(/TICKETCOUNT/g, String(count))
@@ -128,10 +128,10 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
     user: `<@${user.id}>`,
     type: typeName,
     priority: client.t(`priorities.${priority}`),
-  }).split('\\n')
-    .filter(line => !/^\\s*\\*\\*(?:prioridad|priority):\\*\\*/i.test(line))
-    .join('\\n')
-    .replace(/\\n{3,}/g, '\\n\\n')
+  }).split('\n')
+    .filter(line => !/^\s*\*\*(?:prioridad|priority):\*\*/i.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
   let description = configuredText(
     client,
@@ -139,8 +139,8 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
     fallbackDescription,
     { user: `<@${user.id}>`, type: typeName, priority: client.t(`priorities.${priority}`), count: String(count) }
   );
-  if (intro) description += `\\n\\n${intro}`;
-  description = description.replace(/\\n{3,}/g, '\\n\\n').trim();
+  if (intro) description += `\n\n${intro}`;
+  description = description.replace(/\n{3,}/g, '\n\n').trim();
 
   const footer = configuredText(
     client,

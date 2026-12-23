@@ -86,6 +86,24 @@ function menuEmoji(value) {
   return codePoints ? { name: String.fromCodePoint(...codePoints) } : undefined;
 }
 
+/** Send a concise, public audit notice inside the ticket after a successful action. */
+async function sendTicketActionNotice(client, channel, title, description, color = null) {
+  if (!channel?.send) return null;
+  const embed = new EmbedBuilder()
+    .setColor(color ?? parseColor(client?.config?.mainColor ?? '#B86B2B'))
+    .setAuthor({ name: 'CAFÉ SOPORTE  /  ACTIVIDAD DEL TICKET' })
+    .setTitle(String(title).slice(0, 256))
+    .setDescription(String(description).slice(0, 4096))
+    .setFooter({ text: 'Cafetería Humilde · Registro de actividad' })
+    .setTimestamp();
+  try {
+    return await channel.send({ embeds: [embed], allowedMentions: { parse: [], users: [], roles: [] } });
+  } catch (error) {
+    client?.logger?.warn?.(`[TicketNotice] Could not publish action notice in ${channel.id}: ${error.message}`);
+    return null;
+  }
+}
+
 // Hardcoded English label used before the claim field was localized. Still
 // matched when refreshing, so opening messages posted by older versions get
 // their field replaced instead of duplicated.
@@ -1460,24 +1478,18 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
   void sendTicketEventLog(client, channel, updated, 'moved', movedBy?.id, { 'Tipo anterior': fresh.type, 'Tipo nuevo': newType.name || newType.codeName });
   // Type/permission state is already committed. Rename, notice and summary
   // are presentation tasks; run them in the per-channel background queue.
-  scheduleTicketPresentation(client, channel.id, 'Move', [
+  await scheduleTicketPresentation(client, channel.id, 'Move', [
     async () => {
       const renamedForType = replaceTicketTypeInChannelName(
         channel.name, oldType, newType, cfg.ticketTypes, updated.priority
       );
       if (renamedForType !== channel.name) await channel.setName(renamedForType);
     },
-    () => channel.send({
-      embeds: [{
-        description: client.t('embeds.moved.description', {
-          user: `<@${movedBy.id}>`,
-          from: oldType?.name ?? fresh.type,
-          to: newType.name,
-        }),
-        color: parseColor(client.config.mainColor ?? '#B86B2B'),
-      }],
-    }),
   ]);
+  await sendTicketActionNotice(
+    client, channel, 'Tipo de ticket actualizado',
+    `**${movedBy ? `<@${movedBy.id}>` : 'El equipo'}** cambió el tipo de **${oldType?.name ?? fresh.type}** a **${newType.name}**.`
+  );
   client.logger.info(`[Move] Ticket #${fresh.id} ${fresh.type} → ${newType.codeName} by ${movedBy.tag}`);
 
   return updated;
@@ -1922,9 +1934,9 @@ async function addTicketParticipant(client, channel, ticket, userId, actor = nul
     ReadMessageHistory: true,
   });
 
-  // Participant access is represented by Discord permissions, not by a
-  // dynamic field in the immutable opening embed; no message edit is needed.
+  // The opening form remains immutable; a public activity embed records the access change.
   void sendTicketEventLog(client, channel, fresh, 'participant_added', actor?.id, { Participante: `<@${userId}>` });
+  await sendTicketActionNotice(client, channel, 'Participante añadido', `${actor ? `<@${actor.id}>` : 'El equipo'} añadió a <@${userId}> a este ticket.`);
   return fresh;
 }
 
@@ -1952,8 +1964,9 @@ async function removeTicketParticipant(client, channel, ticket, userId, actor = 
 
   await channel.permissionOverwrites.delete(userId);
 
-  // Removing access changes only channel permissions; the opening embed is static.
+  // Removing access changes channel permissions; a public notice confirms the result.
   void sendTicketEventLog(client, channel, fresh, 'participant_removed', actor?.id, { Participante: `<@${userId}>` });
+  await sendTicketActionNotice(client, channel, 'Participante retirado', `${actor ? `<@${actor.id}>` : 'El equipo'} retiró el acceso de <@${userId}> a este ticket.`);
   return fresh;
 }
 
@@ -2282,6 +2295,7 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
     () => updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client),
   ]);
   void sendTicketEventLog(client, channel, updated, 'transferred', actorId, { 'Responsable anterior': `<@${fresh.claimed_by}>`, 'Nuevo responsable': `<@${newStaffId}>` });
+  await sendTicketActionNotice(client, channel, 'Ticket transferido', `${actorId ? `<@${actorId}>` : 'El equipo'} transfirió la atención de <@${fresh.claimed_by}> a <@${newStaffId}>. El nuevo responsable ya puede continuar con la solicitud.`);
   return updated;
 }
 
@@ -2343,6 +2357,7 @@ async function performClaimUnlocked(client, channel, ticket, staffId, mainMessag
     }
   }
   void sendTicketEventLog(client, channel, updated, 'claimed', staffId);
+  if (channel) await sendTicketActionNotice(client, channel, 'Ticket reclamado', `<@${staffId}> se ha hecho cargo de este ticket. Puedes continuar escribiendo aquí; el equipo ya está atendiendo tu solicitud.`);
   return updated;
 }
 
@@ -2386,6 +2401,7 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
     void refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage);
   }
   void sendTicketEventLog(client, channel, updated, 'unclaimed', actorId);
+  if (channel) await sendTicketActionNotice(client, channel, 'Ticket liberado', `${actorId ? `<@${actorId}>` : 'El responsable'} ha liberado este ticket. Vuelve a estar disponible para que otro miembro autorizado del equipo lo atienda.`);
   return updated;
 }
 
@@ -2409,13 +2425,14 @@ async function performPriorityChange(client, channel, ticket, priority, actor = 
   const updated = { ...fresh, priority };
   // Database is authoritative. Channel name/topic are presentation updates;
   // the immutable opening embed is deliberately not edited for priority changes.
-  scheduleTicketPresentation(client, channel.id, 'Priority', [
+  await scheduleTicketPresentation(client, channel.id, 'Priority', [
     () => typeof channel.setName === 'function'
       ? channel.setName(withPriorityChannelName(channel.name, priority))
       : Promise.resolve(),
     () => updateChannelTopic(channel, updated, { priority, claimedBy: fresh.claimed_by ?? null }, client),
   ]);
   void sendTicketEventLog(client, channel, updated, 'priority', actor?.id, { 'Prioridad anterior': fresh.priority, 'Nueva prioridad': priority });
+  await sendTicketActionNotice(client, channel, 'Prioridad actualizada', `${actor ? `<@${actor.id}>` : 'El equipo'} cambió la prioridad de **${client.t(`priorities.${fresh.priority}`)}** a **${client.t(`priorities.${priority}`)}**.`);
   return updated;
 }
 
@@ -2490,6 +2507,7 @@ module.exports = {
   buildTicketButtons,
   buildClosedButtons,
   buildTicketMessageComponents,
+  sendTicketActionNotice,
   withPriorityChannelName,
   replaceTicketTypeInChannelName,
   priorityEmoji,

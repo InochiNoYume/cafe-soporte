@@ -1,5 +1,4 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
-const { getTicketByChannel } = require('../database');
 const { performPriorityChange } = require('../utils/ticketActions');
 
 module.exports = {
@@ -21,17 +20,12 @@ module.exports = {
   async execute(client, interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
-      const ticket = await getTicketByChannel(interaction.channelId);
-      if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
-      if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
-        return interaction.editReply(client.t('messages.onlyStaff'));
-      }
       const channel = interaction.channel
         ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
       const updated = await performPriorityChange(
-        client, channel, ticket, interaction.options.getString('level'), interaction.member
+        client, channel, { channel_id: interaction.channelId }, interaction.options.getString('level'), interaction.member
       );
       return interaction.editReply(
         client.t('messages.priorityChanged', { priority: client.t(`priorities.${updated.priority}`) })

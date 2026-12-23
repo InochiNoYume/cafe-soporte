@@ -17,7 +17,7 @@ const {
 
 module.exports = {
   data: new ContextMenuCommandBuilder()
-    .setName('Comment Feedback')
+    .setName('Comentar valoración')
     .setType(ApplicationCommandType.Message),
 
   async execute(client, interaction) {

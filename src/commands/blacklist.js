@@ -1,36 +1,39 @@
-const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
+const { parseColor } = require('../utils/embeds');
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 const { addToBlacklist, removeFromBlacklist, isBlacklisted, getBlacklist } = require('../database');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('blacklist')
-    .setDescription('Manage the ticket blacklist.')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setDescription('[ADMIN] Gestiona la lista negra de tickets.')
     .addSubcommand(sub =>
       sub.setName('add')
-         .setDescription('Add a user to the blacklist.')
-         .addUserOption(o => o.setName('user').setDescription('User').setRequired(true))
-         .addStringOption(o => o.setName('reason').setDescription('Reason').setRequired(false).setMaxLength(200))
+         .setDescription('[ADMIN] Añade a una persona a la lista negra.')
+         .addUserOption(o => o.setName('user').setDescription('Persona que se añadirá').setRequired(true))
+         .addStringOption(o => o.setName('reason').setDescription('Motivo opcional').setRequired(false).setMaxLength(200))
     )
     .addSubcommand(sub =>
       sub.setName('remove')
-         .setDescription('Remove a user from the blacklist.')
-         .addUserOption(o => o.setName('user').setDescription('User').setRequired(true))
+         .setDescription('[ADMIN] Quita a una persona de la lista negra.')
+         .addUserOption(o => o.setName('user').setDescription('Persona que deseas retirar').setRequired(true))
     )
     .addSubcommand(sub =>
       sub.setName('list')
-         .setDescription('Show all blacklisted users.')
+         .setDescription('[ADMIN] Muestra las personas bloqueadas.')
     ),
 
   async execute(client, interaction) {
+    if (!client.isAdminUser(interaction.member)) {
+      return interaction.reply({ content: '◇ Este comando requiere acceso [ADMIN].', flags: MessageFlags.Ephemeral });
+    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const sub  = interaction.options.getSubcommand();
     const user = interaction.options.getUser('user');
 
     if (sub === 'add') {
       if (await isBlacklisted(user.id, interaction.guildId)) {
-        return interaction.reply({
+        return interaction.editReply({
           content: client.t('messages.blacklistAlreadyAdded', { user: `<@${user.id}>` }),
-          flags: MessageFlags.Ephemeral,
         });
       }
       await addToBlacklist({
@@ -39,29 +42,29 @@ module.exports = {
         reason:  interaction.options.getString('reason') ?? null,
         addedBy: interaction.user.id,
       });
-      return interaction.reply(client.t('messages.blacklistAdded', { user: `<@${user.id}>` }));
+      return interaction.editReply(client.t('messages.blacklistAdded', { user: `<@${user.id}>` }));
     }
 
     if (sub === 'remove') {
       if (!await isBlacklisted(user.id, interaction.guildId)) {
-        return interaction.reply({
+        return interaction.editReply({
           content: client.t('messages.blacklistNotFound', { user: `<@${user.id}>` }),
           flags: MessageFlags.Ephemeral,
         });
       }
       await removeFromBlacklist(user.id, interaction.guildId);
-      return interaction.reply(client.t('messages.blacklistRemoved', { user: `<@${user.id}>` }));
+      return interaction.editReply(client.t('messages.blacklistRemoved', { user: `<@${user.id}>` }));
     }
 
     if (sub === 'list') {
       const list = await getBlacklist(interaction.guildId);
       if (list.length === 0) {
-        return interaction.reply({ content: client.t('messages.blacklistEmpty'), flags: MessageFlags.Ephemeral });
+        return interaction.editReply(client.t('messages.blacklistEmpty'));
       }
 
       const embed = new EmbedBuilder()
         .setTitle(client.t('embeds.blacklistList.title'))
-        .setColor(0xed4245)
+        .setColor(parseColor(client.config.mainColor ?? '#B86B2B'))
         .setTimestamp()
         .setFooter({ text: client.t('embeds.blacklistList.footer', { count: String(list.length) }) })
         .setDescription(
@@ -71,7 +74,7 @@ module.exports = {
           }).join('\n\n')
         );
 
-      return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ embeds: [embed] });
     }
   },
 };

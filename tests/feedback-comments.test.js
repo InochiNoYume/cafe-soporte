@@ -83,6 +83,16 @@ test('an empty list falls back to the normal staff check', () => {
   assert.equal(canCommentFeedback(client({ isStaff: () => false }), member([])), false);
 });
 
+test('OWNERBOT ADMIN and SUPERVISOR may comment regardless of the configured role list', () => {
+  const c = client({ config: { ratingSystem: { ratingsChannelId: RATINGS, commentRoles: [ROLE] } } });
+  c.isOwner = member => member.id === 'owner';
+  c.isAdminUser = member => member.id === 'admin';
+  c.isSupervisor = member => member.id === 'supervisor';
+  assert.equal(canCommentFeedback(c, { ...member([]), id: 'owner' }), true);
+  assert.equal(canCommentFeedback(c, { ...member([]), id: 'admin' }), true);
+  assert.equal(canCommentFeedback(c, { ...member([]), id: 'supervisor' }), true);
+});
+
 test('an administrator may comment regardless of the list', () => {
   const c = client({ config: { ratingSystem: { ratingsChannelId: RATINGS, commentRoles: [ROLE] } } });
   assert.equal(canCommentFeedback(c, member([], true)), true);

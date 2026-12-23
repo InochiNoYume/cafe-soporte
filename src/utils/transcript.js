@@ -168,19 +168,31 @@ function formatDate(date, locale = 'en-GB') {
   }).format(date);
 }
 
+const MAX_TRANSCRIPT_MESSAGES = 50_000;
+
 async function fetchAllMessages(channel) {
   const messages = [];
-  let lastId;
+  const visitedCursors = new Set();
+  let before;
 
   while (true) {
     const options = { limit: 100 };
-    if (lastId) options.before = lastId;
+    if (before) options.before = before;
 
     const batch = await channel.messages.fetch(options);
-    if (batch.size === 0) break;
+    if (!batch?.size) break;
 
     messages.push(...batch.values());
-    lastId = batch.last().id;
+    if (messages.length > MAX_TRANSCRIPT_MESSAGES) {
+      throw new Error(`Transcript exceeds the safety limit of ${MAX_TRANSCRIPT_MESSAGES.toLocaleString()} messages.`);
+    }
+
+    const oldest = batch.last()?.id;
+    if (!oldest || visitedCursors.has(oldest)) {
+      throw new Error('Transcript pagination stopped because Discord returned a repeated message cursor.');
+    }
+    visitedCursors.add(oldest);
+    before = oldest;
 
     if (batch.size < 100) break;
   }
@@ -234,20 +246,22 @@ async function buildAvatarMap(messages) {
     }
   }
 
-  // Fetch all in parallel
+  // Bound concurrent CDN requests: a long ticket can contain thousands of
+  // unique authors. Keep the transcript complete while avoiding a request burst.
+  const MAX_TRANSCRIPT_AVATARS = 300;
+  const FETCH_CONCURRENCY = 10;
   const entries = [...authorMap.entries()];
-  const results = await Promise.allSettled(
-    entries.map(([, url]) => fetchAsDataUri(url))
-  );
+  const selected = entries.slice(0, MAX_TRANSCRIPT_AVATARS);
+  const avatarMap = new Map(entries.slice(MAX_TRANSCRIPT_AVATARS).map(([id]) => [id, PLACEHOLDER_AVATAR]));
 
-  const avatarMap = new Map();
-  entries.forEach(([id], i) => {
-    const result = results[i];
-    avatarMap.set(
-      id,
-      result.status === 'fulfilled' ? result.value : PLACEHOLDER_AVATAR
-    );
-  });
+  for (let i = 0; i < selected.length; i += FETCH_CONCURRENCY) {
+    const batch = selected.slice(i, i + FETCH_CONCURRENCY);
+    const results = await Promise.allSettled(batch.map(([, url]) => fetchAsDataUri(url)));
+    batch.forEach(([id], index) => {
+      const result = results[index];
+      avatarMap.set(id, result.status === 'fulfilled' ? result.value : PLACEHOLDER_AVATAR);
+    });
+  }
 
   return avatarMap;
 }
@@ -482,7 +496,7 @@ function buildMessageRows(messages, avatarMap, emojiMap, nameMap, roleMap, chann
           if (att.contentType?.startsWith('image/')) {
             return `<img class="attachment-img" src="${escapeHtml(url)}" alt="${escapeHtml(att.name)}" loading="lazy">`;
           }
-          return `<a class="attachment-file" href="${escapeHtml(url)}" target="_blank">📎 ${escapeHtml(att.name)}</a>`;
+          return `<a class="attachment-file" href="${escapeHtml(url)}" target="_blank">↳ ${escapeHtml(att.name)}</a>`;
         }).join('')
       : '';
 
@@ -647,7 +661,7 @@ function renderClassic({ ticketInfo, channel, guildName, t, locale, lang, messag
 <body data-copy="${escapeHtml(t.copy)}" data-copied="${escapeHtml(t.copied)}">
   <div class="header">
     <div>
-      <h1>🎫 ${escapeHtml(t.ticket)} <span>#${ticketInfo.id}</span></h1>
+      <h1>TICKET · ${escapeHtml(t.ticket)} <span>#${ticketInfo.id}</span></h1>
       <div style="color:#b9bbbe;margin-top:4px;">${escapeHtml(channel.name)} — ${escapeHtml(guildName)}</div>
       <div class="meta-grid">
         <div class="meta-item"><strong>${escapeHtml(t.type)}</strong>${escapeHtml(ticketInfo.type)}</div>
@@ -895,17 +909,20 @@ function renderModern({ ticketInfo, channel, guildName, t, locale, lang, message
  *        modern design's accent. Invalid/missing → MSK green default.
  * @returns {Promise<string>} Full HTML string
  */
-async function generateTranscript(channel, ticketInfo, guildName, design = 'modern', attachmentUrls = null, lang = 'en', accentColor = null) {
+async function generateTranscript(channel, ticketInfo, guildName, design = 'modern', attachmentUrls = null, lang = 'en', accentColor = null, providedMessages = null, sharedData = null) {
   const t      = getTranscriptStrings(lang);
   const locale = t.dateLocale || 'en-GB';
 
-  const messages  = await fetchAllMessages(channel);
-  const avatarMap = await buildAvatarMap(messages);
-  const emojiMap  = await buildEmojiMap(messages);
-  const nameMap   = await buildNameMap(channel, messages,
-    [ticketInfo.creator_id, ticketInfo.claimed_by, ticketInfo.closed_by]);
-  const roleMap    = await buildRoleMap(channel, messages);
-  const channelMap = await buildChannelMap(channel, messages);
+  const messages = providedMessages ?? await fetchAllMessages(channel);
+  // A hosted transcript and its standalone fallback differ only in attachment
+  // URLs. Reuse the expensive avatar, emoji, member, role and channel lookups.
+  const shared = sharedData ?? {};
+  const avatarMap = shared.avatarMap ?? (shared.avatarMap = await buildAvatarMap(messages));
+  const emojiMap = shared.emojiMap ?? (shared.emojiMap = await buildEmojiMap(messages));
+  const nameMap = shared.nameMap ?? (shared.nameMap = await buildNameMap(channel, messages,
+    [ticketInfo.creator_id, ticketInfo.claimed_by, ticketInfo.closed_by]));
+  const roleMap = shared.roleMap ?? (shared.roleMap = await buildRoleMap(channel, messages));
+  const channelMap = shared.channelMap ?? (shared.channelMap = await buildChannelMap(channel, messages));
 
   const messageRows = buildMessageRows(messages, avatarMap, emojiMap, nameMap, roleMap, channelMap, attachmentUrls, locale);
   const openedAt    = formatDate(new Date(ticketInfo.created_at), locale);
@@ -933,4 +950,4 @@ async function generateTranscript(channel, ticketInfo, guildName, design = 'mode
   return design === 'classic' ? renderClassic(ctx) : renderModern(ctx);
 }
 
-module.exports = { generateTranscript };
+module.exports = { generateTranscript, fetchAllMessages };

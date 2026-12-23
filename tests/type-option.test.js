@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { StringSelectMenuBuilder } = require('discord.js');
 const { typeOption } = require('../src/utils/typeOption');
 
-const base = { name: 'Support', codeName: 'support', emoji: '🎫' };
+const base = { name: 'Support', codeName: 'support' };
 
 for (const description of ['', '   ', undefined, null]) {
   test(`a type with description ${JSON.stringify(description)} builds a valid menu`, () => {
@@ -24,9 +24,24 @@ test('a description is kept and cut to 100 characters', () => {
   assert.equal(typeOption({ ...base, description: 'x'.repeat(150) }).data.description.length, 100);
 });
 
-test('label, value and the fallback emoji are set', () => {
-  const data = typeOption({ name: 'Order', codeName: 'order' }).data;
-  assert.equal(data.label, 'Order');
-  assert.equal(data.value, 'order');
-  assert.equal(data.emoji.name, '🎫');
+test('label, value and configured ticket-type emojis are set', () => {
+  const fallback = typeOption({ name: 'Order', codeName: 'order' }).data;
+  const support = typeOption({ name: 'Support', codeName: 'support' }).data;
+  const report = typeOption({ name: 'Report', codeName: 'report' }).data;
+  const request = typeOption({ name: 'Request', codeName: 'request' }).data;
+  assert.equal(fallback.label, 'Order');
+  assert.equal(fallback.value, 'order');
+  assert.equal(fallback.emoji.name, String.fromCodePoint(0x2795));
+  assert.equal(support.emoji.name, String.fromCodePoint(0x2754));
+  assert.equal(report.emoji.name, String.fromCodePoint(0x2755));
+  assert.equal(request.emoji.name, String.fromCodePoint(0x2795));
+  assert.equal(typeOption({ name: 'Consulta general', codeName: 'consulta_general' }).data.emoji.name, '📩');
+  assert.equal(typeOption({ name: 'Reclamo', codeName: 'reclamo' }).data.emoji.name, '⚠️');
+  assert.equal(typeOption({ name: 'Problemas con usuarios', codeName: 'problemas_usuarios' }).data.emoji.name, '👤');
+  assert.equal(typeOption({ name: 'Soporte técnico', codeName: 'soporte_tecnico' }).data.emoji.name, '🛠️');
+  assert.equal(typeOption({ name: 'Sugerencia', codeName: 'sugerencia' }).data.emoji.name, '💡');
+  assert.equal(typeOption({ name: 'Apelación', codeName: 'apelacion' }).data.emoji.name, '🔒');
+  assert.equal(typeOption({ name: 'Hablar con Administración', codeName: 'hablar_administracion' }).data.emoji.name, '📋');
+  assert.equal(typeOption({ name: 'Reclamar Recompensas', codeName: 'reclamar_recompensas' }).data.emoji.name, '💖');
+  assert.equal(typeOption({ name: 'Otro motivo', codeName: 'otro_motivo' }).data.emoji.name, '📌');
 });

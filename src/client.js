@@ -97,6 +97,11 @@ class TicketClient extends Client {
       // Filtering the string for "@everyone" is NOT enough — role (<@&id>) and
       // user (<@id>) mentions bypass any such text filter.
       allowedMentions: { parse: ['users', 'roles'] },
+
+      // Bound individual Discord REST requests. Without an explicit timeout,
+      // a stalled request can keep a deferred ticket interaction and its
+      // per-ticket guard pending far longer than a staff member expects.
+      rest: { timeout: 15_000 },
     });
 
     /** @type {Collection<string, object>} Slash commands */
@@ -108,11 +113,39 @@ class TicketClient extends Client {
     this.logger = logger;
     this.config = null;
     this.db     = null;
+    // Privileged identities are explicit environment allowlists.
+    const snowflakePattern = /^\d{17,20}$/;
+    const configuredOwnerId = String(process.env.BOT_OWNER_ID || '').trim();
+    this.ownerUserId = configuredOwnerId && snowflakePattern.test(configuredOwnerId)
+      ? configuredOwnerId
+      : '';
+    if (configuredOwnerId && !this.ownerUserId) {
+      this.logger.warn('[Access] BOT_OWNER_ID no es un ID de Discord válido (17–20 dígitos); se ignorará.');
+    }
+    const configuredAdminIds = String(process.env.ADMIN_USER_IDS || '')
+      .split(',').map(id => id.trim()).filter(Boolean);
+    this.adminUserIds = new Set(configuredAdminIds.filter(id => snowflakePattern.test(id)));
+    if (configuredAdminIds.length !== this.adminUserIds.size) {
+      this.logger.warn('[Access] ADMIN_USER_IDS contiene IDs inválidos; se ignorarán.');
+    }
+    const configuredDeveloperRoleId = String(process.env.DEVELOPER_ROLE_ID || '').trim();
+    this.developerRoleId = configuredDeveloperRoleId && snowflakePattern.test(configuredDeveloperRoleId)
+      ? configuredDeveloperRoleId
+      : '';
+    if (configuredDeveloperRoleId && !this.developerRoleId) {
+      this.logger.warn('[Access] DEVELOPER_ROLE_ID no es un ID de Discord válido (17–20 dígitos); se ignorará.');
+    }
+    const configuredSupervisorRoleIds = String(process.env.SUPERVISOR_ROLE_IDS || '')
+      .split(',').map(id => id.trim()).filter(Boolean);
+    this.supervisorRoleIds = new Set(configuredSupervisorRoleIds.filter(id => snowflakePattern.test(id)));
+    // The Developer role inherits the same global channel visibility as supervisors.
+    if (this.developerRoleId) this.supervisorRoleIds.add(this.developerRoleId);
+    if (configuredSupervisorRoleIds.length !== this.supervisorRoleIds.size) {
+      this.logger.warn('[Access] SUPERVISOR_ROLE_IDS contiene IDs inválidos; se ignorarán.');
+    }
     this.locale = null;
 
-    /** @type {string[]} Config fields still to be filled in. Non-empty means the
-     *  bot is up but the ticket flow is closed — see start() and
-     *  events/interactionCreate.js. */
+    /** @type {string[]} Environment settings still required before tickets can open. */
     this.configPending = [];
 
     // An 'error' event without a listener is thrown by EventEmitter and would
@@ -147,19 +180,13 @@ class TicketClient extends Client {
       process.exit(1);
     }
 
-    // An unfinished config is not a reason to refuse the boot. The bot comes up,
-    // the dashboard becomes reachable, and the operator fills in the ids there —
-    // for a hosted install that is the ONLY repair path, because the editor is
-    // part of the very dashboard a dead bot would not be serving.
-    //
-    // What it is a reason for: keeping the ticket flow shut until it is done.
-    // interactionCreate reads this list and answers instead of letting an
-    // interaction reach discord.js with a placeholder in its hands.
+    // Missing Discord IDs do not prevent the bot from connecting, but ticket
+    // interactions remain gated until the operator supplies valid env values.
     this.configPending = pending;
     if (pending.length > 0) {
       this.logger.warn('Configuration is not finished yet — the ticket flow stays closed:');
       pending.forEach(e => this.logger.warn(`  - ${e}`));
-      this.logger.warn('Open the dashboard and fill these in, the bot restarts itself afterwards.');
+      this.logger.warn('Configura las variables de entorno indicadas y reinicia el bot.');
     }
 
     // Tell the supervisor, which is what /api/bot/status reports and therefore
@@ -235,9 +262,39 @@ class TicketClient extends Client {
    * @param {object|null} ticketType  Optional ticket type config entry
    * @returns {boolean}
    */
+  isOwner(member) {
+    const userId = member?.user?.id || member?.id;
+    return Boolean(this.ownerUserId && userId === this.ownerUserId);
+  }
+
+  /** The configured developer role receives global administrative access, except OWNERBOT-only commands. */
+  isDeveloperUser(member) {
+    if (!member || !this.developerRoleId) return false;
+    return Boolean(member.roles?.cache?.has(this.developerRoleId));
+  }
+
+  /** Explicit admins, OWNERBOT and the configured Developer role are administrators. */
+  isAdminUser(user) {
+    const userId = user?.user?.id || user?.id;
+    const guild = this.guilds?.cache?.get(process.env.GUILD_ID);
+    const member = user?.roles?.cache ? user : guild?.members?.cache?.get(userId);
+    return Boolean(userId && (
+      this.isOwner(user) ||
+      this.adminUserIds?.has(userId) ||
+      this.isDeveloperUser(member)
+    ));
+  }
+
+  isSupervisor(member) {
+    if (!member) return false;
+    if (this.isOwner(member)) return true;
+    return [...(this.supervisorRoleIds ?? [])].some(roleId => member.roles?.cache?.has(roleId));
+  }
+
   isStaff(member, ticketType = null) {
     if (!member) return false;
-    if (member.permissions.has('Administrator')) return true;
+    if (this.isOwner(member) || this.isAdminUser(member) || this.isSupervisor(member)) return true;
+    if (member.permissions?.has?.('Administrator')) return true;
 
     const roles = (ticketType?.staffRoles?.length > 0)
       ? ticketType.staffRoles
@@ -264,8 +321,10 @@ class TicketClient extends Client {
    * @param {string} channelId
    * @returns {Promise<boolean>}
    */
-  async isStaffIn(member, channelId) {
-    const ticket = channelId ? await getTicketByChannel(channelId) : null;
+  async isStaffIn(member, channelId, knownTicket = null) {
+    // Handlers that already loaded the ticket can pass it here and avoid a
+    // second database round-trip on every button/menu interaction.
+    const ticket = knownTicket ?? (channelId ? await getTicketByChannel(channelId) : null);
     return ticket ? this.isStaff(member, this.ticketTypeOf(ticket)) : this.isAnyStaff(member);
   }
 }

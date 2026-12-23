@@ -26,24 +26,23 @@ module.exports = {
     const cfg  = client.config;
     const user = interaction.user;
 
+    // Acknowledge immediately with the select menu/modal. The authoritative
+    // open-ticket limit and race guard run inside openTicket() after the
+    // interaction has been acknowledged (or when the modal is submitted).
     // ── Types this member may open ────────────────────────────────────────────
     // This list is ephemeral, so it can be personal: types blocked by
     // `cantAccess` or missing a `requiredRoles` role are left out. The select
     // handler still runs the full check on the picked type.
     const openable = cfg.ticketTypes.filter(t => t.enabled !== false && !getTypeAccessRefusal(interaction.member, t));
 
-    // ── Guard checks ──────────────────────────────────────────────────────────
-    // With one type, check it right away; with several, the type-specific
-    // checks run once a type is picked. With none left, checking the first
-    // configured type yields its type refusal (after blacklist and blocked
-    // roles, which take precedence).
-    const checkType = openable.length === 1 ? openable[0]
-                    : openable.length === 0 ? cfg.ticketTypes.find(t => t.enabled !== false) ?? null
-                    : null;
-    const refusal   = await getOpenRefusal(client, interaction.member, checkType)
-                   ?? (openable.length === 0 ? { key: 'messages.noAccessToType' } : null);
-    if (refusal) {
-      return interaction.reply({ content: refusalText(client, refusal), flags: MessageFlags.Ephemeral });
+    // If every type is unavailable, preserve the global refusal order
+    // (blacklist / blocked roles before type-specific access).
+    if (openable.length === 0) {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const checkType = cfg.ticketTypes.find(type => type.enabled !== false) ?? null;
+      const refusal = await getOpenRefusal(client, interaction.member, checkType)
+        ?? { key: 'messages.noAccessToType' };
+      return interaction.editReply(refusalText(client, refusal));
     }
 
     // ── Multiple types → ephemeral select menu ────────────────────────────────
@@ -102,8 +101,9 @@ function buildQuestionsModal(ticketType) {
         .setLabel(q.label.substring(0, 45))
         .setPlaceholder(q.placeholder?.substring(0, 100) ?? '')
         .setStyle(q.style === 'PARAGRAPH' ? TextInputStyle.Paragraph : TextInputStyle.Short)
-        .setMaxLength(q.maxLength ?? 500)
-        .setRequired(true)
+        .setMinLength(q.required === false ? 0 : Math.max(0, Math.min(Number.isInteger(q.minLength) ? q.minLength : 0, 1024)))
+        .setMaxLength(Math.max(1, Math.min(Number.isInteger(q.maxLength) ? q.maxLength : 500, 1024)))
+        .setRequired(q.required !== false)
     )
   );
 

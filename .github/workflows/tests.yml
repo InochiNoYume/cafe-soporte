@@ -36,13 +36,32 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Install dashboard dependencies
+      - name: Install dashboard test dependencies
         run: npm ci --prefix web
 
-      - name: Check application entry points
+      - name: Audit bot production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Audit dashboard dependencies
+        run: npm audit --prefix web --audit-level=high
+
+      - name: Check all bot and test JavaScript syntax
         run: |
           node --check index.js
-          node --check dashboard.js
+          find src tests -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
-      - name: Run automated test suite
-        run: npm test
+      - name: Package PR source ZIP
+        if: matrix.node-version == 24
+        run: git archive --format=zip --output /tmp/cafe-soporte-pr8.zip HEAD
+
+      - name: Upload PR source ZIP
+        if: matrix.node-version == 24
+        uses: actions/upload-artifact@v6
+        with:
+          name: cafe-soporte-pr8-source
+          path: /tmp/cafe-soporte-pr8.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Run menu diagnostics and automated test suite
+        run: npm run check:menus

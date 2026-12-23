@@ -1,8 +1,11 @@
 const { ActivityType } = require('discord.js');
-const { setStaffReminded, markSlaBreached, getStats, getPanelMessage, deletePanelMessage, getAllOpenTickets } = require('../database');
+const { setStaffReminded, markSlaBreached, getStats, getPanelMessage, deletePanelMessage, getAllOpenTickets, listTickets } = require('../database');
 const { businessMinutesBetween } = require('../utils/businessHours');
 const { buildTicketPanel } = require('../utils/panel');
-const { performClose, fetchTicketChannel, getEffectiveStaffRoles } = require('../utils/ticketActions');
+const {
+  performClose, fetchTicketChannel, getEffectiveStaffRoles,
+  applyClaimPermissions, applyUnclaimPermissions, reconcileClosedTicketAccess,
+} = require('../utils/ticketActions');
 const { registerBotBridge } = require('../dashboard/botBridge');
 const { checkBotPermissions } = require('../utils/permissionCheck');
 const { startUpdateNotifier } = require('../utils/updateNotice');
@@ -49,18 +52,25 @@ module.exports = {
         client.user.setPresence({
           status: statusCfg.status ?? 'online',
           activities: [{
-            name: statusCfg.text ?? 'Support Tickets',
+            name: statusCfg.text ?? 'Café Soporte',
             type: ACTIVITY_TYPE_MAP[statusCfg.type] ?? ActivityType.Watching,
             url:  statusCfg.url || undefined,
           }],
         });
         client.logger.info(`[Ready] Status set: ${statusCfg.type} "${statusCfg.text}"`);
       }
+    } else {
+      client.user.setPresence({
+        status: 'online',
+        activities: [{ name: 'Café Soporte', type: ActivityType.Watching }],
+      });
     }
 
-    // ── Orphaned tickets ──────────────────────────────────────────────────────
+    // ── Orphaned tickets and access-policy reconciliation ──────────────────────
     // Channels deleted while the bot was offline never fired channelDelete.
-    reconcileOpenTickets(client);
+    await reconcileOpenTickets(client);
+    await reconcileOpenTicketAccess(client);
+    await reconcileClosedTicketAccessOnStartup(client);
 
     // ── Auto-close loop ───────────────────────────────────────────────────────
     const autoCfg = client.config.autoClose;
@@ -108,7 +118,7 @@ module.exports = {
 
     // ── Startup summary (always last) ─────────────────────────────────────────
     console.log('\x1b[0m');
-    console.log(`${green}  ✔ MSK Ticket Bot successfully started!${reset}`);
+    console.log(`${green}  ✓ Café Soporte successfully started!${reset}`);
     console.log(`${gray}  ──────────────────────────────────────────${reset}`);
     console.log(`${gray}  Bot       ${reset}${client.user.tag}`);
     console.log(`${gray}  Guilds    ${reset}${client.guilds.cache.size}`);
@@ -145,12 +155,50 @@ async function refreshTicketPanel(client) {
     return;
   }
 
-  const { embeds, components, files } = buildTicketPanel(client);
+  const { embeds, attributionEmbed, components, files } = buildTicketPanel(client);
 
   // attachments: [] clears the old logo/banner so re-attached files don't pile up.
   await message.edit({ embeds, components, files, attachments: [] })
     .then(() => client.logger.info('[Panel] Ticket panel refreshed on startup.'))
     .catch(err => client.logger.warn(`[Panel] Failed to refresh panel: ${err.message}`));
+
+  // Refresh the separate attribution notice in its configured destination.
+  // Startup never creates a missing notice; /setup remains the publishing path.
+  const attributionChannelId = client.config.attributionChannelId || channel.id;
+  const attributionChannel = attributionChannelId === channel.id
+    ? channel
+    : await client.channels.fetch(attributionChannelId).catch(() => null);
+  if (!attributionChannel?.messages) {
+    client.logger.warn(`[Panel] Attribution channel ${attributionChannelId} is unavailable.`);
+    return;
+  }
+  let attributionMessage = null;
+  let before;
+  const visited = new Set();
+  try {
+    // Bound the startup scan so a busy attribution channel cannot delay ready.
+    for (let page = 0; page < 20; page++) {
+      const options = { limit: 100 };
+      if (before) options.before = before;
+      const batch = await attributionChannel.messages.fetch(options);
+      if (!batch.size) break;
+      attributionMessage = batch.find(item =>
+        item.author?.id === client.user.id &&
+        item.embeds?.some(embed => embed.title === 'Motor de tickets')
+      ) ?? null;
+      if (attributionMessage) break;
+      const oldest = batch.last()?.id;
+      if (!oldest || visited.has(oldest) || batch.size < 100) break;
+      visited.add(oldest);
+      before = oldest;
+    }
+  } catch (error) {
+    client.logger.warn(`[Panel] Could not search attribution history: ${error.message}`);
+  }
+  if (attributionMessage) {
+    await attributionMessage.edit({ embeds: [attributionEmbed], components: [] })
+      .catch(err => client.logger.warn(`[Panel] Attribution refresh failed: ${err.message}`));
+  }
 }
 
 // ─── Orphaned tickets ─────────────────────────────────────────────────────────
@@ -162,6 +210,73 @@ async function reconcileOpenTickets(client) {
     for (const ticket of tickets) await fetchTicketChannel(client, ticket.channel_id);
   } catch (err) {
     client.logger.error('[Tickets] Open-ticket reconciliation failed:', err);
+  }
+}
+
+/**
+ * Re-apply the current access policy to open tickets created by older bot
+ * versions. This closes the gap for tickets that were already claimed or open
+ * before the new role/member overwrites were introduced.
+ */
+async function reconcileOpenTicketAccess(client) {
+  const guildId = process.env.GUILD_ID;
+  if (!guildId) return;
+  if (client.configPending?.length > 0) {
+    client.logger.warn('[Tickets] Access reconciliation skipped: configuration is incomplete.');
+    return;
+  }
+
+  try {
+    const tickets = await getAllOpenTickets(guildId);
+    for (const ticket of tickets) {
+      try {
+        const channel = await client.channels.fetch(ticket.channel_id).catch(() => null);
+        if (!channel) continue;
+        if (ticket.claimed_by) {
+          await applyClaimPermissions(client, channel, ticket, ticket.claimed_by);
+        } else {
+          await applyUnclaimPermissions(client, channel, ticket);
+        }
+      } catch (error) {
+        client.logger.error(`[Tickets] Access reconciliation failed for ticket #${ticket.id}: ${error.message}`);
+      }
+    }
+    client.logger.info(`[Tickets] Access policy reconciled for ${tickets.length} open ticket(s).`);
+  } catch (error) {
+    client.logger.error('[Tickets] Access-policy reconciliation failed:', error);
+  }
+}
+
+/**
+ * Older closed tickets predate direct OWNERBOT/ADMIN and supervisor overwrites.
+ * Restore those privileged views on startup as well, so closed tickets remain
+ * manageable after an upgrade.
+ */
+async function reconcileClosedTicketAccessOnStartup(client) {
+  const guildId = process.env.GUILD_ID;
+  if (!guildId || client.configPending?.length > 0) return;
+
+  let offset = 0;
+  let processed = 0;
+  try {
+    while (true) {
+      const tickets = await listTickets(guildId, { status: 'closed', limit: 100, offset });
+      for (const ticket of tickets) {
+        try {
+          const channel = await client.channels.fetch(ticket.channel_id).catch(() => null);
+          if (!channel) continue;
+          await reconcileClosedTicketAccess(client, channel, ticket);
+          processed++;
+        } catch (error) {
+          client.logger.error(`[Tickets] Closed-ticket access reconciliation failed for #${ticket.id}: ${error.message}`);
+        }
+      }
+      if (tickets.length < 100) break;
+      offset += tickets.length;
+    }
+    client.logger.info(`[Tickets] Privileged access reconciled for ${processed} closed ticket(s).`);
+  } catch (error) {
+    client.logger.error('[Tickets] Closed-ticket access reconciliation failed:', error);
   }
 }
 
@@ -209,11 +324,13 @@ async function runAutoClose(client, thresholdMs, warnMs, excludeClaimed) {
       } else {
         // Send warning once when entering the warn window
         if (shouldWarn && !client.autoCloseWarned.has(ticket.channel_id)) {
-          client.autoCloseWarned.add(ticket.channel_id);
           const hoursLeft = Math.ceil((thresholdMs - idleMs) / 3_600_000);
+          // Only mark the warning after Discord confirms delivery. Failed sends
+          // remain eligible for retry on the next monitor pass.
           await channel.send(
             client.t('messages.autoCloseWarning', { hours: String(hoursLeft) })
-          ).catch(() => null);
+          );
+          client.autoCloseWarned.add(ticket.channel_id);
         }
       }
     } catch (err) {
@@ -241,7 +358,7 @@ async function runSlaMonitor(client, targetMs) {
       await markSlaBreached(ticket.channel_id);
       const channel = await fetchTicketChannel(client, ticket.channel_id);
       if (channel) {
-        await channel.send('⚠️ **SLA de primera respuesta vencido:** este ticket superó el tiempo objetivo de atención dentro del horario laboral.').catch(() => null);
+        await channel.send('◇ **SLA de primera respuesta vencido:** este ticket superó el tiempo objetivo de atención dentro del horario laboral.').catch(() => null);
       }
       client.logger.warn(`[SLA] First response target breached for ticket #${ticket.id}`);
     } catch (err) {
@@ -258,7 +375,7 @@ async function updateDynamicStatus(client) {
   try {
     const stats        = await getStats(guildId);
     const statusCfg    = client.config.status;
-    const textTemplate = statusCfg.dynamicText ?? '🎫 {open} open tickets';
+    const textTemplate = statusCfg.dynamicText ?? '◇ {open} open tickets';
     const text         = textTemplate
       .replace(/\{open\}/g,   String(stats.open))
       .replace(/\{total\}/g,  String(stats.total))
@@ -323,8 +440,8 @@ async function runStaffReminder(client, reminderMs) {
         }),
       ].filter(Boolean).join('\n');
 
-      await channel.send({ content }).catch(() => null);
-
+      // Persist the reminder timestamp only after Discord accepted the message.
+      await channel.send({ content });
       await setStaffReminded(ticket.channel_id);
 
       client.logger.info(`[StaffReminder] Reminded ticket #${ticket.id} (${hoursIdle}h idle)`);

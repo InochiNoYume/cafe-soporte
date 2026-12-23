@@ -35,6 +35,7 @@ function isRatingMessage(client, message) {
 function canCommentFeedback(client, member) {
   if (!member) return false;
   if (member.permissions?.has('Administrator')) return true;
+  if (client.isOwner?.(member) || client.isAdminUser?.(member) || client.isSupervisor?.(member)) return true;
 
   const roles = client.config.ratingSystem?.commentRoles ?? [];
   if (roles.length > 0) {

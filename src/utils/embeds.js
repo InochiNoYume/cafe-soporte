@@ -1,13 +1,17 @@
-const { EmbedBuilder, Colors } = require('discord.js');
+const { EmbedBuilder } = require('discord.js');
+
+const CAFE_BROWN_PALETTE = new Set([
+  '#FFF7E6', '#F7D08A', '#F2B857', '#E89B42', '#E09A48',
+  '#B86B2B', '#6E473B', '#5C3824', '#3B2216',
+]);
 
 function parseColor(hex) {
-  if (!hex || typeof hex !== 'string') return Colors.Blurple;
-  const raw = hex.trim().replace(/^#/, '');
+  const raw = typeof hex === 'string' ? hex.trim().replace(/^#/, '') : '';
   const normalized = raw.length === 3 ? raw.split('').map(char => char + char).join('') : raw;
-  if (!/^[0-9a-f]{6}$/i.test(normalized)) return Colors.Blurple;
-  return parseInt(normalized, 16);
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return 0xB86B2B;
+  const value = `#${normalized.toUpperCase()}`;
+  return CAFE_BROWN_PALETTE.has(value) ? parseInt(normalized, 16) : 0xB86B2B;
 }
-
 function configuredText(client, key, fallback, vars = {}) {
   const raw = client.config.embedText?.[key];
   let value = typeof raw === 'string' && raw.trim() ? raw.trim() : fallback;
@@ -36,80 +40,140 @@ function formatDuration(ms) {
 }
 
 function panelEmbed(client) {
-  // The upstream AGPL Section 7(b) notice must remain visible even when the
-  // operator customizes the panel copy. Keep the project link in the body.
-  const attribution = '[MSK Ticket Bot by MSK Scripts](https://github.com/MSK-Scripts/discord_ticketbot)';
-  const description = configuredText(client, 'panelDescription', client.t('embeds.panel.description'));
-  const footer = configuredText(client, 'panelFooter', client.t('embeds.panel.footer'));
-  return new EmbedBuilder()
-    .setTitle(configuredText(client, 'panelTitle', client.t('embeds.panel.title')))
-    .setDescription(`${description}\n\n${attribution}`)
+  const description = configuredText(
+    client,
+    'panelDescription',
+    'Bienvenido al centro de atención de **Cafetería Humilde**. Cuéntanos qué necesitas y nuestro equipo te orientará durante el proceso.'
+  );
+  const footer = configuredText(
+    client,
+    'panelFooter',
+    'CAFETERÍA HUMILDE  •  Atención privada de Café Soporte'
+  );
+  const embed = new EmbedBuilder()
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  CENTRO DE ATENCIÓN' })
+    .setTitle(configuredText(client, 'panelTitle', 'Centro de atención'))
+    .setDescription(`${description}\n\n**Abre una solicitud privada** seleccionando el motivo en el menú inferior. Completa el formulario para que el equipo pueda ayudarte con la información necesaria.`)
     .setColor(configuredColor(client, 'panel', client.config.mainColor))
-    .setFooter({
-      text: `${footer} • MSK Ticket Bot by MSK Scripts`,
-      iconURL: null
-    })
+    .setFooter({ text: footer })
+    .setTimestamp();
+
+  const types = (client.config.ticketTypes ?? []).filter(type => type.enabled !== false).slice(0, 20);
+  if (types.length) {
+    embed.addFields({
+      name: 'ELIGE EL MOTIVO DE TU SOLICITUD',
+      value: 'Selecciona la categoría que mejor describa lo que necesitas.',
+      inline: false,
+    });
+    embed.addFields(types.map((type, index) => ({
+      name: `${String(index + 1).padStart(2, '0')}  /  ${String(type.name || 'Solicitud').slice(0, 230)}`,
+      value: String(type.description || 'Abre una solicitud para recibir atención.').slice(0, 1024),
+      inline: true,
+    })));
+  }
+
+  embed.addFields(
+    {
+      name: 'CÓMO FUNCIONA',
+      value: '01  Selecciona una categoría.\n02  Completa el formulario.\n03  Espera la respuesta del equipo en tu canal privado.\n\nLas solicitudes administrativas serán revisadas por un Supervisor o Administrador, que evaluará su urgencia.',
+      inline: false,
+    },
+    {
+      name: 'PRIVACIDAD',
+      value: 'El contenido será visible únicamente para ti y el personal autorizado. No compartas contraseñas ni información sensible.',
+      inline: false,
+    },
+  );
+
+  return embed;
+}
+
+function panelAttributionEmbed(client) {
+  return new EmbedBuilder()
+    .setAuthor({ name: 'CAFÉ SOPORTE  /  INFORMACIÓN DEL SOFTWARE' })
+    .setTitle('Motor de tickets')
+    .setDescription('Este sistema utiliza **MSK Ticket Bot by MSK Scripts**. Se conserva este aviso de atribución y los enlaces al proyecto original y al sitio oficial.')
+    .setColor(configuredColor(client, 'panel', client.config.mainColor))
+    .addFields(
+      { name: 'PROYECTO ORIGINAL', value: '[MSK Ticket Bot by MSK Scripts](https://github.com/MSK-Scripts/discord_ticketbot)', inline: true },
+      { name: 'SITIO OFICIAL', value: '[MSK Scripts](https://www.msk-scripts.de/ticketbot)', inline: true },
+    )
+    .setFooter({ text: 'Atribución del software · Café Soporte' })
     .setTimestamp();
 }
 
-function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers }) {
-  const priorityLabel = client.t(`priorities.${priority}`);
+function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers = [] }) {
+  const typeName = String(ticketType?.name || 'Solicitud');
+  const title = configuredText(
+    client,
+    'ticketOpenedTitle',
+    `${client.t('embeds.ticketOpened.title')} · #${count}`,
+    { count: String(count), type: typeName, user: `<@${user.id}>`, priority: client.t(`priorities.${priority}`) }
+  ).slice(0, 256);
 
-  let description = configuredText(client, 'ticketOpenedDescription', client.t('embeds.ticketOpened.description'), {
-    user: `<@${user.id}>`, type: ticketType.name, priority: priorityLabel,
-  });
+  const customDescription = String(ticketType?.customDescription || '').trim();
+  const hasReasonRefs = /REASON\d+/.test(customDescription);
+  const intro = customDescription
+    ? customDescription
+      .split('\n')
+      .filter(line => !hasReasonRefs || !/REASON\d+/.test(line))
+      .join('\n')
+      .replace(/USERNAME/g, String(user.username || user.id))
+      .replace(/USERID/g, String(user.id))
+      .replace(/TICKETCOUNT/g, String(count))
+      .trim()
+    : '';
 
-  const customDesc  = ticketType.customDescription?.trim();
-  const hasAnswers  = ticketType.questions?.length > 0 && answers.length > 0;
-  const hasReasonRefs = customDesc ? /REASON\d+/.test(customDesc) : false;
+  const fallbackDescription = client.t('embeds.ticketOpened.description', {
+    user: `<@${user.id}>`,
+    type: typeName,
+    priority: client.t(`priorities.${priority}`),
+  }).split('\n')
+    .filter(line => !/^\s*\*\*(?:prioridad|priority):\*\*/i.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  let description = configuredText(
+    client,
+    'ticketOpenedDescription',
+    fallbackDescription,
+    { user: `<@${user.id}>`, type: typeName, priority: client.t(`priorities.${priority}`), count: String(count) }
+  );
+  if (intro) description += `\n\n${intro}`;
+  description = description.replace(/\n{3,}/g, '\n\n').trim();
 
-  if (customDesc) {
-    if (hasAnswers && hasReasonRefs) {
-      // Questions are defined → show only the intro text from customDescription,
-      // strip lines that contain REASON placeholders to avoid duplicate display.
-      // The answers will appear below as named fields using the question labels.
-      const introText = customDesc
-        .split('\n')
-        .filter(line => !/REASON\d+/.test(line))
-        .join('\n')
-        .trim();
-
-      if (introText) {
-        const substituted = introText
-          .replace(/USERNAME/g,    user.username)
-          .replace(/USERID/g,      user.id)
-          .replace(/TICKETCOUNT/g, String(count));
-        description += `\n\n${substituted}`;
-      }
-    } else {
-      // No questions defined → substitute REASON placeholders directly in the description
-      let custom = customDesc
-        .replace(/USERNAME/g,    user.username)
-        .replace(/USERID/g,      user.id)
-        .replace(/TICKETCOUNT/g, String(count));
-      answers.forEach((ans, i) => {
-        custom = custom.replace(new RegExp(`REASON${i + 1}`, 'g'), ans || '—');
-      });
-      description += `\n\n${custom}`;
-    }
-  }
+  const footer = configuredText(
+    client,
+    'ticketOpenedFooter',
+    `Café Soporte · Ticket #${count}`,
+    { count: String(count), type: typeName }
+  ).slice(0, 2048);
 
   const embed = new EmbedBuilder()
-    .setTitle(configuredText(client, 'ticketOpenedTitle', client.t('embeds.ticketOpened.title'), { count, type: ticketType.name }))
-    .setDescription(description)
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  SOLICITUD PRIVADA' })
+    .setTitle(title)
+    .setDescription(description.slice(0, 4096))
     .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
-    .setTimestamp()
-    .setFooter({ text: configuredText(client, 'ticketOpenedFooter', `Ticket #${count} • ${ticketType.name}`, { count, type: ticketType.name }) });
+    .setFooter({ text: footer })
+    .setTimestamp();
 
-  // Always show answers as fields when questions are defined
-  if (hasAnswers) {
-    ticketType.questions.forEach((q, i) => {
-      // Discord limits: field name 256, value 1024 characters. A longer question
-      // maxLength in the config made addFields throw after the channel existed.
-      if (answers[i]) {
-        embed.addFields({ name: String(q.label).slice(0, 256), value: answers[i].slice(0, 1024), inline: false });
-      }
-    });
+  // Keep the welcome and submitted answers together in one concise embed.
+  // The budget protects Discord's 6,000-character aggregate embed limit.
+  let remaining = 5800 - title.length - Math.min(description.length, 4096) - footer.length;
+  const questions = (ticketType.questions ?? []).slice(0, 5);
+  const answerValues = Array.isArray(answers) ? answers : [];
+  for (let index = 0; index < questions.length && index < answerValues.length; index += 1) {
+    const answer = String(answerValues[index] ?? '').trim();
+    if (!answer || remaining <= 1) continue;
+    const questionLabel = String(questions[index].label || `Respuesta ${index + 1}`);
+    const name = `${String(index + 1).padStart(2, '0')}  /  ${questionLabel}`.slice(0, 256);
+    const valueBudget = Math.min(1024, remaining - name.length);
+    if (valueBudget <= 0) break;
+    const value = answer.length > valueBudget
+      ? `${answer.slice(0, Math.max(0, valueBudget - 1))}…`
+      : answer;
+    embed.addFields({ name, value, inline: false });
+    remaining -= name.length + value.length;
   }
 
   return embed;
@@ -117,17 +181,23 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
 
 function ticketClosedEmbed(client, { closer, reason }) {
   return new EmbedBuilder()
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  ESTADO DE SOLICITUD' })
     .setTitle(configuredText(client, 'ticketClosedTitle', client.t('embeds.ticketClosed.title')))
     .setDescription(configuredText(client, 'ticketClosedDescription', client.t('embeds.ticketClosed.description', { closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }), { closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }))
-    .setColor(configuredColor(client, 'ticketClosed', '#ED4245'))
+    .addFields({ name: 'ESTADO', value: 'CERRADO', inline: true }, { name: 'CERRADO POR', value: `<@${closer.id}>`, inline: true })
+    .setColor(configuredColor(client, 'ticketClosed', '#6E473B'))
+    .setFooter({ text: 'Cafetería Humilde  ·  Atención gestionada por Café Soporte' })
     .setTimestamp();
 }
 
 function ticketReopenedEmbed(client, { reopener }) {
   return new EmbedBuilder()
+    .setAuthor({ name: 'CAFETERÍA HUMILDE  /  ESTADO DE SOLICITUD' })
     .setTitle(configuredText(client, 'ticketReopenedTitle', client.t('embeds.ticketReopened.title')))
     .setDescription(configuredText(client, 'ticketReopenedDescription', client.t('embeds.ticketReopened.description', { reopener: `<@${reopener.id}>` }), { reopener: `<@${reopener.id}>` }))
-    .setColor(configuredColor(client, 'ticketReopened', '#57F287'))
+    .addFields({ name: 'ESTADO', value: 'REABIERTO', inline: true }, { name: 'REABIERTO POR', value: `<@${reopener.id}>`, inline: true })
+    .setColor(configuredColor(client, 'ticketReopened', '#B86B2B'))
+    .setFooter({ text: 'Cafetería Humilde  ·  Atención gestionada por Café Soporte' })
     .setTimestamp();
 }
 
@@ -135,13 +205,13 @@ function ticketClosedDMEmbed(client, { count, type, closer, reason, transcriptUr
   const embed = new EmbedBuilder()
     .setTitle(configuredText(client, 'ticketClosedDMTitle', client.t('embeds.ticketClosedDM.title'), { count: String(count), type }))
     .setDescription(configuredText(client, 'ticketClosedDMDescription', client.t('embeds.ticketClosedDM.description', { count: String(count), type, closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }), { count: String(count), type, closer: `<@${closer.id}>`, reason: reason || client.t('messages.noReasonGiven') }))
-    .setColor(configuredColor(client, 'ticketClosedDM', '#ED4245'))
+    .setColor(configuredColor(client, 'ticketClosedDM', '#6E473B'))
     .setTimestamp();
 
   if (transcriptUrl) {
     const e = client.locale.embeds?.ticketClosedDM ?? {};
     embed.addFields({
-      name:  `📄 ${e.transcript ?? 'Transcript'}`,
+      name:  `▤ ${e.transcript ?? 'Transcript'}`,
       value: `[${e.transcriptLink ?? 'Open'}](${transcriptUrl})`,
       inline: true,
     });
@@ -153,7 +223,7 @@ function ticketLogEmbed(client, { ticket, closer, reason, duration, transcriptUr
   const f = client.locale.embeds?.ticketLog?.fields ?? {};
   const embed = new EmbedBuilder()
     .setTitle(configuredText(client, 'ticketLogTitle', client.t('embeds.ticketLog.title', { count: String(ticket.id) }), { count: String(ticket.id) }))
-    .setColor(configuredColor(client, 'ticketLog', '#E67E22'))
+    .setColor(configuredColor(client, 'ticketLog', '#E89B42'))
     .setTimestamp()
     .addFields(
       { name: f.type    ?? 'Type',       value: ticket.type,               inline: true },
@@ -173,7 +243,7 @@ function ticketLogEmbed(client, { ticket, closer, reason, duration, transcriptUr
 
   if (transcriptUrl) {
     embed.addFields({
-      name:  `📄 ${f.transcript ?? 'Transcript'}`,
+      name:  `▤ ${f.transcript ?? 'Transcript'}`,
       value: `[${client.locale.embeds?.ticketLog?.transcriptLink ?? 'Open'}](${transcriptUrl})`,
       inline: true,
     });
@@ -185,7 +255,7 @@ function ratingRequestEmbed(client, { count }) {
   return new EmbedBuilder()
     .setTitle(configuredText(client, 'ratingRequestTitle', client.t('embeds.ratingRequest.title'), { count: String(count) }))
     .setDescription(configuredText(client, 'ratingRequestDescription', client.t('embeds.ratingRequest.description', { count: String(count) }), { count: String(count) }))
-    .setColor(configuredColor(client, 'ratingRequest', '#F1C40F'))
+    .setColor(configuredColor(client, 'ratingRequest', '#F2B857'))
     .setTimestamp();
 }
 
@@ -200,14 +270,14 @@ function updateAvailableEmbed(client, { current, latest, url }) {
       { name: client.t('embeds.updateAvailable.howToField'),   value: client.t('embeds.updateAvailable.howToValue'), inline: false },
     )
     .setURL(url || null)
-    .setColor(configuredColor(client, 'updateAvailable', '#F1C40F'))
+    .setColor(configuredColor(client, 'updateAvailable', '#B86B2B'))
     .setTimestamp();
 }
 
 function statsEmbed(client, stats) {
   const f = client.locale.embeds?.stats?.fields ?? {};
 
-  const avgRatingStr = stats.avgRating != null ? `${Number(stats.avgRating).toFixed(1)} ⭐` : '—';
+  const avgRatingStr = stats.avgRating != null ? `${Number(stats.avgRating).toFixed(1)}/5` : '—';
   const topStaffStr  = stats.topStaff.length > 0
     ? stats.topStaff.map((s, i) => `${i + 1}. <@${s.closed_by}> (${s.count})`).join('\n')
     : '—';
@@ -235,29 +305,36 @@ function userStatsEmbed(client, user, stats) {
     .setTimestamp();
 
   const avgRatingGiven = stats.ratingsGiven != null
-    ? `${Number(stats.ratingsGiven).toFixed(1)} ⭐ (${stats.ratingsGivenCount}x)`
+    ? `${Number(stats.ratingsGiven).toFixed(1)}/5 (${stats.ratingsGivenCount}x)`
     : '—';
 
   embed.addFields(
     { name: '\u200b',                  value: client.t('embeds.userStats.userSection'), inline: false },
-    { name: client.t('embeds.userStats.opened'),          value: String(stats.opened),          inline: true  },
+    { name: 'Tickets totales del servidor', value: String(stats.guildTotalTickets ?? 0), inline: true },
+    { name: client.t('embeds.userStats.opened'), value: String(stats.opened), inline: true },
     { name: client.t('embeds.userStats.openNow'),         value: String(stats.openNow),         inline: true  },
     { name: client.t('embeds.userStats.closedAsCreator'), value: String(stats.closedAsCreator), inline: true  },
     { name: client.t('embeds.userStats.favoriteType'),    value: stats.favoriteType ?? '—',     inline: true  },
     { name: client.t('embeds.userStats.avgRatingGiven'),  value: avgRatingGiven,                inline: true  },
   );
 
+  const weeklyRanking = (stats.weeklyTopStaff ?? []).length
+    ? stats.weeklyTopStaff.map((staff, index) => `${index + 1}. <@${staff.staff_id}> — ${staff.count} resueltos · ${staff.avgRating != null ? `${Number(staff.avgRating).toFixed(1)}/5` : 'Sin valoraciones'} (${staff.ratingCount ?? 0})`).join('\n')
+    : 'Aún no hay tickets resueltos esta semana.';
+  embed.addFields({ name: 'Clasificación semanal del equipo', value: weeklyRanking, inline: false });
+
   const hasStaffActivity = stats.closedAsStaff > 0 || stats.claimed > 0;
   if (hasStaffActivity) {
     const avgStaffRating = stats.staffRating != null
-      ? `${Number(stats.staffRating).toFixed(1)} ⭐ (${stats.staffRatingCount}x)`
+      ? `${Number(stats.staffRating).toFixed(1)}/5 (${stats.staffRatingCount}x)`
       : '—';
 
     embed.addFields(
       { name: '\u200b',                   value: client.t('embeds.userStats.staffSection'), inline: false },
-      { name: client.t('embeds.userStats.closedAsStaff'),     value: String(stats.closedAsStaff), inline: true  },
-      { name: client.t('embeds.userStats.claimed'),           value: String(stats.claimed),       inline: true  },
-      { name: client.t('embeds.userStats.avgRatingReceived'), value: avgStaffRating,              inline: true  },
+      { name: 'Tickets resueltos (total)', value: String(stats.totalResolved ?? stats.closedAsStaff), inline: true },
+      { name: 'Tickets resueltos esta semana', value: String(stats.weeklyResolved ?? 0), inline: true },
+      { name: 'Tickets reclamados', value: String(stats.claimed), inline: true },
+      { name: 'Valoración media recibida', value: avgStaffRating, inline: true },
     );
   }
 
@@ -268,6 +345,7 @@ module.exports = {
   parseColor,
   formatDuration,
   panelEmbed,
+  panelAttributionEmbed,
   ticketOpenedEmbed,
   ticketClosedEmbed,
   ticketClosedDMEmbed,

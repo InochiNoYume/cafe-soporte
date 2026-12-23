@@ -3,49 +3,34 @@
  * Handles the actual move after staff selected a target ticket type.
  */
 const { MessageFlags } = require('discord.js');
-const { getTicketByChannel } = require('../../database');
 const { performMove } = require('../../utils/ticketActions');
 
 module.exports = {
   customId: 'tb_moveSelect',
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    }
+    // The shared action validates the fresh ticket state and staff permission.
+    // Acknowledge before any database or Discord REST work.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    const newTypeCode = interaction.values[0];
-    const newType     = client.config.ticketTypes.find(t => t.codeName === newTypeCode);
-
+    const newTypeCode = interaction.values?.[0];
+    const newType = client.config.ticketTypes.find(type => type.codeName === newTypeCode);
     if (!newType || newType.enabled === false) {
-      return interaction.reply({ content: client.t('messages.unknownTicketType'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.unknownTicketType'));
     }
 
-    const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
-    }
-    if (ticket.status !== 'open') {
-      return interaction.reply({ content: client.t('messages.ticketAlreadyClosed'), flags: MessageFlags.Ephemeral });
-    }
-    if (ticket.type === newTypeCode) {
-      return interaction.reply({ content: client.t('messages.alreadyThisType'), flags: MessageFlags.Ephemeral });
-    }
-
-    // Guarantee non-null channel — interaction.channel can be null for select-menu
-    // submissions if the channel is not in the cache, causing performMove to crash.
     const channel = interaction.channel
-      ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+      ?? await client.channels?.fetch?.(interaction.channelId)?.catch(() => null);
+    if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
-    if (!channel) {
-      return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
+    try {
+      // performMove re-reads the ticket, checks status/type and authorizes the
+      // actor immediately before applying the type and permission changes.
+      await performMove(client, channel, { channel_id: interaction.channelId }, newType, interaction.user);
+      return interaction.editReply(client.t('messages.movedTo', { type: newType.name }));
+    } catch (error) {
+      client.logger.error('[Move] ', error);
+      return interaction.editReply(`No se pudo cambiar el tipo: ${error.message}`);
     }
-
-    // Acknowledge the selection and remove the select-menu
-    await interaction.update({ content: client.t('messages.movingTo', { type: newType.name }), components: [] });
-
-    await performMove(client, channel, ticket, newType, interaction.user);
-
-    await interaction.editReply({ content: client.t('messages.movedTo', { type: newType.name }) });
   },
 };

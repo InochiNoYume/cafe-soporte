@@ -34,26 +34,37 @@ function makeChannel(fields) {
 test('channel topic uses the translated claim label', async () => {
   const channel = makeChannel([]);
   await updateChannelTopic(channel, { priority: 'medium' }, { claimedBy: '123' }, makeClient(pl));
-  assert.match(channel.state.topic, /🙋 Przejęte przez <@123>/);
+  assert.match(channel.state.topic, /◇ Przejęte przez <@123>/);
   assert.doesNotMatch(channel.state.topic, /Claimed by/);
 });
 
-test('claiming adds a translated field to the opening message', async () => {
+test('claiming refreshes only the action menu, not the opening embed', async () => {
   const channel = makeChannel([]);
-  await refreshTicketMessage(channel, true, { priority: 'medium' }, { claimedBy: '123' }, makeClient(pl));
-  const fields = channel.state.edited.embeds[0].toJSON().fields;
-  assert.deepEqual(fields.map(f => f.name), ['🙋 Przejęte przez']);
+  await refreshTicketMessage(
+    channel, true, { priority: 'medium', claimed_by: '123' }, {}, makeClient(pl)
+  );
+  const options = channel.state.edited.components[0].toJSON().components[0].options.map(option => option.value);
+  assert.ok(options.includes('unclaim'));
+  assert.ok(!options.includes('claim'));
+  assert.equal(Object.hasOwn(channel.state.edited, 'embeds'), false);
 });
 
-test('refresh replaces a legacy English field instead of duplicating it', async () => {
+test('refresh leaves legacy opening embed fields untouched', async () => {
   const channel = makeChannel([{ name: '🙋 Claimed by', value: '<@1>', inline: true }]);
-  await refreshTicketMessage(channel, true, { priority: 'medium' }, { claimedBy: '123' }, makeClient(pl));
-  const fields = channel.state.edited.embeds[0].toJSON().fields;
-  assert.deepEqual(fields, [{ name: '🙋 Przejęte przez', value: '<@123>', inline: true }]);
+  await refreshTicketMessage(
+    channel, true, { priority: 'medium', claimed_by: '123' }, {}, makeClient(pl)
+  );
+  assert.equal(Object.hasOwn(channel.state.edited, 'embeds'), false);
+  assert.equal(channel.state.edited.components[0].toJSON().components[0].options.some(option => option.value === 'unclaim'), true);
 });
 
-test('unclaiming removes the translated field', async () => {
+test('unclaiming switches the action menu without editing the embed', async () => {
   const channel = makeChannel([{ name: '🙋 Przejęte przez', value: '<@123>', inline: true }]);
-  await refreshTicketMessage(channel, false, { priority: 'medium' }, { claimedBy: null }, makeClient(pl));
-  assert.deepEqual(channel.state.edited.embeds[0].toJSON().fields ?? [], []);
+  await refreshTicketMessage(
+    channel, false, { priority: 'medium', claimed_by: null }, {}, makeClient(pl)
+  );
+  const options = channel.state.edited.components[0].toJSON().components[0].options.map(option => option.value);
+  assert.ok(options.includes('claim'));
+  assert.ok(!options.includes('unclaim'));
+  assert.equal(Object.hasOwn(channel.state.edited, 'embeds'), false);
 });

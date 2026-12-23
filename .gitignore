@@ -30,11 +30,9 @@ graphify-out/*
 # dependencies are ignored.
 web/node_modules
 
-# Environment Files
-.env
-.env*.local
-.env.production
-.env.development
+# Environment Files — ignore every local env file, but keep the safe template tracked.
+.env*
+!.env.example
 
 # Logs
 npm-debug.log*

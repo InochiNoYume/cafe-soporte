@@ -7,7 +7,7 @@ const {
 } = require('discord.js');
 const { typeOption } = require('./typeOption');
 const path = require('path');
-const { panelEmbed } = require('./embeds');
+const { panelEmbed, panelAttributionEmbed } = require('./embeds');
 const { ASSETS_DIR, resolvePanelAsset } = require('./assetResolver');
 
 /**
@@ -18,10 +18,11 @@ const { ASSETS_DIR, resolvePanelAsset } = require('./assetResolver');
  * the operator no longer has to re-run `/setup` to pick up embed/text changes.
  *
  * @param {import('../client')} client
- * @returns {{ embeds: import('discord.js').EmbedBuilder[], components: ActionRowBuilder[], files: AttachmentBuilder[] }}
+ * @returns {{ embeds: import('discord.js').EmbedBuilder[], attributionEmbed: import('discord.js').EmbedBuilder, components: ActionRowBuilder[], files: AttachmentBuilder[] }}
  */
 function buildTicketPanel(client) {
   const embed = panelEmbed(client);
+  const attribution = panelAttributionEmbed(client);
   const files = [];
 
   // ── Optional logo image ──────────────────────────────────────────────────
@@ -38,7 +39,9 @@ function buildTicketPanel(client) {
 
   // ── Optional banner image ────────────────────────────────────────────────
   const bannerCfg = client.config.panel?.banner;
-  if (bannerCfg?.enabled && bannerCfg?.file) {
+  if (bannerCfg?.enabled && bannerCfg?.url) {
+    embed.setImage(bannerCfg.url);
+  } else if (bannerCfg?.enabled && bannerCfg?.file) {
     const bannerPath = resolvePanelAsset(bannerCfg.file);
     if (bannerPath) {
       files.push(new AttachmentBuilder(bannerPath, { name: bannerCfg.file }));
@@ -49,12 +52,13 @@ function buildTicketPanel(client) {
   }
 
   // ── Interaction type ─────────────────────────────────────────────────────
-  const interactionType = client.config.panel?.interactionType ?? 'BUTTON';
-  const types           = client.config.ticketTypes.filter(t => t.enabled !== false);
+  const types = client.config.ticketTypes.filter(t => t.enabled !== false);
 
   let row;
 
-  if (interactionType === 'SELECT_MENU' && types.length > 1) {
+  // A dropdown is the primary panel interaction whenever there is more than
+  // one ticket type. This keeps the choice visible and avoids an extra click.
+  if (types.length > 1) {
     // Show the select menu directly in the panel — no button click needed.
     // The handler (tb_panelSelect) resets the menu after every use so Discord
     // never caches a previously selected value.
@@ -72,12 +76,11 @@ function buildTicketPanel(client) {
       new ButtonBuilder()
         .setCustomId('tb_open')
         .setLabel(client.t('buttons.openTicket'))
-        .setEmoji('🎫')
         .setStyle(ButtonStyle.Success)
     );
   }
 
-  return { embeds: [embed], components: [row], files };
+  return { embeds: [embed], attributionEmbed: attribution, components: [row], files };
 }
 
 module.exports = { buildTicketPanel, resolvePanelAsset };

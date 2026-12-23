@@ -1,37 +1,32 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../database');
+const { removeTicketParticipant } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('remove')
-    .setDescription('Remove a user from the ticket.')
+    .setDescription('[STAFF/SUPERVISOR] Quita a una persona del ticket.')
     .addUserOption(opt =>
-      opt.setName('user').setDescription('The user to remove').setRequired(true)
+      opt.setName('user').setDescription('Persona que deseas retirar.').setRequired(true)
     ),
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
-
+    if (ticket.status !== 'open') return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
     const user = interaction.options.getUser('user');
-    if (user.id === ticket.creator_id) {
-      return interaction.reply({
-        content: client.t('messages.cannotRemoveCreator'),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
-
+    const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+    if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
     try {
-      await interaction.channel.permissionOverwrites.delete(user.id);
-      await interaction.reply(client.t('messages.userRemoved', { user: `<@${user.id}>` }));
+      await removeTicketParticipant(client, channel, ticket, user.id, interaction.member);
+      return interaction.editReply(client.t('messages.userRemoved', { user: `<@${user.id}>` }));
     } catch (err) {
       client.logger.error('[Remove] Error:', err);
-      await interaction.reply({ content: client.t('messages.userRemoveFailed'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: err.message || client.t('messages.userRemoveFailed') });
     }
   },
 };

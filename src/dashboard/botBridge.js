@@ -160,7 +160,7 @@ function registerBotBridge(client) {
     async 'ticket.close'({ ticketId, actorId, reason }) {
       const ticket = await db.getTicketById(ticketId);
       if (!ticket) return { ok: false, error: 'Ticket not found.' };
-      if (ticket.status !== 'open') return { ok: false, error: 'This ticket is already closed.' };
+      // performClose re-reads and validates state inside the shared transition guard.
 
       const channel = await client.channels.fetch(ticket.channel_id).catch(() => null);
       if (!channel) return { ok: false, error: 'The ticket channel no longer exists.' };
@@ -173,7 +173,7 @@ function registerBotBridge(client) {
     async 'ticket.reopen'({ ticketId, actorId }) {
       const ticket = await db.getTicketById(ticketId);
       if (!ticket) return { ok: false, error: 'Ticket not found.' };
-      if (ticket.status !== 'closed') return { ok: false, error: 'This ticket is not closed.' };
+      // performReopen re-reads and validates state inside the shared transition guard.
 
       const channel = await client.channels.fetch(ticket.channel_id).catch(() => null);
       if (!channel) return { ok: false, error: 'The ticket channel no longer exists.' };

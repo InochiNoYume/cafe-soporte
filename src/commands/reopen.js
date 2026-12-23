@@ -5,35 +5,38 @@ const { performReopen } = require('../utils/ticketActions');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('reopen')
-    .setDescription('Reopen a closed ticket.'),
+    .setDescription('[STAFF/SUPERVISOR] Reabre un ticket cerrado.'),
 
   async execute(client, interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
     if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.notATicket'));
     }
 
     const reopenCfg = client.config.reopenOption ?? {};
     if (!reopenCfg.enabled) {
-      return interaction.reply({ content: client.t('messages.reopenDisabled'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply(client.t('messages.reopenDisabled'));
     }
-    if (ticket.status !== 'closed') {
-      return interaction.reply({ content: client.t('messages.ticketNotClosed'), flags: MessageFlags.Ephemeral });
-    }
+    // performReopen valida el estado dentro de la transición protegida.
 
-    const ticketType = client.config.ticketTypes.find(t => t.codeName === ticket.type);
-    if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' && !client.isStaff(interaction.member, ticketType)) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+    if ((reopenCfg.whoCanReopen ?? 'STAFFONLY') === 'STAFFONLY' &&
+        !(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
 
     const channel = interaction.channel
       ?? await client.channels.fetch(interaction.channelId).catch(() => null);
     if (!channel) {
-      return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: client.t('messages.channelNotFound') });
     }
 
-    await interaction.reply({ content: client.t('messages.reopeningTicket'), flags: MessageFlags.Ephemeral });
-
-    await performReopen(client, channel, ticket, interaction.user);
+    try {
+      await performReopen(client, channel, ticket, interaction.user);
+      await interaction.editReply({ content: 'El ticket se reabrió correctamente.' }).catch(() => null);
+    } catch (error) {
+      client.logger.error(`[ReopenCommand] ${error.message}`);
+      await interaction.editReply({ content: `No se pudo reabrir el ticket: ${error.message}` }).catch(() => null);
+    }
   },
 };

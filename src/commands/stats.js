@@ -1,14 +1,14 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getStats, getUserStats } = require('../database');
-const { statsEmbed, userStatsEmbed } = require('../utils/embeds');
+const { userStatsEmbed } = require('../utils/embeds');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('stats')
-    .setDescription('Show ticket statistics.')
+    .setDescription('[STAFF/SUPERVISOR] Consulta tus estadísticas o las de otro miembro del staff.')
     .addUserOption(opt =>
       opt.setName('user')
-         .setDescription('Show statistics for a specific user')
+         .setDescription('Consulta las estadísticas de una persona.')
          .setRequired(false)
     ),
 
@@ -17,14 +17,14 @@ module.exports = {
       return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
     }
 
-    const targetUser = interaction.options.getUser('user');
-
-    if (targetUser) {
-      const stats = await getUserStats(targetUser.id, interaction.guildId);
-      return interaction.reply({ embeds: [userStatsEmbed(client, targetUser, stats)] });
-    }
-
-    const stats = await getStats(interaction.guildId);
-    return interaction.reply({ embeds: [statsEmbed(client, stats)] });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const selectedUser = interaction.options.getUser('user') ?? interaction.user;
+    const targetMember = await interaction.guild.members.fetch(selectedUser.id).catch(() => null);
+    const displayUser = targetMember ?? selectedUser;
+    const [stats, guildStats] = await Promise.all([
+      getUserStats(selectedUser.id, interaction.guildId),
+      getStats(interaction.guildId),
+    ]);
+    return interaction.editReply({ embeds: [userStatsEmbed(client, displayUser, { ...stats, weeklyTopStaff: guildStats.weeklyTopStaff })] });
   },
 };

@@ -1,3 +1,4 @@
+const { parseColor } = require('../utils/embeds');
 const {
   updateLastActivity, getTicketByChannel, setLastNotifySent,
   setFirstStaffResponse, markSlaBreached,
@@ -5,6 +6,44 @@ const {
 const { businessMinutesBetween } = require('../utils/businessHours');
 
 const NOTIFY_COOLDOWN_MS = 30 * 60_000; // 30 minutes between DM pings per ticket
+
+/**
+ * Send a private notification only when the creator opted in and the cooldown
+ * has elapsed. A failed DM must not consume the cooldown.
+ */
+async function sendStaffReplyNotification({ client, message, ticket, now = Date.now(), fetchCreator, persistSent }) {
+  if (!ticket.notify_on_reply) return false;
+  if (ticket.last_notify_sent && now - ticket.last_notify_sent <= NOTIFY_COOLDOWN_MS) return false;
+
+  const creator = await fetchCreator(ticket.creator_id);
+  // Accept either a GuildMember or a User. Fetching through client.users also
+  // allows DMs when the ticket creator has since left the guild.
+  const recipient = creator?.user ?? creator;
+  if (typeof recipient?.send !== 'function') return false;
+
+  const link = `https://discord.com/channels/${message.guildId}/${ticket.channel_id}`;
+  try {
+    await recipient.send({
+      embeds: [{
+        title: client.t('messages.staffReplyTitle'),
+        description: client.t('messages.staffReplyBody', { type: ticket.type, link }),
+        color: parseColor(client.config.embedColors?.ticketOpened ?? client.config.mainColor ?? '#B86B2B'),
+        timestamp: new Date(now).toISOString(),
+      }],
+    });
+  } catch (error) {
+    client.logger.warn(`[TicketNotify] No se pudo enviar el DM al creador ${ticket.creator_id}: ${error.message}`);
+    return false;
+  }
+
+  try {
+    await persistSent(message.channelId);
+  } catch (error) {
+    // The DM was delivered; report the persistence issue but do not resend now.
+    client.logger.error(`[TicketNotify] DM enviado, pero no se pudo guardar el cooldown: ${error.message}`);
+  }
+  return true;
+}
 
 module.exports = {
   name: 'messageCreate',
@@ -47,26 +86,20 @@ module.exports = {
       await setFirstStaffResponse(message.channelId).catch(() => null);
     }
 
-    // ── DM notification: alert creator when staff replies ────────────────────
-    if (ticket.notify_on_reply && isStaff) {
-      try {
-        const now = Date.now();
-        if (!ticket.last_notify_sent || now - ticket.last_notify_sent > NOTIFY_COOLDOWN_MS) {
-          const creator = await message.guild.members.fetch(ticket.creator_id).catch(() => null);
-          if (creator) {
-            const link = `https://discord.com/channels/${message.guildId}/${ticket.channel_id}`;
-            await creator.user.send({
-              embeds: [{
-                title: client.t('messages.staffReplyTitle'),
-                description: client.t('messages.staffReplyBody', { type: ticket.type, link }),
-                color: 0x5865f2,
-                timestamp: new Date().toISOString(),
-              }],
-            }).catch(() => null);
-            await setLastNotifySent(message.channelId);
-          }
-        }
-      } catch { /* notification errors must not break activity tracking */ }
+    // ── DM notification: only a successful delivery starts the cooldown ─────
+    if (isStaff && ticket.notify_on_reply) {
+      await sendStaffReplyNotification({
+        client,
+        message,
+        ticket,
+        fetchCreator: userId => client.users.fetch(userId).catch(error => {
+          client.logger.warn(`[TicketNotify] No se pudo localizar al usuario ${userId}: ${error.message}`);
+          return null;
+        }),
+        persistSent: setLastNotifySent,
+      });
     }
   },
 };
+
+module.exports.sendStaffReplyNotification = sendStaffReplyNotification;

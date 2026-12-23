@@ -11,24 +11,24 @@ const { parseColor } = require('../utils/embeds');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('broadcast')
-    .setDescription('Send a message to all open ticket channels')
+    .setDescription('[STAFF/SUPERVISOR] Envía un aviso a los tickets abiertos.')
     .addStringOption(opt =>
       opt
         .setName('message')
-        .setDescription('The message to broadcast')
+        .setDescription('Mensaje que se enviará')
         .setRequired(true)
         .setMaxLength(2000)
     )
     .addStringOption(opt =>
       opt
         .setName('type')
-        .setDescription('Only broadcast to a specific ticket type (leave empty for all)')
+        .setDescription('Limita el aviso a un tipo de ticket')
         .setRequired(false)
     )
     .addBooleanOption(opt =>
       opt
         .setName('embed')
-        .setDescription('Send as an embed? (default: true)')
+        .setDescription('Envía el aviso como embed')
         .setRequired(false)
     ),
 
@@ -78,7 +78,7 @@ module.exports = {
             }
           : { content: client.t('embeds.broadcast.plain', { message }) };
 
-        await channel.send(payload);
+        await channel.send({ ...payload, allowedMentions: { parse: [], users: [], roles: [], repliedUser: false } });
         sent++;
       } catch {
         failed++;

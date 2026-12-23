@@ -12,32 +12,24 @@ module.exports = {
   customId: 'tb_modalFeedbackComment',
 
   async execute(client, interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const [, channelId, messageId] = interaction.customId.split(':');
 
     const channel = await client.channels.fetch(channelId).catch(() => null);
     const message = channel ? await channel.messages.fetch(messageId).catch(() => null) : null;
 
     if (!message || !isRatingMessage(client, message)) {
-      return interaction.reply({
-        content: client.t('messages.feedbackNotARating'),
-        flags:   MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.feedbackNotARating'));
     }
 
     // Re-checked on submit: the member could have lost the role while the modal was open.
     if (!canCommentFeedback(client, interaction.member)) {
-      return interaction.reply({
-        content: client.t('messages.feedbackCommentNoPermission'),
-        flags:   MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.feedbackCommentNoPermission'));
     }
 
     const text = interaction.fields.getTextInputValue('feedback_comment')?.trim();
     if (!text) {
-      return interaction.reply({
-        content: client.t('messages.feedbackCommentEmpty'),
-        flags:   MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.feedbackCommentEmpty'));
     }
 
     const embedData = message.embeds[0].toJSON();
@@ -45,10 +37,7 @@ module.exports = {
     const fields    = upsertComment(embedData, fieldName, text);
 
     if (!fields) {
-      return interaction.reply({
-        content: client.t('messages.feedbackCommentFull'),
-        flags:   MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.feedbackCommentFull'));
     }
 
     const embed = EmbedBuilder.from(embedData).setFields(fields);
@@ -57,17 +46,11 @@ module.exports = {
       await message.edit({ embeds: [embed] });
     } catch (err) {
       client.logger.warn(`[Feedback] Could not edit rating message ${messageId}: ${err.message}`);
-      return interaction.reply({
-        content: client.t('messages.feedbackCommentFailed'),
-        flags:   MessageFlags.Ephemeral,
-      });
+      return interaction.editReply(client.t('messages.feedbackCommentFailed'));
     }
 
     client.logger.info(`[Feedback] ${interaction.user.tag} commented on rating message ${messageId}`);
 
-    await interaction.reply({
-      content: client.t('messages.feedbackCommentSaved'),
-      flags:   MessageFlags.Ephemeral,
-    });
+    await interaction.editReply(client.t('messages.feedbackCommentSaved'));
   },
 };

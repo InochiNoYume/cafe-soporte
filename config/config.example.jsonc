@@ -3,18 +3,18 @@
   "showLog": true,                   // Show INFO log messages on startup (commands, events, components)
 
   // ─── Bot Appearance ──────────────────────────────────────────────────────────
-  "mainColor": "#D98BB8",
+  "mainColor": "#B86B2B",
   "lang": "es",                    // "en", "de", "fr", "es", "pt", "pl", "hu" or "ja"
   "transcriptDesign": "modern",    // HTML transcript style: "modern" (new MSK design) or "classic" (old Discord-style)
   "transcriptLang": "es",          // HTML transcript language: "en", "de", "fr", "es", "pt", "pl", "hu" or "ja" (falls back to English if omitted/unsupported)
 
   // ─── Ticket Panel ────────────────────────────────────────────────────────────
   "openTicketChannelId": "CHANNEL_ID_HERE",
+  "ticketCategoryId": "",             // One shared category for every ticket, open/claimed/closed
 
   // ─── Panel Settings ───────────────────────────────────────────────────────────
   "panel": {
-    "interactionType": "SELECT_MENU",     // "BUTTON"      → green button → ephemeral select menu
-                                     // "SELECT_MENU"  → select menu directly in panel (auto-resets after use)
+    "interactionType": "SELECT_MENU", // Multiple ticket types appear in a dropdown directly in the panel.
     "autoUpdateOnStart": true,       // true → refresh the existing /setup panel on every bot start
                                      //        (picks up embed/text changes after an update — no need to re-run /setup)
     "logo": {
@@ -22,8 +22,24 @@
       "file": "logo.png"            // Filename inside the assets/ folder
     },
     "banner": {
-      "enabled": false,            // Set to true to show a banner image in the panel
-      "file": "banner.png"         // Filename inside the assets/ folder
+      "enabled": false,
+      "url": "",                    // Public HTTPS image URL; set by CAFE_PANEL_BANNER_URL
+      "file": "banner.png"          // Optional local fallback in assets/
+    }
+  },
+
+  // The open banner is embedded in the ticket's main message, above its action menu. The closed-state banner remains separate.
+  // HTTPS URLs are configured through X Systems Environment; local files remain a fallback.
+  "ticketBanners": {
+    "open": {
+      "enabled": false,
+      "url": "",                    // CAFE_TICKET_OPEN_BANNER_URL
+      "file": "ticket-open.png"
+    },
+    "closed": {
+      "enabled": false,
+      "url": "",                    // CAFE_TICKET_CLOSED_BANNER_URL
+      "file": "ticket-closed.png"
     }
   },
 
@@ -51,78 +67,536 @@
     "updateAvailableDescription": ""
   },
   "embedColors": {
-    "panel": "",
-    "ticketOpened": "",
-    "ticketClosed": "#ED4245",
-    "ticketReopened": "#57F287",
-    "ticketLog": "#E67E22",
-    "ratingRequest": "#F1C40F",
-    "ticketClosedDM": "#ED4245",
-    "stats": "",
-    "userStats": "",
-    "updateAvailable": "#F1C40F"
+    "panel": "#B86B2B",
+    "ticketOpened": "#B86B2B",
+    "ticketClosed": "#3B2216",
+    "ticketReopened": "#E89B42",
+    "ticketLog": "#E89B42",
+    "ratingRequest": "#F2B857",
+    "ratingReceived": "#E09A48",
+    "ratingPost": "#F2B857",
+    "ticketClosedDM": "#6E473B",
+    "stats": "#5C3824",
+    "userStats": "#6E473B",
+    "updateAvailable": "#B86B2B"
   },
 
   // ─── Ticket Types ────────────────────────────────────────────────────────────
   "ticketTypes": [
     {
-      "codeName": "support",
-      "enabled": true,                      // false hides this type without deleting its configuration
-      "name": "Soporte general",                        // Displayed in the menu
-      "description": "Consultas, ayuda y problemas generales.",
-      "emoji": "💡",                            // The emoji of the type (can be blank)
-      "color": "",                              // Hex color or "" to use mainColor
-      "categoryId": "CATEGORY_ID_HERE",         // Category where tickets of this type are created
-      "priority": "medium",                     // Predefined priority for new tickets of this type: "low", "medium", "high" or "urgent"
-      "ticketNameOption": "",                   // Template: USERNAME, USERID, TICKETCOUNT or "" for default
-      "customDescription": "Gracias por contactar con Cafetería Humilde. Nuestro equipo te atenderá lo antes posible.",
-      "cantAccess": [],                         // Role IDs that cannot open this ticket type 
-      "requiredRoles": [],                      // Role IDs allowed to open this type, at least one is needed. [] = everyone (e.g. ["SPONSOR_ROLE_ID"] for sponsor-only support)
-      "staffRoles": [],                         // Type-specific staff roles (overrides global rolesWhoHaveAccessToTheTickets)
-      "askQuestions": true,                     // If the bot should ask the reason of the ticket
+      "codeName": "consulta_general",
+      "name": "Consulta general",
+      "description": "Dudas, preguntas y solicitudes de información.",
+      "color": "#B86B2B",
+      "customDescription": "El equipo de Cafetería Humilde atenderá tu consulta.",
       "questions": [
         {
-          "label": "Asunto de la consulta",
-          "placeholder": "Resume tu consulta en pocas palabras",
-          "style": "SHORT",                     // SHORT or PARAGRAPH
-          "maxLength": 50                       // Max length of the answer (for validation, not a Discord limit)
+          "label": "Nombre de Usuario",
+          "placeholder": "Escribe tu nombre de usuario de Discord",
+          "style": "SHORT",
+          "minLength": 1,
+          "maxLength": 100,
+          "required": true
         },
         {
-          "label": "Descripción",
-          "placeholder": "Cuéntanos qué necesitas y agrega los detalles relevantes",
-          "style": "PARAGRAPH",                 // SHORT or PARAGRAPH
-          "maxLength": 500                      // Max length of the answer (for validation, not a Discord limit)
+          "label": "ID del Usuario",
+          "placeholder": "Introduce tu ID de Discord",
+          "style": "SHORT",
+          "minLength": 17,
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "label": "¿Cuál es tu consulta?",
+          "placeholder": "Resume tu pregunta o duda",
+          "style": "SHORT",
+          "minLength": 3,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "Cuéntanos los detalles",
+          "placeholder": "Agrega el contexto necesario",
+          "style": "PARAGRAPH",
+          "minLength": 3,
+          "maxLength": 700,
+          "required": true
+        },
+        {
+          "label": "¿Hay algo más que debamos saber?",
+          "placeholder": "Información adicional o enlace (si corresponde)",
+          "style": "PARAGRAPH",
+          "minLength": 0,
+          "maxLength": 500,
+          "required": false
         }
-      ]
-    },
-    {
-      "codeName": "custom",
+      ],
       "enabled": true,
-      "name": "Otra consulta",
-      "description": "Otras solicitudes o consultas.",
-      "emoji": "⌨️",
-      "color": "",
-      "categoryId": "CATEGORY_ID_HERE",
-      "priority": "high",                       // Predefined priority: "low", "medium", "high" or "urgent"
+      "priority": "medium",
       "ticketNameOption": "",
-      "customDescription": "Describe tu solicitud para que el equipo pueda orientarte.",
       "cantAccess": [],
       "requiredRoles": [],
       "staffRoles": [],
-      "askQuestions": false,
-      "questions": []
+      "askQuestions": true
+    },
+    {
+      "codeName": "reclamo",
+      "name": "Reclamo",
+      "description": "Reporta problemas, inconformidades o malas experiencias.",
+      "color": "#6E473B",
+      "customDescription": "El equipo correspondiente revisará el problema que reportes.",
+      "questions": [
+        {
+          "label": "Nombre de Usuario",
+          "placeholder": "Escribe tu nombre de usuario de Discord",
+          "style": "SHORT",
+          "minLength": 1,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "ID del Usuario",
+          "placeholder": "Introduce tu ID de Discord",
+          "style": "SHORT",
+          "minLength": 17,
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "label": "¿Cuál es el motivo del reclamo?",
+          "placeholder": "Resume el problema o inconformidad",
+          "style": "SHORT",
+          "minLength": 3,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "Describe lo sucedido",
+          "placeholder": "Incluye contexto, fechas y personas involucradas",
+          "style": "PARAGRAPH",
+          "minLength": 3,
+          "maxLength": 700,
+          "required": true
+        },
+        {
+          "label": "¿Tienes pruebas o enlaces?",
+          "placeholder": "Comparte enlaces o referencias (si tienes)",
+          "style": "PARAGRAPH",
+          "minLength": 0,
+          "maxLength": 500,
+          "required": false
+        }
+      ],
+      "enabled": true,
+      "priority": "medium",
+      "ticketNameOption": "",
+      "cantAccess": [],
+      "requiredRoles": [],
+      "staffRoles": [],
+      "askQuestions": true
+    },
+    {
+      "codeName": "problemas_usuarios",
+      "name": "Problemas con usuarios",
+      "description": "Reporta conflictos, comportamientos inadecuados o incumplimientos.",
+      "color": "#8A5944",
+      "customDescription": "El reporte se tratará de forma privada y solo lo revisará personal autorizado.",
+      "questions": [
+        {
+          "label": "Nombre de Usuario",
+          "placeholder": "Escribe tu nombre de usuario de Discord",
+          "style": "SHORT",
+          "minLength": 1,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "ID del Usuario",
+          "placeholder": "Introduce tu ID de Discord",
+          "style": "SHORT",
+          "minLength": 17,
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "label": "Usuario involucrado",
+          "placeholder": "Indica el nombre o ID del usuario reportado",
+          "style": "SHORT",
+          "minLength": 2,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "¿Qué ocurrió?",
+          "placeholder": "Describe los hechos con el mayor contexto posible",
+          "style": "PARAGRAPH",
+          "minLength": 3,
+          "maxLength": 700,
+          "required": true
+        },
+        {
+          "label": "Pruebas o enlaces",
+          "placeholder": "Adjunta enlaces a mensajes, imágenes o evidencias",
+          "style": "PARAGRAPH",
+          "minLength": 0,
+          "maxLength": 500,
+          "required": false
+        }
+      ],
+      "enabled": true,
+      "priority": "medium",
+      "ticketNameOption": "",
+      "cantAccess": [],
+      "requiredRoles": [],
+      "staffRoles": [],
+      "askQuestions": true
+    },
+    {
+      "codeName": "soporte_tecnico",
+      "name": "Soporte técnico",
+      "description": "Informa errores, fallos o problemas de acceso y funcionamiento.",
+      "color": "#586E38",
+      "customDescription": "El equipo revisará el problema técnico que describes.",
+      "questions": [
+        {
+          "label": "Nombre de Usuario",
+          "placeholder": "Escribe tu nombre de usuario de Discord",
+          "style": "SHORT",
+          "minLength": 1,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "ID del Usuario",
+          "placeholder": "Introduce tu ID de Discord",
+          "style": "SHORT",
+          "minLength": 17,
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "label": "¿Qué problema ocurre?",
+          "placeholder": "Resume el error o fallo",
+          "style": "SHORT",
+          "minLength": 3,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "¿Dónde y cuándo ocurre?",
+          "placeholder": "Indica canal, dispositivo, momento y pasos",
+          "style": "PARAGRAPH",
+          "minLength": 3,
+          "maxLength": 700,
+          "required": true
+        },
+        {
+          "label": "Captura o enlace",
+          "placeholder": "Comparte una captura o enlace (si tienes)",
+          "style": "SHORT",
+          "minLength": 0,
+          "maxLength": 300,
+          "required": false
+        }
+      ],
+      "enabled": true,
+      "priority": "medium",
+      "ticketNameOption": "",
+      "cantAccess": [],
+      "requiredRoles": [],
+      "staffRoles": [],
+      "askQuestions": true
+    },
+    {
+      "codeName": "sugerencia",
+      "name": "Sugerencia",
+      "description": "Comparte propuestas de mejora e ideas para la comunidad.",
+      "color": "#E09A48",
+      "customDescription": "Gracias por compartir una propuesta para mejorar la comunidad.",
+      "questions": [
+        {
+          "label": "Nombre de Usuario",
+          "placeholder": "Escribe tu nombre de usuario de Discord",
+          "style": "SHORT",
+          "minLength": 1,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "ID del Usuario",
+          "placeholder": "Introduce tu ID de Discord",
+          "style": "SHORT",
+          "minLength": 17,
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "label": "¿Cuál es tu sugerencia?",
+          "placeholder": "Resume tu propuesta",
+          "style": "SHORT",
+          "minLength": 3,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "¿Cómo podría ayudar?",
+          "placeholder": "Explica qué mejoraría para la comunidad",
+          "style": "PARAGRAPH",
+          "minLength": 3,
+          "maxLength": 700,
+          "required": true
+        },
+        {
+          "label": "Detalles adicionales",
+          "placeholder": "Agrega ejemplos o referencias (opcional)",
+          "style": "PARAGRAPH",
+          "minLength": 0,
+          "maxLength": 500,
+          "required": false
+        }
+      ],
+      "enabled": true,
+      "priority": "medium",
+      "ticketNameOption": "",
+      "cantAccess": [],
+      "requiredRoles": [],
+      "staffRoles": [],
+      "askQuestions": true
+    },
+    {
+      "codeName": "apelacion",
+      "name": "Apelación",
+      "description": "Solicita la revisión de una sanción o medida administrativa.",
+      "color": "#B86B2B",
+      "customDescription": "El personal autorizado revisará la sanción y los antecedentes que compartas.",
+      "questions": [
+        {
+          "label": "Nombre de Usuario",
+          "placeholder": "Escribe tu nombre de usuario de Discord",
+          "style": "SHORT",
+          "minLength": 1,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "ID del Usuario",
+          "placeholder": "Introduce tu ID de Discord",
+          "style": "SHORT",
+          "minLength": 17,
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "label": "¿Qué sanción apelas?",
+          "placeholder": "Indica la sanción recibida",
+          "style": "SHORT",
+          "minLength": 3,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "¿Por qué solicitas revisión?",
+          "placeholder": "Explica los motivos de tu apelación",
+          "style": "PARAGRAPH",
+          "minLength": 3,
+          "maxLength": 700,
+          "required": true
+        },
+        {
+          "label": "Contexto o pruebas",
+          "placeholder": "Incluye enlaces o información relevante (opcional)",
+          "style": "PARAGRAPH",
+          "minLength": 0,
+          "maxLength": 500,
+          "required": false
+        }
+      ],
+      "enabled": true,
+      "priority": "medium",
+      "ticketNameOption": "",
+      "cantAccess": [],
+      "requiredRoles": [],
+      "staffRoles": [],
+      "askQuestions": true
+    },
+    {
+      "codeName": "hablar_administracion",
+      "name": "Hablar con Administración",
+      "description": "Gestiones y permisos; un Supervisor o Administrador evaluará la urgencia.",
+      "color": "#5C3824",
+      "customDescription": "**Atención administrativa:** un Supervisor o Administrador revisará tu solicitud y evaluará si requiere atención inmediata.",
+      "questions": [
+        {
+          "label": "Nombre de Usuario",
+          "placeholder": "Escribe tu nombre de usuario de Discord",
+          "style": "SHORT",
+          "minLength": 1,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "ID del Usuario",
+          "placeholder": "Introduce tu ID de Discord",
+          "style": "SHORT",
+          "minLength": 17,
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "label": "¿Qué gestión necesitas?",
+          "placeholder": "Indica el trámite, permiso o solicitud",
+          "style": "SHORT",
+          "minLength": 3,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "Explica tu solicitud",
+          "placeholder": "Incluye los detalles y el motivo",
+          "style": "PARAGRAPH",
+          "minLength": 3,
+          "maxLength": 700,
+          "required": true
+        },
+        {
+          "label": "¿Por qué podría ser urgente?",
+          "placeholder": "Explica si existe un plazo o situación urgente (opcional)",
+          "style": "PARAGRAPH",
+          "minLength": 0,
+          "maxLength": 500,
+          "required": false
+        }
+      ],
+      "enabled": true,
+      "priority": "medium",
+      "ticketNameOption": "",
+      "cantAccess": [],
+      "requiredRoles": [],
+      "staffRoles": [],
+      "askQuestions": true
+    },
+    {
+      "codeName": "reclamar_recompensas",
+      "name": "Reclamar Recompensas",
+      "description": "Reclama premios de eventos o sorteos; incluye el ID o enlace del anuncio.",
+      "color": "#E89B42",
+      "customDescription": "El equipo verificará el anuncio antes de gestionar la entrega del premio.",
+      "questions": [
+        {
+          "label": "Nombre de Usuario",
+          "placeholder": "Escribe tu nombre de usuario de Discord",
+          "style": "SHORT",
+          "minLength": 1,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "ID del Usuario",
+          "placeholder": "Introduce tu ID de Discord",
+          "style": "SHORT",
+          "minLength": 17,
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "label": "¿Qué recompensa ganaste?",
+          "placeholder": "Indica el premio o evento",
+          "style": "SHORT",
+          "minLength": 2,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "ID o enlace del mensaje",
+          "placeholder": "Obligatorio: pega el ID o enlace del mensaje que confirma el premio",
+          "style": "PARAGRAPH",
+          "minLength": 3,
+          "maxLength": 700,
+          "required": true
+        },
+        {
+          "label": "Información adicional",
+          "placeholder": "Añade detalles que ayuden a verificar el premio",
+          "style": "PARAGRAPH",
+          "minLength": 0,
+          "maxLength": 500,
+          "required": false
+        }
+      ],
+      "enabled": true,
+      "priority": "medium",
+      "ticketNameOption": "",
+      "cantAccess": [],
+      "requiredRoles": [],
+      "staffRoles": [],
+      "askQuestions": true
+    },
+    {
+      "codeName": "otro_motivo",
+      "name": "Otro motivo",
+      "description": "Para cualquier situación que no encaje en las demás categorías.",
+      "color": "#6E473B",
+      "customDescription": "El equipo revisará tu solicitud y la derivará al área correspondiente si hace falta.",
+      "questions": [
+        {
+          "label": "Nombre de Usuario",
+          "placeholder": "Escribe tu nombre de usuario de Discord",
+          "style": "SHORT",
+          "minLength": 1,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "ID del Usuario",
+          "placeholder": "Introduce tu ID de Discord",
+          "style": "SHORT",
+          "minLength": 17,
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "label": "¿Cuál es el motivo?",
+          "placeholder": "Resume la razón por la que abres el ticket",
+          "style": "SHORT",
+          "minLength": 3,
+          "maxLength": 100,
+          "required": true
+        },
+        {
+          "label": "Describe tu situación",
+          "placeholder": "Explica los detalles de tu solicitud",
+          "style": "PARAGRAPH",
+          "minLength": 3,
+          "maxLength": 700,
+          "required": true
+        },
+        {
+          "label": "Información adicional",
+          "placeholder": "Comparte enlaces o contexto adicional (opcional)",
+          "style": "PARAGRAPH",
+          "minLength": 0,
+          "maxLength": 500,
+          "required": false
+        }
+      ],
+      "enabled": true,
+      "priority": "medium",
+      "ticketNameOption": "",
+      "cantAccess": [],
+      "requiredRoles": [],
+      "staffRoles": [],
+      "askQuestions": true
     }
   ],
 
   // Default ticket channel name template (USERNAME, USERID, TICKETCOUNT)
-  "ticketNameOption": "ticket-USERNAME",
+  "ticketNameOption": "ticket-TICKETTYPE-USERNAME",
 
   // ─── Claim Options ───────────────────────────────────────────────────────────
   "claimOption": {
     "claimButton": true,
     // Name after claiming: S_ = staff, U_ = user (USERNAME, USERID, TICKETCOUNT)
-    "nameWhenClaimed": "✔️ ticket-U_USERNAME",
-    "categoryWhenClaimed": ""                 // Category ID to move ticket to when claimed, or ""
+    "nameWhenClaimed": "◇ ticket-U_USERNAME"
   },
 
   // ─── Access Control ──────────────────────────────────────────────────────────
@@ -138,11 +612,11 @@
   "rolesWhoCanNotCreateTickets": [],
 
   // ─── Ping on Open ────────────────────────────────────────────────────────────
-  "pingRoleWhenOpened": false,
+  "pingRoleWhenOpened": true,
   "roleToPingWhenOpenedId": ["ROLE_ID_TEAM"],
 
   // ─── Logging ─────────────────────────────────────────────────────────────────
-  "logs": false,
+  "logs": true,
   "logsChannelId": "LOG_CHANNEL_ID_HERE",
 
   // ─── Update Notice ───────────────────────────────────────────────────────────
@@ -161,20 +635,19 @@
     "createTranscript": true,                 // Attach HTML transcript to the log message
     "transcriptToUser": true,                 // Include the transcript (link or file) in the close DM; false = staff only
     "askReason": true,
-    "whoCanCloseTicket": "EVERYONE",          // "EVERYONE" or "STAFFONLY"
-    "closeTicketCategoryId": ""               // Category ID to move closed tickets to, or "" to not move
+    "whoCanCloseTicket": "EVERYONE"          // "EVERYONE" or "STAFFONLY"
   },
 
   // ─── Reopen Options ──────────────────────────────────────────────────────────
   "reopenOption": {
     "enabled": true,                          // Allow closed tickets to be reopened (button + /reopen command)
-    "button": true,                           // Show a "♻️ Reopen" button on the closed-ticket message
+    "button": true,                           // Show a "Reopen" button on the closed-ticket message
     "whoCanReopen": "STAFFONLY"               // "EVERYONE" or "STAFFONLY" — note: closed channels are usually staff-visible only
   },
 
   // ─── Rating System ───────────────────────────────────────────────────────────
   "ratingSystem": {
-    "enabled": false,                         // Enable after configuring the ratings channel
+    "enabled": true,                          // Enable rating requests after configuring the ratings channel
     "dmUser": true,                           // Send rating request via DM
     "ratingsChannelId": "RATINGS_CHANNEL_ID_HERE",  // Channel where ratings are posted publicly
     "commentRoles": ["ROLE_ID"]               // Role IDs allowed to use the "Comment Feedback" message
@@ -214,16 +687,16 @@
   },
 
   // ─── Limits ──────────────────────────────────────────────────────────────────
-  // The number of tickets the user can open while another one is already open.
-  "maxTicketOpened": 2,                       // 0 = unlimited
+  // Fixed policy: a creator may have only one open ticket at a time.
+  "maxTicketOpened": 1,                       // No se permite abrir un segundo ticket hasta cerrar el primero.
 
   // ─── Bot Status ──────────────────────────────────────────────────────────────
   "status": {
     "enabled": true,
     "dynamic": true,                          // If true, uses dynamicText template instead of text
-    "dynamicText": "🎟️ {open} tickets abiertos · {total} en total",  // Available placeholders: {open}, {total}, {closed}
+    "dynamicText": "◇ {open} tickets abiertos · {total} en total",  // Available placeholders: {open}, {total}, {closed}
     "dynamicInterval": 5,                     // Update interval in minutes (only when dynamic: true)
-    "text": "Cafetería Humilde · Soporte",
+    "text": "Café Soporte · Atención",
     "type": "WATCHING",                       // PLAYING, WATCHING, LISTENING, STREAMING, COMPETING
     "url": "",                                // Only for STREAMING type
     "status": "online"                        // online, idle, dnd, invisible
@@ -231,7 +704,7 @@
 
   // ─── User Notifications ──────────────────────────────────────────────────────
   "userNotifications": {
-    "enabled": true                           // Show a "🔕 Notify me" button in new tickets.
+    "enabled": true                           // Show a "Notificarme" button in new tickets.
                                               // Users opt in to receive a DM when staff first replies.
                                               // Rate-limited to max 1 DM per 30 min per ticket.
   }

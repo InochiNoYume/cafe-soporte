@@ -21,9 +21,10 @@ const ID = '123456789012345678'; // a valid 18-digit snowflake
 const base = () => ({
   mainColor: '#5eb131',
   openTicketChannelId: ID,
+  ticketCategoryId: ID,
   rolesWhoHaveAccessToTheTickets: [ID],
   closeOption: {},
-  ticketTypes: [{ codeName: 'support', name: 'Support', categoryId: ID }],
+  ticketTypes: [{ codeName: 'support', name: 'Support' }],
 });
 
 // TOKEN/CLIENT_ID/GUILD_ID come from the environment, which the test runner does
@@ -40,7 +41,7 @@ test('a config full of example placeholders is pending, never fatal', () => {
   const cfg = base();
   cfg.openTicketChannelId = 'CHANNEL_ID_HERE';
   cfg.rolesWhoHaveAccessToTheTickets = ['ROLE_ID_TEAM', 'ROLE_ID_SUPPORT'];
-  cfg.ticketTypes[0].categoryId = 'CATEGORY_ID_HERE';
+  cfg.ticketCategoryId = 'CATEGORY_ID_HERE';
 
   const { fatal, pending } = inspect(cfg);
   assert.deepEqual(fatal, [], 'placeholders must not stop the boot');
@@ -80,12 +81,12 @@ test('a blank required string is pending', () => {
   assert.match(pending[0], /is empty/);
 });
 
-test('a ticket type without a category is pending', () => {
+test('the shared ticket category placeholder is pending', () => {
   const cfg = base();
-  delete cfg.ticketTypes[0].categoryId;
+  cfg.ticketCategoryId = 'CATEGORY_ID_HERE';
   const { fatal, pending } = inspect(cfg);
   assert.deepEqual(fatal, []);
-  assert.match(pending[0], /ticketTypes\[0\] is missing "categoryId"/);
+  assert.match(pending[0], /ticketCategoryId.*placeholder/i);
 });
 
 // ── Broken ───────────────────────────────────────────────────────────────────
@@ -119,7 +120,7 @@ test('an empty ticketTypes list is fatal', () => {
 test('a ticket type without a name is fatal', () => {
   const cfg = base();
   delete cfg.ticketTypes[0].name;
-  assert.match(inspect(cfg).fatal[0], /is missing "name"/);
+  assert.match(inspect(cfg).fatal[0], /name must contain 1–100 characters/);
 });
 
 test('missing credentials are fatal — there is nothing to stay up for', () => {
@@ -176,4 +177,60 @@ test('invalid SLA target and non-boolean switches are fatal', () => {
   assert.match(errors, /businessHours.enabled.*boolean/);
   assert.match(errors, /responseSla.enabled.*boolean/);
   assert.match(errors, /targetHours.*greater than 0/);
+});
+
+test('enabled public ratings require a ratings channel ID', () => {
+  const cfg = base();
+  cfg.ratingSystem = { enabled: true, dmUser: true, ratingsChannelId: '' };
+  const { fatal, pending } = inspect(cfg);
+  assert.deepEqual(fatal, []);
+  assert.ok(pending.some(issue => /RATINGS_CHANNEL_ID/.test(issue)));
+});
+
+test('disabled ratings do not require a ratings channel ID', () => {
+  const cfg = base();
+  cfg.ratingSystem = { enabled: false, dmUser: true, ratingsChannelId: '' };
+  assert.deepEqual(inspect(cfg).pending, []);
+});
+
+test('enabled logs require a log channel ID', () => {
+  const cfg = base();
+  cfg.logs = true;
+  cfg.logsChannelId = '';
+  const { fatal, pending } = inspect(cfg);
+  assert.deepEqual(fatal, []);
+  assert.ok(pending.some(issue => /LOGS_CHANNEL_ID/.test(issue)));
+});
+
+test('ticket types reject duplicate or unsafe code names', () => {
+  const cfg = base();
+  cfg.ticketTypes = [
+    { codeName: 'support', name: 'Support' },
+    { codeName: 'support', name: 'Duplicate' },
+  ];
+  assert.ok(inspect(cfg).fatal.some(issue => /is duplicated/.test(issue)));
+  cfg.ticketTypes[1].codeName = 'bad:type';
+  assert.ok(inspect(cfg).fatal.some(issue => /codeName must use/.test(issue)));
+});
+
+test('ticket types reject malformed display fields and colors', () => {
+  const cfg = base();
+  cfg.ticketTypes[0].name = 42;
+  cfg.ticketTypes[0].description = 12;
+  cfg.ticketTypes[0].color = 'orange';
+  cfg.ticketTypes[0].cantAccess = 'everyone';
+  const errors = inspect(cfg).fatal.join(' ');
+  assert.match(errors, /name must contain/);
+  assert.match(errors, /description must be a string/);
+  assert.match(errors, /color must be a valid hexadecimal/);
+  assert.match(errors, /cantAccess must be an array/);
+});
+
+test('close and reopen permission modes reject unknown values', () => {
+  const cfg = base();
+  cfg.closeOption.whoCanCloseTicket = 'STAFF_ONLY';
+  cfg.reopenOption = { whoCanReopen: 'ALL' };
+  const errors = inspect(cfg).fatal.join(' ');
+  assert.match(errors, /closeOption\.whoCanCloseTicket.*must be EVERYONE or STAFFONLY/);
+  assert.match(errors, /reopenOption\.whoCanReopen.*must be EVERYONE or STAFFONLY/);
 });

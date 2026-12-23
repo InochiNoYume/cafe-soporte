@@ -1,32 +1,21 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
-const { getTicketByChannel } = require('../database');
 const { performUnclaim } = require('../utils/ticketActions');
 
 module.exports = {
-  data: new SlashCommandBuilder()
-    .setName('unclaim')
-    .setDescription('Release the claimed ticket.'),
-
+  data: new SlashCommandBuilder().setName('unclaim')
+    .setDescription('[STAFF/SUPERVISOR] Libera un ticket que tienes asignado.'),
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+      if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
+      await performUnclaim(
+        client, channel, { channel_id: interaction.channelId }, interaction.user.id
+      );
+      return interaction.editReply(client.t('messages.ticketUnclaimed', { user: `<@${interaction.user.id}>` }));
+    } catch (error) {
+      client.logger.error(`[Unclaim] ${error.stack ?? error.message}`);
+      return interaction.editReply(`No se pudo liberar el ticket: ${error.message}`);
     }
-    const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
-    }
-    if (!ticket.claimed_by) {
-      return interaction.reply({ content: client.t('messages.notClaimed'), flags: MessageFlags.Ephemeral });
-    }
-
-    // Reply immediately with rate-limit warning
-    await interaction.reply(
-      client.t('messages.ticketUnclaimed', { user: `<@${interaction.user.id}>` }) + client.t('messages.topicUpdateWarning')
-    );
-
-    const channel = interaction.channel
-      ?? await client.channels.fetch(interaction.channelId).catch(() => null);
-
-    await performUnclaim(client, channel, ticket);
   },
 };

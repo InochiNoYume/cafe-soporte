@@ -98,8 +98,28 @@ function getCreateStatements(dialect) {
       user_id    ${t.id}  NOT NULL,
       rating     ${t.int} NOT NULL CHECK (rating BETWEEN 1 AND 5),
       comment    ${t.text},
+      staff_id   ${t.id},
       created_at ${t.ts}  NOT NULL,
       FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS staff_application_panels (
+      guild_id   ${t.id} PRIMARY KEY,
+      channel_id ${t.id} NOT NULL,
+      message_id ${t.id} NOT NULL,
+      is_open    ${t.bool} NOT NULL DEFAULT 0,
+      updated_at ${t.ts} NOT NULL
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS staff_applications (
+      id         ${t.pk},
+      guild_id   ${t.id} NOT NULL,
+      user_id    ${t.id} NOT NULL,
+      experience ${t.text} NOT NULL,
+      motivation ${t.text} NOT NULL,
+      availability ${t.text} NOT NULL,
+      status     ${t.label} NOT NULL DEFAULT 'pending',
+      created_at ${t.ts} NOT NULL
     )`,
 
     `CREATE TABLE IF NOT EXISTS panel_messages (
@@ -172,6 +192,7 @@ function getMigrations(dialect) {
     { table: 'tickets', column: 'auto_close_paused', definition: `${t.bool} NOT NULL DEFAULT 0` },
     { table: 'tickets', column: 'first_response_at', definition: t.ts },
     { table: 'tickets', column: 'sla_breached_at', definition: t.ts },
+    { table: 'ratings', column: 'staff_id', definition: t.id },
   ];
 }
 

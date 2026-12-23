@@ -230,6 +230,10 @@ async function closeTicket(channelId, closedBy, reason, transcript) {
   );
 }
 
+async function setTicketTranscript(channelId, transcript) {
+  return activeDriver.run('UPDATE tickets SET transcript = ? WHERE channel_id = ?', [transcript, channelId]);
+}
+
 async function reopenTicket(channelId) {
   return activeDriver.run(
     `UPDATE tickets
@@ -334,6 +338,21 @@ async function setNotifyOnReply(channelId, value) {
   return activeDriver.run('UPDATE tickets SET notify_on_reply = ? WHERE channel_id = ?', [value, channelId]);
 }
 
+/**
+ * Atomically toggle the creator's DM preference. This avoids a stale
+ * read-then-write when two button clicks arrive close together.
+ * @returns {Promise<number>} The persisted value (0 or 1).
+ */
+async function toggleNotifyOnReply(channelId) {
+  await activeDriver.run(
+    'UPDATE tickets SET notify_on_reply = CASE WHEN COALESCE(notify_on_reply, 0) = 1 THEN 0 ELSE 1 END WHERE channel_id = ?',
+    [channelId],
+  );
+  const ticket = await getTicketByChannel(channelId);
+  if (!ticket) throw new Error('El ticket ya no existe.');
+  return Number(ticket.notify_on_reply) ? 1 : 0;
+}
+
 async function setLastNotifySent(channelId) {
   return activeDriver.run('UPDATE tickets SET last_notify_sent = ? WHERE channel_id = ?', [Date.now(), channelId]);
 }
@@ -364,18 +383,33 @@ async function getStats(guildId) {
   const avgDuration = num((await activeDriver.get(
     `SELECT AVG(closed_at - created_at) AS avg FROM tickets
      WHERE guild_id = ? AND status = 'closed' AND closed_at IS NOT NULL`, [guildId])).avg);
+  const weekStart = getChileWeekStart(Date.now());
   const topStaffRows = await activeDriver.all(
-    `SELECT closed_by, COUNT(*) AS count FROM tickets
-     WHERE guild_id = ? AND status = 'closed' AND closed_by IS NOT NULL
-     GROUP BY closed_by ORDER BY count DESC LIMIT 3`, [guildId]);
-  const topStaff = topStaffRows.map(s => ({ closed_by: s.closed_by, count: num(s.count) }));
+    `SELECT COALESCE(claimed_by, closed_by) AS staff_id, COUNT(*) AS count FROM tickets
+     WHERE guild_id = ? AND status = 'closed' AND COALESCE(claimed_by, closed_by) IS NOT NULL
+     GROUP BY COALESCE(claimed_by, closed_by) ORDER BY count DESC LIMIT 3`, [guildId]);
+  const topStaff = topStaffRows.map(s => ({ closed_by: s.staff_id, count: num(s.count) }));
+  const weeklyRows = await activeDriver.all(
+    `SELECT COALESCE(r.staff_id, t.claimed_by, t.closed_by) AS staff_id,
+       COUNT(DISTINCT t.id) AS count, AVG(r.rating) AS avg_rating, COUNT(r.id) AS rating_count
+     FROM tickets t
+     LEFT JOIN ratings r ON r.ticket_id = t.id
+     WHERE t.guild_id = ? AND t.status = 'closed' AND t.closed_at >= ?
+       AND COALESCE(r.staff_id, t.claimed_by, t.closed_by) IS NOT NULL
+     GROUP BY COALESCE(r.staff_id, t.claimed_by, t.closed_by)
+     ORDER BY count DESC, avg_rating DESC LIMIT 5`, [guildId, weekStart]);
+  const weeklyTopStaff = weeklyRows.map(s => ({
+    staff_id: s.staff_id, count: num(s.count), avgRating: num(s.avg_rating), ratingCount: num(s.rating_count),
+  }));
 
-  return { total, open, closed, slaBreaches, avgRating, avgDuration, topStaff };
+  return { total, open, closed, slaBreaches, avgRating, avgDuration, topStaff, weeklyTopStaff };
 }
 
 async function getUserStats(userId, guildId) {
   const opened = num((await activeDriver.get(
     "SELECT COUNT(*) AS c FROM tickets WHERE creator_id = ? AND guild_id = ?", [userId, guildId])).c);
+  const guildTotalTickets = num((await activeDriver.get(
+    'SELECT COUNT(*) AS c FROM tickets WHERE guild_id = ?', [guildId])).c);
   const openNow = num((await activeDriver.get(
     "SELECT COUNT(*) AS c FROM tickets WHERE creator_id = ? AND guild_id = ? AND status = 'open'", [userId, guildId])).c);
   const closedAsCreator = num((await activeDriver.get(
@@ -388,20 +422,59 @@ async function getUserStats(userId, guildId) {
      WHERE creator_id = ? AND guild_id = ?
      GROUP BY type ORDER BY count DESC LIMIT 1`, [userId, guildId]);
   const closedAsStaff = num((await activeDriver.get(
-    "SELECT COUNT(*) AS c FROM tickets WHERE closed_by = ? AND guild_id = ?", [userId, guildId])).c);
+    "SELECT COUNT(*) AS c FROM tickets WHERE COALESCE(claimed_by, closed_by) = ? AND guild_id = ? AND status = 'closed'", [userId, guildId])).c);
   const staffRating = await activeDriver.get(
     `SELECT AVG(r.rating) AS avg, COUNT(*) AS count FROM ratings r
-     JOIN tickets t ON r.ticket_id = t.id WHERE t.closed_by = ? AND t.guild_id = ?`, [userId, guildId]);
+     JOIN tickets t ON r.ticket_id = t.id WHERE COALESCE(r.staff_id, t.claimed_by, t.closed_by) = ? AND t.guild_id = ?`, [userId, guildId]);
   const claimed = num((await activeDriver.get(
-    "SELECT COUNT(*) AS c FROM tickets WHERE claimed_by = ? AND guild_id = ?", [userId, guildId])).c);
+    'SELECT COUNT(*) AS c FROM tickets WHERE (claimed_by = ? OR closed_by = ?) AND guild_id = ?', [userId, userId, guildId])).c);
+  const weekStart = getChileWeekStart(Date.now());
+  const weeklyResolved = num((await activeDriver.get(
+    "SELECT COUNT(*) AS c FROM tickets WHERE COALESCE(claimed_by, closed_by) = ? AND guild_id = ? AND status = 'closed' AND closed_at >= ?",
+    [userId, guildId, weekStart])).c);
+  const totalResolved = closedAsStaff;
+  const staffTotalRating = staffRating;
 
   return {
-    opened, openNow, closedAsCreator,
+    opened, openNow, closedAsCreator, guildTotalTickets,
     ratingsGiven: num(ratingsGiven.avg), ratingsGivenCount: num(ratingsGiven.count),
     favoriteType: favoriteType?.type ?? null,
-    closedAsStaff, staffRating: num(staffRating.avg), staffRatingCount: num(staffRating.count),
+    closedAsStaff, totalResolved, weeklyResolved,
+    staffRating: num(staffTotalRating.avg), staffRatingCount: num(staffTotalRating.count),
     claimed,
   };
+}
+
+
+// Monday 00:00 in America/Santiago, converted to epoch milliseconds.
+// The two-pass offset calculation handles Chile daylight-saving transitions.
+function getChileWeekStart(now = Date.now()) {
+  const timeZone = 'America/Santiago';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(now)).reduce((out, part) => {
+    out[part.type] = part.value;
+    return out;
+  }, {});
+  const weekdays = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const daysSinceMonday = (weekdays[parts.weekday] + 6) % 7;
+  const localMidnightUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) - daysSinceMonday);
+  const offsetAt = timestamp => {
+    const local = new Intl.DateTimeFormat('en-US', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(timestamp)).reduce((out, part) => {
+      out[part.type] = part.value;
+      return out;
+    }, {});
+    const localAsUtc = Date.UTC(Number(local.year), Number(local.month) - 1, Number(local.day),
+      Number(local.hour), Number(local.minute), Number(local.second));
+    return localAsUtc - Math.floor(timestamp / 1000) * 1000;
+  };
+  const firstGuess = localMidnightUtc - offsetAt(now);
+  return localMidnightUtc - offsetAt(firstGuess);
 }
 
 // ─── Blacklist ────────────────────────────────────────────────────────────────
@@ -451,26 +524,49 @@ async function getNotes(ticketId) {
 
 // ─── Ratings ─────────────────────────────────────────────────────────────────
 
-async function addRating(ticketId, userId, rating, comment) {
-  const params = [ticketId, userId, rating, comment ?? null, Date.now()];
-  if (activeDriver.family === 'mysql') {
-    return activeDriver.run(
-      `INSERT INTO ratings (ticket_id, user_id, rating, comment, created_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         user_id = VALUES(user_id), rating = VALUES(rating),
-         comment = VALUES(comment), created_at = VALUES(created_at)`, params);
-  }
+async function addRating(ticketId, userId, rating, comment, staffId = null) {
+  const params = [ticketId, userId, rating, comment ?? null, staffId, Date.now()];
+  // A ticket can be rated exactly once. Let the unique database constraint
+  // arbitrate concurrent submissions atomically; never overwrite the first vote.
   return activeDriver.run(
-    `INSERT INTO ratings (ticket_id, user_id, rating, comment, created_at)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (ticket_id) DO UPDATE SET
-       user_id = excluded.user_id, rating = excluded.rating,
-       comment = excluded.comment, created_at = excluded.created_at`, params);
+    `INSERT INTO ratings (ticket_id, user_id, rating, comment, staff_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`, params);
 }
 
 async function getRating(ticketId) {
   return activeDriver.get('SELECT * FROM ratings WHERE ticket_id = ?', [ticketId]);
+}
+
+// ─── Staff applications ────────────────────────────────────────────────────────
+async function saveStaffApplicationPanel(guildId, channelId, messageId, isOpen) {
+  const params = [guildId, channelId, messageId, isOpen ? 1 : 0, Date.now()];
+  if (activeDriver.family === 'mysql') {
+    return activeDriver.run(
+      `INSERT INTO staff_application_panels (guild_id, channel_id, message_id, is_open, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE channel_id = VALUES(channel_id), message_id = VALUES(message_id),
+         is_open = VALUES(is_open), updated_at = VALUES(updated_at)`, params);
+  }
+  return activeDriver.run(
+    `INSERT INTO staff_application_panels (guild_id, channel_id, message_id, is_open, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (guild_id) DO UPDATE SET channel_id = excluded.channel_id,
+       message_id = excluded.message_id, is_open = excluded.is_open, updated_at = excluded.updated_at`, params);
+}
+
+async function getStaffApplicationPanel(guildId) {
+  return activeDriver.get('SELECT * FROM staff_application_panels WHERE guild_id = ?', [guildId]);
+}
+
+async function createStaffApplication({ guildId, userId, experience, motivation, availability }) {
+  const pending = await activeDriver.get(
+    "SELECT id FROM staff_applications WHERE guild_id = ? AND user_id = ? AND status = 'pending' LIMIT 1",
+    [guildId, userId]);
+  if (pending) throw new Error('Ya tienes una postulación pendiente de revisión.');
+  return activeDriver.run(
+    `INSERT INTO staff_applications (guild_id, user_id, experience, motivation, availability, status, created_at)
+     VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+    [guildId, userId, experience, motivation, availability, Date.now()]);
 }
 
 // ─── Panel Message ────────────────────────────────────────────────────────────
@@ -633,15 +729,16 @@ async function getDashboardAudit(guildId, limit = 100) {
 module.exports = {
   initDatabase, openDatabase, closeDatabase,
   createTicket, getTotalTicketCount, getTicketByChannel, getTicketById,
-  getOpenTicketsByUser, getAllOpenTickets, closeTicket, reopenTicket, claimTicket, unclaimTicket,
+  getOpenTicketsByUser, getAllOpenTickets, closeTicket, setTicketTranscript, reopenTicket, claimTicket, unclaimTicket,
   setPriority, setType, updateLastActivity, setStaffReminded, setAutoClosePaused,
-  lockTicket, unlockTicket, setNotifyOnReply, setLastNotifySent, setFirstStaffResponse, markSlaBreached,
+  lockTicket, unlockTicket, setNotifyOnReply, toggleNotifyOnReply, setLastNotifySent, setFirstStaffResponse, markSlaBreached,
   getInactiveTickets, getTicketsNeedingStaffReminder,
-  getStats, getUserStats,
+  getStats, getUserStats, getChileWeekStart,
   addToBlacklist, removeFromBlacklist, isBlacklisted, getBlacklist,
   addNote, getNotes,
   addRating, getRating,
   savePanelMessage, getPanelMessage, deletePanelMessage,
+  saveStaffApplicationPanel, getStaffApplicationPanel, createStaffApplication,
   // Dashboard
   getTicketsByUser, listTickets, countTickets,
   getDashboardAccess, listDashboardAccess, upsertDashboardAccess, deleteDashboardAccess,

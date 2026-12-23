@@ -4,6 +4,7 @@
  * Subcommands: send <name> | list
  * Staff-only. Supports autocomplete.
  */
+const { parseColor } = require('../utils/embeds');
 const {
   SlashCommandBuilder,
   EmbedBuilder,
@@ -15,15 +16,15 @@ const { getAllSnippets, getSnippet, applyPlaceholders } = require('../utils/snip
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('snippet')
-    .setDescription('Send a pre-defined canned response (staff only)')
+    .setDescription('[STAFF/SUPERVISOR] Envía una respuesta predefinida.')
     .addSubcommand(sub =>
       sub
         .setName('send')
-        .setDescription('Send a snippet into this ticket')
+        .setDescription('[STAFF/SUPERVISOR] Envía una respuesta en este ticket.')
         .addStringOption(opt =>
           opt
             .setName('name')
-            .setDescription('Name of the snippet to send')
+            .setDescription('Nombre de la respuesta')
             .setRequired(true)
             .setAutocomplete(true)
         )
@@ -31,7 +32,7 @@ module.exports = {
     .addSubcommand(sub =>
       sub
         .setName('list')
-        .setDescription('Show all available snippets')
+        .setDescription('[STAFF/SUPERVISOR] Muestra las respuestas disponibles.')
     ),
 
   // ── Autocomplete ────────────────────────────────────────────────────────────
@@ -59,13 +60,13 @@ module.exports = {
 
   // ── Execute ─────────────────────────────────────────────────────────────────
   async execute(client, interaction) {
-    const { options, channel, member } = interaction;
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const { options, member } = interaction;
 
     // ── Staff check ────────────────────────────────────────────────────────────
     if (!(await client.isStaffIn(member, interaction.channelId))) {
-      return interaction.reply({
+      return interaction.editReply({
         content: client.t('messages.noPermission'),
-        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -73,9 +74,8 @@ module.exports = {
     const ticket = await getTicketByChannel(interaction.channelId);
 
     if (!ticket || ticket.status !== 'open') {
-      return interaction.reply({
+      return interaction.editReply({
         content: client.t('messages.snippet_not_in_ticket'),
-        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -87,22 +87,20 @@ module.exports = {
       try {
         snippets = getAllSnippets();
       } catch (err) {
-        return interaction.reply({
-          content: `❌ ${err.message}`,
-          flags: MessageFlags.Ephemeral,
+        return interaction.editReply({
+          content: `◇ ${err.message}`,
         });
       }
 
       if (snippets.length === 0) {
-        return interaction.reply({
+        return interaction.editReply({
           content: client.t('messages.snippet_list_empty'),
-          flags: MessageFlags.Ephemeral,
         });
       }
 
       const embed = new EmbedBuilder()
         .setTitle(client.t('embeds.snippetList.title'))
-        .setColor(client.config.mainColor ?? '#5865F2')
+        .setColor(parseColor(client.config.mainColor ?? '#B86B2B'))
         .setDescription(
           snippets
             .map(s =>
@@ -114,7 +112,7 @@ module.exports = {
           text: client.t('embeds.snippetList.footer', { count: String(snippets.length) }),
         });
 
-      return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ embeds: [embed] });
     }
 
     // ── /snippet send <name> ───────────────────────────────────────────────────
@@ -125,16 +123,14 @@ module.exports = {
       try {
         snippet = getSnippet(name);
       } catch (err) {
-        return interaction.reply({
-          content: `❌ ${err.message}`,
-          flags: MessageFlags.Ephemeral,
+        return interaction.editReply({
+          content: `◇ ${err.message}`,
         });
       }
 
       if (!snippet) {
-        return interaction.reply({
+        return interaction.editReply({
           content: client.t('messages.snippet_not_found', { name }),
-          flags: MessageFlags.Ephemeral,
         });
       }
 
@@ -156,16 +152,18 @@ module.exports = {
       if (snippet.embed) {
         const embed = new EmbedBuilder()
           .setDescription(content)
-          .setColor(snippet.embed.color ?? client.config.mainColor ?? '#5865F2');
+          .setColor(parseColor(snippet.embed.color ?? client.config.mainColor ?? '#B86B2B'));
         if (snippet.embed.title) embed.setTitle(snippet.embed.title);
         payload.embeds = [embed];
       } else {
         payload.content = content;
       }
 
-      // Defer ephemerally, send snippet publicly, confirm back
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      await channel.send(payload);
+      // The interaction was deferred before database/config reads above.
+      const channel = interaction.channel
+        ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+      if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
+      await channel.send({ ...payload, allowedMentions: { parse: [], users: [], roles: [], repliedUser: false } });
 
       return interaction.editReply({
         content: client.t('messages.snippet_sent', { name: snippet.name }),

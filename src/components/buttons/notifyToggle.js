@@ -9,38 +9,38 @@ const {
   ButtonStyle,
   MessageFlags,
 } = require('discord.js');
-const { getTicketByChannel, setNotifyOnReply } = require('../../database');
+const { getTicketByChannel, toggleNotifyOnReply } = require('../../database');
 
 module.exports = {
   customId: 'tb_notifyToggle',
 
   async execute(client, interaction) {
-    const ticket = await getTicketByChannel(interaction.channelId);
+    // Acknowledge first; the DB lookup and per-ticket lock may wait.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    if (!ticket) {
-      return interaction.reply({
-        content: client.t('messages.notATicket'),
-        flags: MessageFlags.Ephemeral,
-      });
+    try {
+      const ticket = await getTicketByChannel(interaction.channelId);
+      if (!ticket) throw new Error(client.t('messages.notATicket'));
+      if (interaction.user.id !== ticket.creator_id) {
+        throw new Error(client.t('messages.onlyCreatorNotify'));
+      }
+
+      // The database performs the toggle in one UPDATE statement, so concurrent
+      // clicks cannot both write the same stale inverse value.
+      const newValue = await toggleNotifyOnReply(interaction.channelId);
+      const newRow = new ActionRowBuilder().addComponents(buildNotifyButton(newValue === 1, client));
+      const existingRows = (interaction.message?.components ?? [])
+        .filter(row => !row.components?.some(component => component.customId === 'tb_notifyToggle'))
+        .map(row => ActionRowBuilder.from(row));
+      await interaction.message.edit({ components: [...existingRows, newRow] });
+      await interaction.editReply(newValue
+        ? 'Las notificaciones por mensaje directo están activadas.'
+        : 'Las notificaciones por mensaje directo están desactivadas.');
+    } catch (error) {
+      client.logger.error(`[NotifyToggle] ${error.message}`);
+      await interaction.editReply(`No se pudo actualizar la preferencia de avisos: ${error.message}`).catch(() => null);
     }
-
-    // Only the ticket creator may toggle this
-    if (interaction.user.id !== ticket.creator_id) {
-      return interaction.reply({
-        content: client.t('messages.onlyCreatorNotify'),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
-
-    const newValue = ticket.notify_on_reply ? 0 : 1;
-    await setNotifyOnReply(interaction.channelId, newValue);
-
-    const newRow = new ActionRowBuilder().addComponents(
-      buildNotifyButton(newValue === 1, client)
-    );
-
-    await interaction.update({ components: [newRow] }).catch(() => null);
-  },
+  }
 };
 
 /**
@@ -53,7 +53,6 @@ function buildNotifyButton(enabled, client) {
   return new ButtonBuilder()
     .setCustomId('tb_notifyToggle')
     .setLabel(enabled ? client.t('buttons.notifyOn') : client.t('buttons.notifyOff'))
-    .setEmoji(enabled ? '🔔' : '🔕')
     .setStyle(enabled ? ButtonStyle.Success : ButtonStyle.Secondary);
 }
 

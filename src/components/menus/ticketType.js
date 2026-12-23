@@ -8,7 +8,7 @@
  *                    notice, auto-delete after 10 seconds
  */
 const { MessageFlags } = require('discord.js');
-const { openTicket, getOpenRefusal, refusalText } = require('../../utils/ticketActions');
+const { openTicket, refusalText } = require('../../utils/ticketActions');
 const { buildQuestionsModal } = require('../buttons/openTicket');
 
 const SUCCESS_DELETE_DELAY = 10_000;
@@ -25,11 +25,6 @@ module.exports = {
     }
 
     const user = interaction.user;
-
-    const refusal = await getOpenRefusal(client, interaction.member, ticketType);
-    if (refusal) {
-      return interaction.reply({ content: refusalText(client, refusal), flags: MessageFlags.Ephemeral });
-    }
 
     // ── Has questions → show modal then delete the select-menu message ────────
     // After showModal(), the interaction token remains valid for 15 minutes so

@@ -1,8 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-// __dirname = <project>/src  →  ../config = <project>/config  ✓
-const CONFIG_PATH  = path.resolve(__dirname, '../config/config.jsonc');
+// Defaults are shipped in the repository; runtime configuration comes from env.
 const EXAMPLE_PATH = path.resolve(__dirname, '../config/config.example.jsonc');
 
 /**
@@ -149,10 +148,13 @@ function parseEnvIdList(value) {
 function applyEnvironmentOverrides(config, env = process.env) {
   const scalar = [
     ['OPEN_TICKET_CHANNEL_ID', config, 'openTicketChannelId'],
+    ['ATTRIBUTION_CHANNEL_ID', config, 'attributionChannelId'],
+    ['TICKETS_CATEGORY_ID', config, 'ticketCategoryId'],
     ['LOGS_CHANNEL_ID', config, 'logsChannelId'],
     ['RATINGS_CHANNEL_ID', config.ratingSystem || (config.ratingSystem = {}), 'ratingsChannelId'],
-    ['CLAIMED_CATEGORY_ID', config.claimOption || (config.claimOption = {}), 'categoryWhenClaimed'],
-    ['CLOSED_CATEGORY_ID', config.closeOption || (config.closeOption = {}), 'closeTicketCategoryId'],
+    ['STAFF_APPLICATION_CHANNEL_ID', config.staffApplication || (config.staffApplication = {}), 'channelId'],
+    ['STAFF_APPLICATION_FORM_URL', config.staffApplication || (config.staffApplication = {}), 'formUrl'],
+    ['STAFF_APPLICATION_REVIEW_CHANNEL_ID', config.staffApplication || (config.staffApplication = {}), 'reviewChannelId'],
   ];
   for (const [key, target, property] of scalar) {
     // Blank entries in .env.example mean "not configured", not "erase the
@@ -163,11 +165,49 @@ function applyEnvironmentOverrides(config, env = process.env) {
     }
   }
 
+  const imageUrls = [
+    ['CAFE_PANEL_BANNER_URL', config.panel?.banner || (config.panel = { ...(config.panel || {}), banner: {} }).banner, 'url'],
+    ['CAFE_TICKET_OPEN_BANNER_URL', config.ticketBanners?.open || (config.ticketBanners = { ...(config.ticketBanners || {}), open: {} }).open, 'url'],
+    ['CAFE_TICKET_CLOSED_BANNER_URL', config.ticketBanners?.closed || (config.ticketBanners = { ...(config.ticketBanners || {}), closed: {} }).closed, 'url'],
+  ];
+  for (const [key, target, property] of imageUrls) {
+    const raw = env[key];
+    if (raw === undefined || String(raw).trim() === '') continue;
+    const value = String(raw).trim();
+    let parsed;
+    try { parsed = new URL(value); } catch { throw new Error(`${key} debe ser un enlace HTTPS válido a una imagen pública.`); }
+    if (parsed.protocol !== 'https:' || !/\.(?:png|jpe?g|gif|webp)(?:$|[?#])/i.test(parsed.pathname + parsed.search + parsed.hash)) {
+      throw new Error(`${key} debe ser un enlace HTTPS directo a una imagen PNG, JPG, GIF o WEBP.`);
+    }
+    target[property] = value;
+    target.enabled = true;
+  }
+
+  const logEnabledRaw = env.LOGS_ENABLED;
+  if (logEnabledRaw !== undefined && String(logEnabledRaw).trim() !== '') {
+    const value = String(logEnabledRaw).trim().toLowerCase();
+    if (!['true', 'false'].includes(value)) throw new Error('LOGS_ENABLED debe ser true o false.');
+    config.logs = value === 'true';
+  }
+
+  const ratingSystem = config.ratingSystem || (config.ratingSystem = {});
+  const ratingBooleanEnv = [
+    ['RATING_ENABLED', 'enabled'],
+    ['RATING_DM_USER', 'dmUser'],
+  ];
+  for (const [key, property] of ratingBooleanEnv) {
+    if (env[key] === undefined || String(env[key]).trim() === '') continue;
+    const value = String(env[key]).trim().toLowerCase();
+    if (!['true', 'false'].includes(value)) throw new Error(`${key} debe ser true o false.`);
+    ratingSystem[property] = value === 'true';
+  }
+
   const lists = [
     ['STAFF_ROLE_IDS', config, 'rolesWhoHaveAccessToTheTickets'],
     ['BLOCKED_CREATOR_ROLE_IDS', config, 'rolesWhoCanNotCreateTickets'],
     ['OPEN_TICKET_PING_ROLE_IDS', config, 'roleToPingWhenOpenedId'],
     ['RATING_COMMENT_ROLE_IDS', config.ratingSystem || (config.ratingSystem = {}), 'commentRoles'],
+    ['STAFF_APPLICATION_NOTIFY_ROLE_IDS', config.staffApplication || (config.staffApplication = {}), 'notifyRoleIds'],
   ];
   for (const [key, target, property] of lists) {
     // As above, an empty placeholder must preserve JSONC. To intentionally
@@ -181,7 +221,6 @@ function applyEnvironmentOverrides(config, env = process.env) {
     const suffix = String(ticketType.codeName || '').replace(/[^a-z0-9]/gi, '_').toUpperCase();
     if (!suffix) continue;
     const typeVars = [
-      [`TICKET_TYPE_${suffix}_CATEGORY_ID`, 'categoryId', false],
       [`TICKET_TYPE_${suffix}_STAFF_ROLE_IDS`, 'staffRoles', true],
       [`TICKET_TYPE_${suffix}_BLOCKED_ROLE_IDS`, 'cantAccess', true],
       [`TICKET_TYPE_${suffix}_REQUIRED_ROLE_IDS`, 'requiredRoles', true],
@@ -198,44 +237,131 @@ function applyEnvironmentOverrides(config, env = process.env) {
       }
     }
   }
+  // Café Soporte brand palette: optional per-surface overrides.
+  const embedColors = config.embedColors || (config.embedColors = {});
+  const colorEnv = [
+    ['CAFE_COLOR_MAIN', config, 'mainColor'],
+    ['CAFE_COLOR_PANEL', embedColors, 'panel'],
+    ['CAFE_COLOR_TICKET_OPENED', embedColors, 'ticketOpened'],
+    ['CAFE_COLOR_TICKET_CLOSED', embedColors, 'ticketClosed'],
+    ['CAFE_COLOR_TICKET_REOPENED', embedColors, 'ticketReopened'],
+    ['CAFE_COLOR_TICKET_CLOSED_DM', embedColors, 'ticketClosedDM'],
+    ['CAFE_COLOR_TICKET_LOG', embedColors, 'ticketLog'],
+    ['CAFE_COLOR_RATING_REQUEST', embedColors, 'ratingRequest'],
+    ['CAFE_COLOR_RATING_RECEIVED', embedColors, 'ratingReceived'],
+    ['CAFE_COLOR_RATING_POST', embedColors, 'ratingPost'],
+    ['CAFE_COLOR_STATS', embedColors, 'stats'],
+    ['CAFE_COLOR_USER_STATS', embedColors, 'userStats'],
+    ['CAFE_COLOR_UPDATE_AVAILABLE', embedColors, 'updateAvailable'],
+  ];
+  for (const [key, target, property] of colorEnv) {
+    if (env[key] === undefined || String(env[key]).trim() === '') continue;
+    const value = String(env[key]).trim();
+    if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) {
+      throw new Error(`${key} debe ser un color hexadecimal válido, por ejemplo #B86B2B.`);
+    }
+    target[property] = value;
+  }
+
+  const status = config.status || (config.status = {});
+  const booleanEnv = [
+    ['BOT_PRESENCE_ENABLED', 'enabled'],
+    ['BOT_PRESENCE_DYNAMIC', 'dynamic'],
+  ];
+  for (const [key, property] of booleanEnv) {
+    if (env[key] === undefined || String(env[key]).trim() === '') continue;
+    const value = String(env[key]).trim().toLowerCase();
+    if (!['true', 'false'].includes(value)) throw new Error(`${key} debe ser true o false.`);
+    status[property] = value === 'true';
+  }
+  const presenceStrings = [
+    ['BOT_PRESENCE_TEXT', 'text'],
+    ['BOT_PRESENCE_DYNAMIC_TEXT', 'dynamicText'],
+    ['BOT_PRESENCE_TYPE', 'type'],
+    ['BOT_PRESENCE_STATUS', 'status'],
+    ['BOT_PRESENCE_URL', 'url'],
+  ];
+  for (const [key, property] of presenceStrings) {
+    if (env[key] !== undefined && String(env[key]).trim() !== '') {
+      status[property] = property === 'type'
+        ? String(env[key]).trim().toUpperCase()
+        : property === 'status' ? String(env[key]).trim().toLowerCase()
+          : String(env[key]).trim();
+    }
+  }
+  if (env.BOT_PRESENCE_INTERVAL_MINUTES !== undefined && String(env.BOT_PRESENCE_INTERVAL_MINUTES).trim() !== '') {
+    const interval = Number(env.BOT_PRESENCE_INTERVAL_MINUTES);
+    if (!Number.isInteger(interval) || interval < 1 || interval > 1440) {
+      throw new Error('BOT_PRESENCE_INTERVAL_MINUTES debe ser un número entero entre 1 y 1440.');
+    }
+    status.dynamicInterval = interval;
+  }
+
   return config;
 }
 
-function loadConfig() {
-  if (!fs.existsSync(CONFIG_PATH)) {
-    if (fs.existsSync(EXAMPLE_PATH)) {
-      fs.copyFileSync(EXAMPLE_PATH, CONFIG_PATH);
-      // Deliberately NOT exiting here. The freshly copied example is all
-      // placeholders, so inspectConfig() reports it as `pending` and the bot
-      // comes up with its ticket flow closed — which is the state the operator
-      // can actually repair from, because the config editor lives in the bot's
-      // own dashboard. Exiting instead (as this did until 09.09.2026) also burnt
-      // one of the supervisor's five restart attempts on a first start that was
-      // never going to succeed.
-      console.warn('[Config] config.jsonc not found — created from example. Fill in your IDs to open the ticket flow.');
-    } else {
-      console.error('[Config] config.jsonc not found and no example available. Exiting.');
-      process.exit(1);
-    }
+/** Replaces sample-only Discord IDs with empty values before validation. */
+function sanitizeExamplePlaceholders(value) {
+  const isPlaceholder = item => typeof item === 'string' &&
+    /(?:_HERE$|^ROLE_ID(?:_|$)|^CHANNEL_ID(?:_|$)|^CATEGORY_ID(?:_|$)|^LOG_CHANNEL_ID(?:_|$))/.test(item);
+  if (Array.isArray(value)) return value.filter(item => !isPlaceholder(item)).map(sanitizeExamplePlaceholders);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeExamplePlaceholders(item)]));
   }
-
-  const raw      = fs.readFileSync(CONFIG_PATH, 'utf-8');
-  const stripped = stripJsonComments(raw);
-  try {
-    return applyEnvironmentOverrides(JSON.parse(stripped));
-  } catch (err) {
-    console.error('');
-    describeParseError(stripped, err).forEach(l => console.error(l));
-    console.error('');
-    console.error('[Config] Most common causes:');
-    console.error('[Config]   • a missing comma between two entries');
-    console.error('[Config]   • one comma too many (e.g. after the last entry)');
-    console.error('[Config]   • an unclosed "quote" or a missing { } / [ ] bracket');
-    console.error('[Config] Fix the spot marked with ^ above, then restart the bot.');
-    process.exit(1);
-  }
+  return isPlaceholder(value) ? '' : value;
 }
 
+/** Deep-merge objects; arrays and scalar values replace the defaults. */
+function mergeConfig(base, override) {
+  const forbiddenKeys = new Set(['__proto__', 'prototype', 'constructor']);
+  for (const [key, value] of Object.entries(override)) {
+    if (forbiddenKeys.has(key)) {
+      throw new Error(`CONFIG_JSON contiene una clave no permitida: "${key}".`);
+    }
+    if (value && typeof value === 'object' && !Array.isArray(value) &&
+        Object.hasOwn(base, key) && base[key] && typeof base[key] === 'object' &&
+        !Array.isArray(base[key])) {
+      mergeConfig(base[key], value);
+    } else {
+      Object.defineProperty(base, key, {
+        value, enumerable: true, configurable: true, writable: true,
+      });
+    }
+  }
+  return base;
+}
+
+/**
+ * Load repository defaults and apply environment-only configuration.
+ * CONFIG_JSON is an optional advanced override for settings without a dedicated
+ * environment variable. No config.jsonc file is created or required.
+ */
+function loadConfig(env = process.env) {
+  if (!fs.existsSync(EXAMPLE_PATH)) {
+    throw new Error('No se encontró config/config.example.jsonc; faltan los valores predeterminados.');
+  }
+  const raw = fs.readFileSync(EXAMPLE_PATH, 'utf-8');
+  const stripped = stripJsonComments(raw);
+  let config;
+  try {
+    config = sanitizeExamplePlaceholders(JSON.parse(stripped));
+  } catch (error) {
+    throw new Error(`No se pudieron cargar los valores predeterminados: ${error.message}`);
+  }
+  if (env.CONFIG_JSON && String(env.CONFIG_JSON).trim()) {
+    let override;
+    try {
+      override = JSON.parse(String(env.CONFIG_JSON));
+    } catch (error) {
+      throw new Error(`CONFIG_JSON no contiene JSON válido: ${error.message}`);
+    }
+    if (!override || typeof override !== 'object' || Array.isArray(override)) {
+      throw new Error('CONFIG_JSON debe ser un objeto JSON.');
+    }
+    mergeConfig(config, override);
+  }
+  return applyEnvironmentOverrides(config, env);
+}
 /**
  * Sort every configuration problem into the two buckets that decide whether the
  * bot is allowed to boot.
@@ -265,6 +391,7 @@ function inspectConfig(config) {
 
   const required = [
     ['openTicketChannelId',           'string'],
+    ['ticketCategoryId',              'string'],
     ['ticketTypes',                   'array' ],
     ['rolesWhoHaveAccessToTheTickets','array' ],
     ['closeOption',                   'object'],
@@ -290,6 +417,35 @@ function inspectConfig(config) {
   if (typeof config.mainColor === 'string' && config.mainColor.trim() !== ''
       && !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(config.mainColor.trim())) {
     fatal.push(`Field "mainColor" must be a hex color like "#2ee676", got "${config.mainColor}".`);
+  }
+
+  if (config.logs !== undefined && typeof config.logs !== 'boolean') {
+    fatal.push('Field "logs" must be a boolean.');
+  }
+  if (config.ratingSystem !== undefined) {
+    if (!config.ratingSystem || typeof config.ratingSystem !== 'object' || Array.isArray(config.ratingSystem)) {
+      fatal.push('Field "ratingSystem" must be an object.');
+    } else {
+      if (config.ratingSystem.enabled !== undefined && typeof config.ratingSystem.enabled !== 'boolean') {
+        fatal.push('Field "ratingSystem.enabled" must be a boolean.');
+      }
+      if (config.ratingSystem.dmUser !== undefined && typeof config.ratingSystem.dmUser !== 'boolean') {
+        fatal.push('Field "ratingSystem.dmUser" must be a boolean.');
+      }
+    }
+  }
+
+  if (config.closeOption?.whoCanCloseTicket !== undefined &&
+      !['EVERYONE', 'STAFFONLY'].includes(config.closeOption.whoCanCloseTicket)) {
+    fatal.push('Field "closeOption.whoCanCloseTicket" must be EVERYONE or STAFFONLY.');
+  }
+  if (config.reopenOption !== undefined) {
+    if (!config.reopenOption || typeof config.reopenOption !== 'object' || Array.isArray(config.reopenOption)) {
+      fatal.push('Field "reopenOption" must be an object.');
+    } else if (config.reopenOption.whoCanReopen !== undefined &&
+        !['EVERYONE', 'STAFFONLY'].includes(config.reopenOption.whoCanReopen)) {
+      fatal.push('Field "reopenOption.whoCanReopen" must be EVERYONE or STAFFONLY.');
+    }
   }
 
   if (config.embedText !== undefined) {
@@ -338,6 +494,34 @@ function inspectConfig(config) {
       }
     }
   }
+  if (config.status !== undefined) {
+    const presence = config.status;
+    if (!presence || typeof presence !== 'object' || Array.isArray(presence)) {
+      fatal.push('Field "status" must be an object.');
+    } else {
+      if (presence.enabled !== undefined && typeof presence.enabled !== 'boolean') {
+        fatal.push('Field "status.enabled" must be a boolean.');
+      }
+      if (presence.dynamic !== undefined && typeof presence.dynamic !== 'boolean') {
+        fatal.push('Field "status.dynamic" must be a boolean.');
+      }
+      if (presence.type !== undefined && !['PLAYING', 'WATCHING', 'LISTENING', 'STREAMING', 'COMPETING'].includes(String(presence.type).toUpperCase())) {
+        fatal.push('Field "status.type" must be PLAYING, WATCHING, LISTENING, STREAMING or COMPETING.');
+      }
+      if (presence.status !== undefined && !['online', 'idle', 'dnd', 'invisible'].includes(String(presence.status).toLowerCase())) {
+        fatal.push('Field "status.status" must be online, idle, dnd or invisible.');
+      }
+      if (presence.dynamicInterval !== undefined &&
+          (!Number.isInteger(presence.dynamicInterval) || presence.dynamicInterval < 1 || presence.dynamicInterval > 1440)) {
+        fatal.push('Field "status.dynamicInterval" must be an integer from 1 to 1440.');
+      }
+      if (String(presence.type).toUpperCase() === 'STREAMING' && presence.url &&
+          !/^https?:\/\//i.test(presence.url)) {
+        fatal.push('Field "status.url" must be a valid HTTP(S) URL for STREAMING presence.');
+      }
+    }
+  }
+
   if (config.responseSla !== undefined) {
     const sla = config.responseSla;
     if (!sla || typeof sla !== 'object' || Array.isArray(sla)) {
@@ -381,18 +565,40 @@ function inspectConfig(config) {
   };
 
   checkId(config.openTicketChannelId, 'openTicketChannelId');
-  if (config.logs)                 checkId(config.logsChannelId, 'logsChannelId');
-  if (config.ratingSystem?.enabled) checkId(config.ratingSystem.ratingsChannelId, 'ratingSystem.ratingsChannelId');
-  checkId(config.claimOption?.categoryWhenClaimed, 'claimOption.categoryWhenClaimed');
-  checkId(config.closeOption?.closeTicketCategoryId, 'closeOption.closeTicketCategoryId');
+  checkId(config.ticketCategoryId, 'ticketCategoryId');
+  if (config.logs) {
+    if (!config.logsChannelId) pending.push('logsChannelId is required when logs are enabled; set LOGS_CHANNEL_ID.');
+    else checkId(config.logsChannelId, 'logsChannelId');
+  }
+  if (config.ratingSystem?.enabled) {
+    if (!config.ratingSystem.ratingsChannelId) {
+      pending.push('ratingSystem.ratingsChannelId is required when ratings are enabled; set RATINGS_CHANNEL_ID or disable RATING_ENABLED.');
+    } else {
+      checkId(config.ratingSystem.ratingsChannelId, 'ratingSystem.ratingsChannelId');
+    }
+  }
 
   checkIdList(config.rolesWhoHaveAccessToTheTickets, 'rolesWhoHaveAccessToTheTickets');
   checkIdList(config.rolesWhoCanNotCreateTickets, 'rolesWhoCanNotCreateTickets');
   if (config.pingRoleWhenOpened) checkIdList(config.roleToPingWhenOpenedId, 'roleToPingWhenOpenedId');
 
+  // A ticket must have at least one configured staff role; otherwise the
+  // creator and bot would be the only members able to access the channel.
+  const globalStaffRoles = Array.isArray(config.rolesWhoHaveAccessToTheTickets)
+    ? config.rolesWhoHaveAccessToTheTickets : [];
+  if (Array.isArray(config.ticketTypes)) {
+    config.ticketTypes.forEach((type, index) => {
+      if (type?.enabled === false) return;
+      const effectiveRoles = Array.isArray(type?.staffRoles) && type.staffRoles.length > 0
+        ? type.staffRoles : globalStaffRoles;
+      if (effectiveRoles.length === 0) {
+        pending.push(`ticketTypes[${index}] (${type?.codeName || 'sin código'}) needs at least one staff role in staffRoles or STAFF_ROLE_IDS.`);
+      }
+    });
+  }
+
   if (Array.isArray(config.ticketTypes)) {
     config.ticketTypes.forEach((t, i) => {
-      if (t?.enabled !== false) checkId(t?.categoryId, `ticketTypes[${i}].categoryId`);
       checkIdList(t?.staffRoles, `ticketTypes[${i}].staffRoles`);
       checkIdList(t?.cantAccess, `ticketTypes[${i}].cantAccess`);
       checkIdList(t?.requiredRoles, `ticketTypes[${i}].requiredRoles`);
@@ -406,27 +612,104 @@ function inspectConfig(config) {
     if (config.ticketTypes.length > 25) {
       fatal.push('ticketTypes cannot have more than 25 entries (Discord limit).');
     }
+    const seenTypeCodes = new Set();
     config.ticketTypes.forEach((t, i) => {
-      if (!t.codeName)   fatal.push(`ticketTypes[${i}] is missing "codeName".`);
-      if (!t.name)       fatal.push(`ticketTypes[${i}] is missing "name".`);
+      if (!t || typeof t !== 'object' || Array.isArray(t)) {
+        fatal.push(`ticketTypes[${i}] must be an object.`);
+        return;
+      }
+      if (typeof t.codeName !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(t.codeName)) {
+        fatal.push(`ticketTypes[${i}].codeName must use 1–32 letters, numbers, underscores or hyphens.`);
+      } else if (seenTypeCodes.has(t.codeName)) {
+        fatal.push(`ticketTypes[${i}].codeName "${t.codeName}" is duplicated.`);
+      } else {
+        seenTypeCodes.add(t.codeName);
+      }
+      if (typeof t.name !== 'string' || !t.name.trim() || t.name.length > 100) {
+        fatal.push(`ticketTypes[${i}].name must contain 1–100 characters.`);
+      }
+      if (t.description !== undefined && (typeof t.description !== 'string' || t.description.length > 100)) {
+        fatal.push(`ticketTypes[${i}].description must be a string of at most 100 characters.`);
+      }
+      if (t.emoji !== undefined && (typeof t.emoji !== 'string' || t.emoji.length > 100)) {
+        fatal.push(`ticketTypes[${i}].emoji must be a string of at most 100 characters.`);
+      }
+      if (t.color !== undefined && t.color !== '' && (typeof t.color !== 'string' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.color))) {
+        fatal.push(`ticketTypes[${i}].color must be a valid hexadecimal color.`);
+      }
+      if (t.customDescription !== undefined &&
+          (typeof t.customDescription !== 'string' || t.customDescription.length > 3500)) {
+        fatal.push(`ticketTypes[${i}].customDescription must be a string of at most 3500 characters.`);
+      }
+      if (t.ticketNameOption !== undefined && typeof t.ticketNameOption !== 'string') {
+        fatal.push(`ticketTypes[${i}].ticketNameOption must be a string.`);
+      }
+      if (t.priority !== undefined && !['low', 'medium', 'high', 'urgent'].includes(t.priority)) {
+        fatal.push(`ticketTypes[${i}].priority must be low, medium, high or urgent.`);
+      }
       if (t.enabled !== undefined && typeof t.enabled !== 'boolean') {
         fatal.push(`ticketTypes[${i}].enabled must be a boolean.`);
       }
-      if (t.enabled !== false && !t.categoryId) pending.push(`ticketTypes[${i}] is missing "categoryId".`);
-      if (t.staffRoles !== undefined && !Array.isArray(t.staffRoles)) {
-        fatal.push(`ticketTypes[${i}].staffRoles must be an array.`);
+      for (const roleField of ['staffRoles', 'cantAccess', 'requiredRoles']) {
+        if (t[roleField] !== undefined && !Array.isArray(t[roleField])) {
+          fatal.push(`ticketTypes[${i}].${roleField} must be an array.`);
+        }
       }
-      if (t.requiredRoles !== undefined && !Array.isArray(t.requiredRoles)) {
-        fatal.push(`ticketTypes[${i}].requiredRoles must be an array.`);
+      if (t.askQuestions !== undefined && typeof t.askQuestions !== 'boolean') {
+        fatal.push(`ticketTypes[${i}].askQuestions must be a boolean.`);
+      }
+      if (t.questions !== undefined && !Array.isArray(t.questions)) {
+        fatal.push(`ticketTypes[${i}].questions must be an array.`);
+      } else if (Array.isArray(t.questions)) {
+        if (t.questions.length > 5) {
+          fatal.push(`ticketTypes[${i}].questions cannot contain more than 5 entries (Discord modal limit).`);
+        }
+        t.questions.forEach((q, questionIndex) => {
+          const prefix = `ticketTypes[${i}].questions[${questionIndex}]`;
+          if (!q || typeof q !== 'object' || Array.isArray(q)) {
+            fatal.push(`${prefix} must be an object.`);
+            return;
+          }
+          if (typeof q.label !== 'string' || !q.label.trim() || q.label.length > 45) {
+            fatal.push(`${prefix}.label must contain 1–45 characters.`);
+          }
+          if (q.placeholder !== undefined && (typeof q.placeholder !== 'string' || q.placeholder.length > 100)) {
+            fatal.push(`${prefix}.placeholder must be a string of at most 100 characters.`);
+          }
+          if (q.style !== undefined && !['SHORT', 'PARAGRAPH'].includes(q.style)) {
+            fatal.push(`${prefix}.style must be SHORT or PARAGRAPH.`);
+          }
+          if (q.required !== undefined && typeof q.required !== 'boolean') {
+            fatal.push(`${prefix}.required must be a boolean.`);
+          }
+          const minLength = q.minLength ?? 0;
+          const maxLength = q.maxLength ?? 500;
+          if (!Number.isInteger(minLength) || minLength < 0 || minLength > 1024) {
+            fatal.push(`${prefix}.minLength must be an integer from 0 to 1024.`);
+          }
+          if (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > 1024) {
+            fatal.push(`${prefix}.maxLength must be an integer from 1 to 1024.`);
+          }
+          if (Number.isInteger(minLength) && Number.isInteger(maxLength) && minLength > maxLength) {
+            fatal.push(`${prefix}.minLength cannot exceed maxLength.`);
+          }
+        });
       }
     });
   }
 
   // Without these the bot cannot even reach Discord, so there is nothing to keep
   // running for.
-  if (!process.env.TOKEN)     fatal.push('Environment variable TOKEN is not set.');
+  if (!process.env.TOKEN) {
+    fatal.push('Environment variable TOKEN is not set.');
+  } else if (/PEGA_AQUI|CHANGE_ME|YOUR_TOKEN/i.test(process.env.TOKEN)) {
+    fatal.push('Environment variable TOKEN still contains the example placeholder.');
+  }
+  const snowflakeEnv = /^\d{17,20}$/;
   if (!process.env.CLIENT_ID) fatal.push('Environment variable CLIENT_ID is not set.');
-  if (!process.env.GUILD_ID)  fatal.push('Environment variable GUILD_ID is not set.');
+  else if (!snowflakeEnv.test(String(process.env.CLIENT_ID))) pending.push('CLIENT_ID no parece un ID de aplicación de Discord válido (17–20 dígitos).');
+  if (!process.env.GUILD_ID) fatal.push('Environment variable GUILD_ID is not set.');
+  else if (!snowflakeEnv.test(String(process.env.GUILD_ID))) pending.push('GUILD_ID no parece un ID de servidor de Discord válido (17–20 dígitos).');
 
   return { fatal, pending };
 }
@@ -449,4 +732,4 @@ function validateConfig(config) {
 // stripJsonComments is exported so the dashboard can validate an edited
 // config.jsonc with exactly the same parser the bot boots with — a file the
 // dashboard accepts must never be one the bot then refuses to start on.
-module.exports = { loadConfig, inspectConfig, validateConfig, stripJsonComments, describeParseError, parseEnvIdList, applyEnvironmentOverrides };
+module.exports = { loadConfig, inspectConfig, validateConfig, stripJsonComments, describeParseError, parseEnvIdList, applyEnvironmentOverrides, sanitizeExamplePlaceholders, mergeConfig };

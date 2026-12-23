@@ -1,68 +1,38 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
-const { getTicketByChannel, setPriority } = require('../database');
-const { updateChannelTopic, refreshTicketMessage } = require('../utils/ticketActions');
+const { performPriorityChange } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('priority')
-    .setDescription('Set the priority of the current ticket.')
+    .setDescription('[STAFF/SUPERVISOR] Cambia la prioridad del ticket actual.')
     .addStringOption(opt =>
       opt.setName('level')
-         .setDescription('Priority level')
-         .setRequired(true)
-         .addChoices(
-           { name: '🟢 Niedrig',  value: 'low'    },
-           { name: '🟡 Mittel',   value: 'medium' },
-           { name: '🟠 Hoch',     value: 'high'   },
-           { name: '🔴 Dringend', value: 'urgent' },
-         )
+        .setDescription('Nivel de prioridad del ticket.')
+        .setRequired(true)
+        .addChoices(
+          { name: '🟢 Baja', value: 'low' },
+          { name: '🟡 Media', value: 'medium' },
+          { name: '🟠 Alta', value: 'high' },
+          { name: '🔴 Urgente', value: 'urgent' },
+        )
     ),
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      const channel = interaction.channel
+        ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+      if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
+
+      const updated = await performPriorityChange(
+        client, channel, { channel_id: interaction.channelId }, interaction.options.getString('level'), interaction.member
+      );
+      return interaction.editReply(
+        client.t('messages.priorityChanged', { priority: client.t(`priorities.${updated.priority}`) })
+      );
+    } catch (error) {
+      client.logger.error(`[Priority] ${error.stack ?? error.message}`);
+      return interaction.editReply(`No se pudo cambiar la prioridad: ${error.message}`).catch(() => null);
     }
-
-    // Guarantee non-null channel
-    const channel = interaction.channel
-      ?? await client.channels.fetch(interaction.channelId).catch(() => null);
-
-    if (!channel) {
-      return interaction.reply({ content: client.t('messages.channelNotFound'), flags: MessageFlags.Ephemeral });
-    }
-
-    const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
-    }
-
-    const priority = interaction.options.getString('level');
-    if (ticket.priority === priority) {
-      return interaction.reply({
-        content: client.t('messages.priorityAlreadySet', { priority: client.t(`priorities.${priority}`) }),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
-
-    await setPriority(interaction.channelId, priority);
-
-    const label = client.t(`priorities.${priority}`);
-
-    // Reply immediately with rate-limit warning
-    await interaction.reply(
-      client.t('messages.priorityChanged', { priority: label }) + client.t('messages.topicUpdateWarning')
-    );
-
-    // Update channel topic (fire-and-forget — rate-limited, may be queued)
-    updateChannelTopic(channel, ticket, { priority, claimedBy: ticket.claimed_by ?? null }, client);
-
-    // Update opening embed priority + button row (no rate-limit)
-    await refreshTicketMessage(
-      channel,
-      !!ticket.claimed_by,
-      ticket,
-      { priority, claimedBy: ticket.claimed_by ?? null },
-      client
-    );
   },
 };

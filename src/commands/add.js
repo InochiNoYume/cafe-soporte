@@ -1,33 +1,32 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getTicketByChannel } = require('../database');
+const { addTicketParticipant } = require('../utils/ticketActions');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('add')
-    .setDescription('Add a user to the ticket.')
+    .setDescription('[STAFF/SUPERVISOR] Añade a una persona al ticket.')
     .addUserOption(opt =>
-      opt.setName('user').setDescription('The user to add').setRequired(true)
+      opt.setName('user').setDescription('Persona que deseas añadir.').setRequired(true)
     ),
 
   async execute(client, interaction) {
-    if (!(await client.isStaffIn(interaction.member, interaction.channelId))) {
-      return interaction.reply({ content: client.t('messages.onlyStaff'), flags: MessageFlags.Ephemeral });
-    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const ticket = await getTicketByChannel(interaction.channelId);
-    if (!ticket) {
-      return interaction.reply({ content: client.t('messages.notATicket'), flags: MessageFlags.Ephemeral });
+    if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
+    if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
+      return interaction.editReply(client.t('messages.onlyStaff'));
     }
-
+    if (ticket.status !== 'open') return interaction.editReply(client.t('messages.ticketAlreadyClosed'));
     const user = interaction.options.getUser('user');
+    const channel = interaction.channel ?? await client.channels.fetch(interaction.channelId).catch(() => null);
+    if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
     try {
-      // A locked ticket stays read-only for newly added users as well.
-      await interaction.channel.permissionOverwrites.edit(user.id, {
-        ViewChannel: true, SendMessages: !ticket.locked, ReadMessageHistory: true,
-      });
-      await interaction.reply(client.t('messages.userAdded', { user: `<@${user.id}>` }));
+      await addTicketParticipant(client, channel, ticket, user.id, interaction.member);
+      return interaction.editReply(client.t('messages.userAdded', { user: `<@${user.id}>` }));
     } catch (err) {
       client.logger.error('[Add] Error:', err);
-      await interaction.reply({ content: client.t('messages.userAddFailed'), flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: err.message || client.t('messages.userAddFailed') });
     }
   },
 };

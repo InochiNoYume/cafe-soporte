@@ -95,6 +95,8 @@ function fakeButtonInteraction(member) {
     member,
     guild: member.guild,
     reply:     async (payload) => { calls.reply = payload; },
+    deferReply: async () => { calls.deferred = true; },
+    editReply:  async (payload) => { calls.editReply = typeof payload === 'string' ? { content: payload } : payload; },
     showModal: async (modal)   => { calls.modal = modal; },
   };
 }
@@ -105,6 +107,14 @@ const PANEL_TYPES = [
   { codeName: 'order', name: 'Order', description: 'Order questions', cantAccess: [], requiredRoles: [],
     askQuestions: true, questions: [{ label: 'Order id', style: 'SHORT' }] },
 ];
+
+test('panel button acknowledges a question form without waiting on a database lookup', async () => {
+  const client = fakeClient({ ticketTypes: PANEL_TYPES });
+  const ia = fakeButtonInteraction(fakeMember('early-busy'));
+  await openButton.execute(client, ia);
+  assert.equal(ia.calls.modal.data.custom_id, 'tb_modalQuestions:order');
+  assert.equal(ia.calls.reply, undefined);
+});
 
 test('panel button lists every type to a member who may open them all', async () => {
   const client = fakeClient({ ticketTypes: PANEL_TYPES });
@@ -128,7 +138,8 @@ test('panel button ignores disabled types and refuses when all are disabled', as
   const ia = fakeButtonInteraction(fakeMember('b-disabled'));
   await openButton.execute(client, ia);
   assert.equal(ia.calls.modal, undefined);
-  assert.equal(ia.calls.reply.content, 'messages.noAccessToType');
+  assert.equal(ia.calls.deferred, true);
+  assert.equal(ia.calls.editReply.content, 'messages.noAccessToType');
 });
 
 test('panel button refuses when no type is left', async () => {
@@ -136,12 +147,22 @@ test('panel button refuses when no type is left', async () => {
   const ia = fakeButtonInteraction(fakeMember('b3'));
   await openButton.execute(client, ia);
   assert.equal(ia.calls.modal, undefined);
-  assert.equal(ia.calls.reply.content, 'messages.requiredRoleMissing');
+  assert.equal(ia.calls.deferred, true);
+  assert.equal(ia.calls.editReply.content, 'messages.requiredRoleMissing');
 });
 
 test('the open-ticket limit is enforced', async () => {
   await db.createTicket({ channelId: 'lim1', guildId: GUILD, creatorId: 'busy', type: 'support' });
   const refusal = await getOpenRefusal(fakeClient({ maxTicketOpened: 1 }), fakeMember('busy'), null);
+  assert.equal(refusal.key, 'messages.ticketLimitReached');
+  assert.deepEqual(refusal.vars, { limit: '1' });
+});
+
+test('the one-open-ticket rule also applies to the configured bot owner', async () => {
+  await db.createTicket({ channelId: 'owner-lim1', guildId: GUILD, creatorId: 'owner-busy', type: 'support' });
+  const client = fakeClient();
+  client.isOwner = () => true;
+  const refusal = await getOpenRefusal(client, fakeMember('owner-busy'), null);
   assert.equal(refusal.key, 'messages.ticketLimitReached');
   assert.deepEqual(refusal.vars, { limit: '1' });
 });

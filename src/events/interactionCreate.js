@@ -6,17 +6,17 @@ module.exports = {
   async execute(client, interaction) {
     try {
       // ── Unfinished configuration ────────────────────────────────────────────
-      // The bot boots with placeholders in config.jsonc so that its dashboard —
-      // and with it the editor to fix them — is reachable at all. Everything it
-      // could DO with those placeholders would end in a cryptic discord.js error
-      // ("Supplied parameter is not a cached User or Role"), so it does nothing
-      // and says why instead.
+      // The bot starts with safe defaults and environment overrides. Until required
+      // Discord IDs are configured, ticket interactions stay closed.
       //
       // The gate sits here, on the one dispatcher every command, button, menu and
       // modal passes through, and not in the handful of files that open tickets.
       // A per-handler check is a list that the next handler quietly falls off.
       if (client.configPending?.length > 0) {
-        if (interaction.isAutocomplete()) return;   // cannot be answered with text
+        if (interaction.isAutocomplete()) {
+          await interaction.respond([]).catch(() => null);
+          return;
+        }
         await interaction.reply({
           content: client.t('messages.configError'),
           flags: MessageFlags.Ephemeral,
@@ -30,14 +30,20 @@ module.exports = {
         client.configPending.forEach((issue, index) => {
           client.logger.warn(`  ${index + 1}. ${issue}`);
         });
-        client.logger.warn('[Interactions] Fix these entries in config/config.jsonc or the hosting panel environment variables, then restart the bot.');
+        client.logger.warn('[Interactions] Corrige las variables de entorno correspondientes y reinicia el bot.');
         return;
       }
 
       // ── Slash commands ──────────────────────────────────────────────────────
       if (interaction.isChatInputCommand()) {
         const command = client.commands.get(interaction.commandName);
-        if (!command) return;
+        if (!command) {
+          await interaction.reply({
+            content: 'Este comando no está disponible en esta versión del bot.',
+            flags: MessageFlags.Ephemeral,
+          }).catch(() => null);
+          return;
+        }
         await command.execute(client, interaction);
         return;
       }
@@ -46,7 +52,13 @@ module.exports = {
       // Same registry as slash commands: names cannot collide, so one lookup works.
       if (interaction.isContextMenuCommand()) {
         const command = client.commands.get(interaction.commandName);
-        if (!command) return;
+        if (!command) {
+          await interaction.reply({
+            content: 'Este comando no está disponible en esta versión del bot.',
+            flags: MessageFlags.Ephemeral,
+          }).catch(() => null);
+          return;
+        }
         await command.execute(client, interaction);
         return;
       }
@@ -54,7 +66,10 @@ module.exports = {
       // ── Autocomplete ────────────────────────────────────────────────────────
       if (interaction.isAutocomplete()) {
         const command = client.commands.get(interaction.commandName);
-        if (!command?.autocomplete) return;
+        if (!command?.autocomplete) {
+          await interaction.respond([]).catch(() => null);
+          return;
+        }
         await command.autocomplete(client, interaction);
         return;
       }
@@ -63,6 +78,7 @@ module.exports = {
       if (
         interaction.isButton() ||
         interaction.isStringSelectMenu() ||
+        interaction.isUserSelectMenu() ||
         interaction.isModalSubmit()
       ) {
         const customId = interaction.customId;
@@ -79,12 +95,21 @@ module.exports = {
         }
 
         client.logger.warn(`[Interactions] No handler for customId: ${customId}`);
+        await interaction.reply({
+          content: 'Esta acción ya no está disponible. Actualiza el mensaje e inténtalo de nuevo.',
+          flags: MessageFlags.Ephemeral,
+        }).catch(() => null);
       }
     } catch (err) {
       client.logger.error('[Interactions] Unhandled error:', err);
 
       const reply = { content: client.t('messages.internalError'), flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) {
+      // A deferred interaction still has an unedited original response. Edit it
+      // instead of sending a follow-up, otherwise Discord can leave the original
+      // "thinking" response visible indefinitely after a handler throws.
+      if (interaction.deferred && !interaction.replied) {
+        await interaction.editReply(reply).catch(() => null);
+      } else if (interaction.replied) {
         await interaction.followUp(reply).catch(() => null);
       } else {
         await interaction.reply(reply).catch(() => null);

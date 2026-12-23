@@ -67,7 +67,7 @@
     "updateAvailableDescription": ""
   },
   "embedColors": {
-    "panel": "#F2B857",
+    "panel": "#B86B2B",
     "ticketOpened": "#B86B2B",
     "ticketClosed": "#3B2216",
     "ticketReopened": "#E89B42",

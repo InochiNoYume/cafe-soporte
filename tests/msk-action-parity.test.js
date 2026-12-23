@@ -5,6 +5,7 @@ const { OverwriteType } = require('discord.js');
 const db = require('../src/database');
 const originalGetTicketByChannel = db.getTicketByChannel;
 const originalClaimTicket = db.claimTicket;
+const originalUnclaimTicket = db.unclaimTicket;
 const originalSetPriority = db.setPriority;
 const originalLockTicket = db.lockTicket;
 const originalUnlockTicket = db.unlockTicket;
@@ -12,6 +13,8 @@ const {
   addTicketParticipant,
   removeTicketParticipant,
   performTransfer,
+  performClaim,
+  performUnclaim,
   performPriorityChange,
   performLockChange,
 } = require('../src/utils/ticketActions');
@@ -103,6 +106,28 @@ function makeClient() {
     logger: { info() {}, warn() {}, error() {} },
   };
 }
+
+test('claim → release → claim can be repeated through the shared action flow', async () => {
+  let current = { ...ticket, claimed_by: null, locked: 0 };
+  db.getTicketByChannel = async () => ({ ...current });
+  db.claimTicket = async (_channelId, staffId) => { current = { ...current, claimed_by: staffId }; };
+  db.unclaimTicket = async () => { current = { ...current, claimed_by: null }; };
+
+  const { channel } = makeChannel();
+  const client = makeClient();
+
+  const firstClaim = await performClaim(client, channel, { channel_id: ticket.channel_id }, 'actor');
+  assert.equal(firstClaim.claimed_by, 'actor');
+  assert.equal(current.claimed_by, 'actor');
+
+  const released = await performUnclaim(client, channel, { channel_id: ticket.channel_id }, 'actor');
+  assert.equal(released.claimed_by, null);
+  assert.equal(current.claimed_by, null);
+
+  const secondClaim = await performClaim(client, channel, { channel_id: ticket.channel_id }, 'old-staff');
+  assert.equal(secondClaim.claimed_by, 'old-staff');
+  assert.equal(current.claimed_by, 'old-staff');
+});
 
 test('add participant follows the direct MSK permission-overwrite flow', async () => {
   db.getTicketByChannel = async () => ({ ...ticket, locked: 0 });
@@ -208,6 +233,7 @@ test('lock helper restores permission snapshots when the database write fails', 
 test.after(() => {
   db.getTicketByChannel = originalGetTicketByChannel;
   db.claimTicket = originalClaimTicket;
+  db.unclaimTicket = originalUnclaimTicket;
   db.setPriority = originalSetPriority;
   db.lockTicket = originalLockTicket;
   db.unlockTicket = originalUnlockTicket;

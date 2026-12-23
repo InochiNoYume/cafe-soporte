@@ -2301,9 +2301,14 @@ async function performClaim(client, channel, ticket, staffId, mainMessage = null
 }
 
 async function performClaimUnlocked(client, channel, ticket, staffId, mainMessage = null) {
-  const fresh = await db.getTicketByChannel(ticket.channel_id);
-  if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
-  if (fresh.claimed_by) throw new Error('El ticket ya fue reclamado por otro miembro.');
+  const channelId = channel?.id ?? ticket?.channel_id;
+  if (!channelId) throw new Error(client.t('messages.notATicket'));
+  const fresh = await db.getTicketByChannel(channelId);
+  if (!fresh) throw new Error(client.t('messages.notATicket'));
+  if (fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+  if (fresh.claimed_by) {
+    throw new Error(client.t('messages.ticketAlreadyClaimed', { user: `<@${fresh.claimed_by}>` }));
+  }
   if (channel) {
     const member = channel.guild.members.cache?.get(staffId)
       ?? await channel.guild.members.fetch(staffId).catch(() => null);
@@ -2348,9 +2353,12 @@ async function performUnclaim(client, channel, ticket, actorId = null, mainMessa
 }
 
 async function performUnclaimUnlocked(client, channel, ticket, actorId = null, mainMessage = null) {
-  const fresh = await db.getTicketByChannel(ticket.channel_id);
-  if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
-  if (!fresh.claimed_by) throw new Error('El ticket no está reclamado.');
+  const channelId = channel?.id ?? ticket?.channel_id;
+  if (!channelId) throw new Error(client.t('messages.notATicket'));
+  const fresh = await db.getTicketByChannel(channelId);
+  if (!fresh) throw new Error(client.t('messages.notATicket'));
+  if (fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+  if (!fresh.claimed_by) throw new Error(client.t('messages.notClaimed'));
   if (channel && actorId) {
     const member = channel.guild.members.cache?.get(actorId)
       ?? await channel.guild.members.fetch(actorId).catch(() => null);
@@ -2423,10 +2431,9 @@ async function performLockChange(client, channel, ticket, shouldLock, actor = nu
 async function performLockChangeUnlocked(client, channel, ticket, shouldLock, actor = null, mainMessage = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
 
-  // Follow the direct MSK-style action flow: do not place lock/unlock behind
-  // the shared permission-transition guard. The fresh DB read prevents stale
-  // requests, while strict overwrite snapshots preserve rollback if SQLite
-  // cannot commit the requested state.
+  // Lock and unlock share the same short-lived permission-transition guard
+  // as claim, release, transfer and participant changes. It rejects overlapping
+  // permission mutations immediately instead of queueing interactions.
   const fresh = await db.getTicketByChannel(channel.id);
   if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
   if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) {

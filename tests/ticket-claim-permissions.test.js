@@ -174,6 +174,7 @@ test('claim explicitly hides other staff members with direct ViewChannel overwri
     id,
     roles: { cache: new Set(id === 'other-staff' ? ['support-role'] : []) },
   });
+  channel.guild.members.cache = new Map();
   channel.guild.members.cache.set('other-staff', {
     id: 'other-staff',
     roles: { cache: new Set(['support-role']) },

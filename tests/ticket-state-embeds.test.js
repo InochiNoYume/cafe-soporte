@@ -15,7 +15,7 @@ function makeClient() {
   return {
     config: { mainColor: '#B86B2B' },
     t(key, vars = {}) {
-      return (translations[key] ?? key).replace(/\\{(\\w+)\\}/g, (_, name) => String(vars[name] ?? ''));
+      return (translations[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));
     },
   };
 }

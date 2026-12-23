@@ -2222,8 +2222,7 @@ async function applyUnclaimPermissions(client, channel, ticket) {
  * accepts every overwrite. A failed transition restores the previous overwrites.
  */
 async function performTransfer(client, channel, ticket, newStaffId, actorId = null) {
-  // Transfer is a permission mutation, not a queued ticket action. Use the same
-  // immediate guard as add/remove/lock so it cannot interleave with close/reopen.
+  // Transfer is serialized with every other state-changing action for this ticket.
   return withTicketPermissionTransition(channel?.id ?? ticket?.channel_id, 'transfer', () =>
     performTransferUnlocked(client, channel, ticket, newStaffId, actorId)
   );
@@ -2277,8 +2276,8 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
   }
 
   const updated = { ...fresh, claimed_by: newStaffId };
-  // Permissions and SQLite are committed above. Topic and summary are secondary
-  // presentation work and run independently so transfer responds promptly.
+  // Permissions and SQLite are committed above. Await topic synchronization so
+  // a later claim/release cannot leave an outdated assignee in the channel topic.
   await scheduleTicketPresentation(client, channel.id, 'Transfer', [
     () => updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client),
   ]);
@@ -2399,8 +2398,8 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
 
 /**
  * Shared priority action used by the slash command and ticket action menu.
- * The database write is authoritative; only channel name/topic are updated
- * in the background. The opening embed remains immutable.
+ * The database write is authoritative; channel name/topic updates are awaited
+ * in the serialized presentation queue. The opening embed remains immutable.
  */
 async function performPriorityChange(client, channel, ticket, priority, actor = null, mainMessage = null) {
   return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'priority', () =>
@@ -2421,8 +2420,8 @@ async function performPriorityChangeUnlocked(client, channel, ticket, priority, 
   }
   await db.setPriority(channel.id, priority);
   const updated = { ...fresh, priority };
-  // Database is authoritative. Channel name/topic are presentation updates;
-  // the immutable opening embed is deliberately not edited for priority changes.
+  // Database is authoritative. Await channel name/topic synchronization so a
+  // subsequent action cannot overwrite this committed priority state.
   await scheduleTicketPresentation(client, channel.id, 'Priority', [
     () => typeof channel.setName === 'function'
       ? channel.setName(withPriorityChannelName(channel.name, priority))
@@ -2471,7 +2470,8 @@ async function performLockChangeUnlocked(client, channel, ticket, shouldLock, ac
   }
 
   const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
-  // Permission and SQLite changes are critical; only the action-menu controls need refreshing.
+  // Permission and SQLite changes are critical; await the menu refresh before
+  // allowing the next state transition on this ticket.
   await scheduleTicketPresentation(client, channel.id, shouldLock ? 'Lock' : 'Unlock', [
     () => refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { locked: updated.locked }, client, mainMessage),
   ]);

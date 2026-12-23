@@ -107,7 +107,7 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   const title = configuredText(
     client,
     'ticketOpenedTitle',
-    client.t('embeds.ticketOpened.title'),
+    `${client.t('embeds.ticketOpened.title')} · #${count}`,
     { count: String(count), type: typeName, user: `<@${user.id}>`, priority: client.t(`priorities.${priority}`) }
   ).slice(0, 256);
 

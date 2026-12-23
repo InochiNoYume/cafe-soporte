@@ -108,7 +108,11 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
     'ticketOpenedDescription',
     client.t('embeds.ticketOpened.description'),
     { user: `<@${user.id}>`, type: ticketType.name, priority: client.t(`priorities.${priority}`) }
-  );
+  ).split('\\n')
+    .filter(line => !/^\\s*\\*\\*(?:tipo|type|prioridad|priority):\\*\\*\\s*/i.test(line))
+    .join('\\n')
+    .replace(/\\n{3,}/g, '\\n\\n')
+    .trim();
 
   // Keep this embed immutable after creation. Operational state (assignee,
   // priority, lock state and participants) lives in SQLite/channel permissions

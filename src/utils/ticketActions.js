@@ -842,33 +842,37 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
 
 // ─── Close ────────────────────────────────────────────────────────────────────
 
-// Narrow duplicate-close guard only. Other ticket actions do not acquire a
-// shared per-ticket lock and are never queued or rejected by withTicketActionLock.
-// A duplicate close is ignored while the first close is already processing, to
-// avoid generating duplicate transcripts, DMs and rating requests.
 /**
- * Start presentation refreshes immediately. They are deliberately not chained:
- * a slow Discord message edit must never hold the next claim/release refresh.
- * Each refresh reads the current database row before rendering, so an older
- * scheduled update cannot intentionally render a stale assignee.
+ * Serialize state-changing actions per ticket. Every command and menu handler
+ * reaches the same operation helpers, so a later action always reads the state
+ * committed by the previous one instead of racing its SQLite/Discord writes.
  */
+const ticketActionQueues = new Map();
 const ticketPresentationQueues = new Map();
 
+async function withTicketActionLock(channelId, action, operation) {
+  if (!channelId) throw new Error('No se pudo identificar el canal del ticket.');
+  const previous = ticketActionQueues.get(channelId) ?? Promise.resolve();
+  const current = previous.catch(() => null).then(operation);
+  ticketActionQueues.set(channelId, current);
+  try {
+    return await current;
+  } finally {
+    if (ticketActionQueues.get(channelId) === current) ticketActionQueues.delete(channelId);
+  }
+}
+
+/** Serialize presentation updates independently, after their state commits. */
 function scheduleTicketPresentation(client, channelId, label, operations) {
-  // Serialize only cosmetic Discord updates per channel. Permission mutations
-  // and SQLite writes remain in the foreground and are never queued here.
-  // This prevents priority/type renames and rapid summary edits from racing.
+  if (!channelId) return Promise.resolve();
   const previous = ticketPresentationQueues.get(channelId) ?? Promise.resolve();
   const current = previous.catch(() => null).then(async () => {
-    const results = await Promise.allSettled(operations.map(operation => {
+    for (const operation of operations) {
       try {
-        return Promise.resolve(operation());
+        await operation();
       } catch (error) {
-        return Promise.reject(error);
+        client?.logger?.warn?.(`[${label}] No se pudo actualizar la presentación: ${error?.message ?? error}`);
       }
-    }));
-    for (const result of results) if (result.status === 'rejected') {
-      client?.logger?.warn?.(`[${label}] No se pudo actualizar la presentación: ${result.reason?.message ?? result.reason}`);
     }
   });
   ticketPresentationQueues.set(channelId, current);
@@ -878,37 +882,14 @@ function scheduleTicketPresentation(client, channelId, label, operations) {
   return current;
 }
 
-/**
- * Compatibility wrapper retained for existing action call sites.
- * It intentionally does not acquire a per-ticket lock or queue: every action
- * starts immediately instead of being rejected with "acción en curso".
- *
- * Ticket state is still re-read and validated by each operation before writes.
- * Concurrent actions can race, so the operation-level state checks remain
- * essential; this wrapper must never silently reintroduce a lock.
- */
-async function withTicketActionLock(channelId, action, operation) {
-  return operation();
-}
-
 const ticketStateTransitionChannels = new Set();
 
 /**
- * A narrow, non-queuing guard for permission mutations. It coordinates lock,
- * unlock, participant edits and lifecycle transitions without serializing the
- * rest of the ticket actions or leaving interactions waiting behind a queue.
+ * Permission and lifecycle mutations share the same per-ticket action queue.
+ * This preserves immediate state validation while preventing overlapping writes.
  */
 async function withTicketPermissionTransition(channelId, action, operation) {
-  if (!channelId) throw new Error('No se pudo identificar el canal del ticket.');
-  if (ticketStateTransitionChannels.has(channelId)) {
-    throw new Error('Ya se está modificando el acceso de este ticket. Espera a que termine e inténtalo de nuevo.');
-  }
-  ticketStateTransitionChannels.add(channelId);
-  try {
-    return await operation();
-  } finally {
-    ticketStateTransitionChannels.delete(channelId);
-  }
+  return withTicketActionLock(channelId, action, operation);
 }
 
 /**
@@ -987,7 +968,10 @@ async function generateCloseTranscriptInBackground(client, channel, ticket, clos
 }
 
 async function performClose(client, channel, ticket, closer, reason, knownOpeningMessage = null) {
-  const operation = performCloseUnlocked(client, channel, ticket, closer, reason, knownOpeningMessage);
+  const channelId = ticket?.channel_id ?? channel?.id;
+  const operation = withTicketActionLock(channelId, 'close', () =>
+    performCloseUnlocked(client, channel, ticket, closer, reason, knownOpeningMessage)
+  );
   pendingCloseOperations.add(operation);
   try {
     return await operation;
@@ -1241,15 +1225,9 @@ function buildReopenedTicketFields(existingFields, ticket = null, client = null)
 async function performReopen(client, channel, ticket, reopener) {
   const channelId = channel?.id ?? ticket?.channel_id ?? null;
   if (!channelId) throw new Error('No se pudo identificar el ticket que se desea reabrir.');
-  if (ticketStateTransitionChannels.has(channelId)) {
-    throw new Error('Ya hay un cambio de estado en curso para este ticket. Espera a que termine.');
-  }
-  ticketStateTransitionChannels.add(channelId);
-  try {
-    return await performReopenUnlocked(client, channel, ticket, reopener);
-  } finally {
-    ticketStateTransitionChannels.delete(channelId);
-  }
+  return withTicketActionLock(channelId, 'reopen', () =>
+    performReopenUnlocked(client, channel, ticket, reopener)
+  );
 }
 
 async function performReopenUnlocked(client, channel, ticket, reopener) {
@@ -1932,10 +1910,7 @@ async function editParticipantAccess(client, channel, ticket, perms, { strict = 
  */
 async function addTicketParticipant(client, channel, ticket, userId, actor = null) {
   if (!channel || !userId) throw new Error('No se pudo identificar el canal o participante.');
-
-  // Keep MSK's direct action semantics: a selected user gets one member
-  // overwrite immediately. Do not route this through the lifecycle guard;
-  // participant changes must not get stuck behind close/reopen or each other.
+  return withTicketPermissionTransition(channel.id, 'participant:add', async () => {
   const fresh = await db.getTicketByChannel(channel.id);
   if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
   if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
@@ -1951,13 +1926,12 @@ async function addTicketParticipant(client, channel, ticket, userId, actor = nul
   void sendTicketEventLog(client, channel, fresh, 'participant_added', actor?.id, { Participante: `<@${userId}>` });
   await sendTicketActionNotice(client, channel, 'Participante añadido', `${actor ? `<@${actor.id}>` : 'El equipo'} añadió a <@${userId}> a este ticket.`);
   return fresh;
+  });
 }
 
 async function removeTicketParticipant(client, channel, ticket, userId, actor = null) {
   if (!channel || !userId) throw new Error('No se pudo identificar el canal o participante.');
-
-  // Match MSK: removing a participant is a direct deletion of that member
-  // overwrite. No action queue/lock is involved.
+  return withTicketPermissionTransition(channel.id, 'participant:remove', async () => {
   const fresh = await db.getTicketByChannel(channel.id);
   if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
   if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
@@ -1981,6 +1955,7 @@ async function removeTicketParticipant(client, channel, ticket, userId, actor = 
   void sendTicketEventLog(client, channel, fresh, 'participant_removed', actor?.id, { Participante: `<@${userId}>` });
   await sendTicketActionNotice(client, channel, 'Participante retirado', `${actor ? `<@${actor.id}>` : 'El equipo'} retiró el acceso de <@${userId}> a este ticket.`);
   return fresh;
+  });
 }
 
 function buildRatingRow(ticketId) {
@@ -2304,7 +2279,7 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
   const updated = { ...fresh, claimed_by: newStaffId };
   // Permissions and SQLite are committed above. Topic and summary are secondary
   // presentation work and run independently so transfer responds promptly.
-  scheduleTicketPresentation(client, channel.id, 'Transfer', [
+  await scheduleTicketPresentation(client, channel.id, 'Transfer', [
     () => updateChannelTopic(channel, updated, { claimedBy: newStaffId }, client),
   ]);
   void sendTicketEventLog(client, channel, updated, 'transferred', actorId, { 'Responsable anterior': `<@${fresh.claimed_by}>`, 'Nuevo responsable': `<@${newStaffId}>` });
@@ -2360,8 +2335,10 @@ async function performClaimUnlocked(client, channel, ticket, staffId, mainMessag
   const updated = { ...fresh, claimed_by: staffId };
 
   if (channel) {
-    void updateChannelTopic(channel, updated, { claimedBy: staffId }, client);
-    void refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage);
+    await scheduleTicketPresentation(client, channel.id, 'Claim', [
+      () => updateChannelTopic(channel, updated, { claimedBy: staffId }, client),
+      () => refreshTicketMessage(channel, true, updated, { claimedBy: staffId }, client, mainMessage),
+    ]);
     const categoryId = client.config.claimOption?.categoryWhenClaimed;
     if (categoryId) {
       await channel.setParent(categoryId, { lockPermissions: false }).catch(error => {
@@ -2410,8 +2387,10 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
   const updated = { ...fresh, claimed_by: null };
 
   if (channel) {
-    void updateChannelTopic(channel, updated, { claimedBy: null }, client);
-    void refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage);
+    await scheduleTicketPresentation(client, channel.id, 'Unclaim', [
+      () => updateChannelTopic(channel, updated, { claimedBy: null }, client),
+      () => refreshTicketMessage(channel, false, updated, { claimedBy: null }, client, mainMessage),
+    ]);
   }
   void sendTicketEventLog(client, channel, updated, 'unclaimed', actorId);
   if (channel) await sendTicketActionNotice(client, channel, 'Ticket liberado', `${actorId ? `<@${actorId}>` : 'El responsable'} ha liberado este ticket. Vuelve a estar disponible para que otro miembro autorizado del equipo lo atienda.`);
@@ -2424,6 +2403,12 @@ async function performUnclaimUnlocked(client, channel, ticket, actorId = null, m
  * in the background. The opening embed remains immutable.
  */
 async function performPriorityChange(client, channel, ticket, priority, actor = null, mainMessage = null) {
+  return withTicketActionLock(channel?.id ?? ticket?.channel_id, 'priority', () =>
+    performPriorityChangeUnlocked(client, channel, ticket, priority, actor, mainMessage)
+  );
+}
+
+async function performPriorityChangeUnlocked(client, channel, ticket, priority, actor = null, mainMessage = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
   if (!VALID_PRIORITIES.has(priority)) throw new Error('La prioridad seleccionada no es válida.');
   const fresh = await db.getTicketByChannel(channel.id);
@@ -2487,7 +2472,7 @@ async function performLockChangeUnlocked(client, channel, ticket, shouldLock, ac
 
   const updated = { ...fresh, locked: shouldLock ? 1 : 0 };
   // Permission and SQLite changes are critical; only the action-menu controls need refreshing.
-  scheduleTicketPresentation(client, channel.id, shouldLock ? 'Lock' : 'Unlock', [
+  await scheduleTicketPresentation(client, channel.id, shouldLock ? 'Lock' : 'Unlock', [
     () => refreshTicketMessage(channel, Boolean(fresh.claimed_by), updated, { locked: updated.locked }, client, mainMessage),
   ]);
   void sendTicketEventLog(client, channel, updated, shouldLock ? 'locked' : 'unlocked', actor?.id);

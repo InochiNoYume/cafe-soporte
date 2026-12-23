@@ -290,12 +290,12 @@ async function findTicketAuxiliaryMessages(channel, client, mainMessageId) {
 // ─── Channel Topic ────────────────────────────────────────────────────────────
 
 async function updateChannelTopic(channel, ticket, overrides = {}, client) {
-  const latestTicket = await db.getTicketByChannel(ticket.channel_id).catch(() => null);
-  const currentTicket = latestTicket ?? ticket;
-  const priority = latestTicket?.priority ?? overrides.priority ?? currentTicket.priority ?? 'medium';
-  const claimedBy = latestTicket
-    ? latestTicket.claimed_by
-    : (overrides.claimedBy !== undefined ? overrides.claimedBy : currentTicket.claimed_by);
+  // Match upstream MSK: the caller supplies the committed ticket state.
+  // A presentation-only topic update must never perform another SQLite read.
+  const priority = overrides.priority ?? ticket.priority ?? 'medium';
+  const claimedBy = overrides.claimedBy !== undefined
+    ? overrides.claimedBy
+    : ticket.claimed_by;
 
   const priorityLabel = client?.t(`priorities.${priority}`)
     ?? `${PRIORITY_SYMBOL[priority]} ${PRIORITY_LABEL[priority]}`;
@@ -304,7 +304,7 @@ async function updateChannelTopic(channel, ticket, overrides = {}, client) {
   if (claimedBy) topic += ` | ◇ ${claimedByLabel(client)} <@${claimedBy}>`;
 
   await channel.setTopic(topic).catch(err =>
-    client?.logger?.warn(`[Topic] Could not set topic: ${err.message}`)
+    client?.logger?.warn?.(`[Topic] Could not set topic: ${err.message}`)
   );
 }
 

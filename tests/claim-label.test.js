@@ -43,7 +43,7 @@ test('claiming refreshes only the action menu, not the opening embed', async () 
   await refreshTicketMessage(
     channel, true, { priority: 'medium', claimed_by: '123' }, {}, makeClient(pl)
   );
-  const options = channel.state.edited.components[0].components[0].options.map(option => option.value);
+  const options = channel.state.edited.components[0].toJSON().components[0].options.map(option => option.value);
   assert.ok(options.includes('unclaim'));
   assert.ok(!options.includes('claim'));
   assert.equal(Object.hasOwn(channel.state.edited, 'embeds'), false);
@@ -55,7 +55,7 @@ test('refresh leaves legacy opening embed fields untouched', async () => {
     channel, true, { priority: 'medium', claimed_by: '123' }, {}, makeClient(pl)
   );
   assert.equal(Object.hasOwn(channel.state.edited, 'embeds'), false);
-  assert.equal(channel.state.edited.components[0].components[0].options.some(option => option.value === 'unclaim'), true);
+  assert.equal(channel.state.edited.components[0].toJSON().components[0].options.some(option => option.value === 'unclaim'), true);
 });
 
 test('unclaiming switches the action menu without editing the embed', async () => {

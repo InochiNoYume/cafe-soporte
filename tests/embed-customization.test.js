@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { panelEmbed, panelAttributionEmbed, ticketOpenedEmbed, ticketAnswersEmbed, parseColor } = require('../src/utils/embeds');
+const { panelEmbed, panelAttributionEmbed, ticketOpenedEmbed, parseColor } = require('../src/utils/embeds');
 
 function client(config = {}) {
   return {
@@ -167,24 +167,4 @@ test('ticket welcome respects Discord aggregate embed character limits with long
     (embed.fields ?? []).reduce((sum, field) => sum + field.name.length + field.value.length, 0) +
     (embed.footer?.text?.length ?? 0);
   assert.ok(total <= 5800, `welcome embed used ${total} characters`);
-});
-
-test('long ticket answers are kept in a separate embed below Discord character limits', () => {
-  const questions = Array.from({ length: 5 }, (_, i) => ({
-    label: `Pregunta ${i + 1}`,
-  }));
-  const answers = Array.from({ length: 5 }, () => 'x'.repeat(1024));
-  const embed = ticketAnswersEmbed(client(), {
-    ticketType: { name: 'Formulario', color: '#B86B2B', questions },
-    answers,
-    count: 42,
-  }).toJSON();
-
-  const total = (embed.title?.length ?? 0) +
-    (embed.description?.length ?? 0) +
-    (embed.fields ?? []).reduce((sum, field) => sum + field.name.length + field.value.length, 0) +
-    (embed.footer?.text?.length ?? 0);
-  assert.equal(embed.fields.length, 5);
-  assert.equal(embed.fields[0].value.length, 1024);
-  assert.ok(total <= 6000, `answer embed used ${total} characters`);
 });

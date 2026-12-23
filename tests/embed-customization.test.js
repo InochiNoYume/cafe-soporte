@@ -56,7 +56,7 @@ test('panel lists the configured request types and explains staff waiting and ad
     assert.ok(embed.fields.some(field => field.value.includes(type.description)), type.description);
   }
   const process = embed.fields.find(field => field.name === 'CÓMO FUNCIONA');
-  assert.match(process.value, /Espera pacientemente/);
+  assert.match(process.value, /Espera la respuesta/);
   assert.match(process.value, /Supervisor o Administrador/);
 });
 

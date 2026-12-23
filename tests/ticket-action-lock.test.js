@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { withTicketActionLock } = require('../src/utils/ticketActions');
+const { withTicketActionLock, withTicketPermissionTransition } = require('../src/utils/ticketActions');
 
 test('actions on the same ticket start immediately without a lock or queue', async () => {
   let release;
@@ -54,4 +54,25 @@ test('the same ticket can be used again after a previous operation settles', asy
     events.push('claim');
   });
   assert.deepEqual(events, ['unclaim', 'claim']);
+});
+
+test('permission transitions reject overlap immediately and release the guard after completion', async () => {
+  let finish;
+  const pending = new Promise(resolve => { finish = resolve; });
+  const first = withTicketPermissionTransition('ticket-permissions', 'claim', async () => {
+    await pending;
+    return 'claimed';
+  });
+
+  await assert.rejects(
+    withTicketPermissionTransition('ticket-permissions', 'unclaim', async () => 'released'),
+    /Ya se está modificando el acceso/
+  );
+
+  finish();
+  assert.equal(await first, 'claimed');
+  assert.equal(
+    await withTicketPermissionTransition('ticket-permissions', 'unclaim', async () => 'released'),
+    'released'
+  );
 });

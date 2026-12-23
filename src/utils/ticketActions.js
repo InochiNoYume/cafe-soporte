@@ -2037,7 +2037,7 @@ async function getStaffMemberOverwriteIds(client, channel, ticket) {
   const type = client.ticketTypeOf(ticket);
   const candidates = [...channel.permissionOverwrites.cache.values()].filter(overwrite =>
     overwrite.type === OverwriteType.Member &&
-    ![ticket.creator_id, client.user.id, client.ownerUserId].includes(overwrite.id) &&
+    ![ticket.creator_id, client.user.id, client.ownerUserId].includes(overwrite.id)
     // Claimed tickets are private to the assignee, supervisors and admins.
     // Explicit ViewChannel overwrites must not let another staff member bypass
     // the role-level deny applied during claim.

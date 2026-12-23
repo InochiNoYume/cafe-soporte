@@ -43,6 +43,32 @@ test('the main ticket message is found beyond the newest 100 messages', async ()
   assert.equal(calls, 2);
 });
 
+test('the main ticket message is recognized with normalized Spanish summary labels', async () => {
+  const localizedMain = {
+    id: 'localized-main',
+    author: { id: 'bot' },
+    embeds: [{ fields: [
+      { name: 'SOLICITANTE', value: '<@creator>' },
+      { name: 'RESPONSABLE', value: 'Sin asignar' },
+      { name: 'TIPO', value: 'Consulta general' },
+    ] }],
+    components: [],
+  };
+  const channel = {
+    messages: {
+      cache: collection([]),
+      fetch: async () => collection([localizedMain]),
+    },
+  };
+
+  const found = await findTicketMainMessage(channel, {
+    user: { id: 'bot' },
+    logger: { warn() {} },
+  });
+
+  assert.equal(found, localizedMain);
+});
+
 test('a history fetch error is handled without crashing ticket actions', async () => {
   const channel = { messages: { fetch: async () => { throw new Error('rate limited'); } } };
   const found = await findTicketMainMessage(channel, {

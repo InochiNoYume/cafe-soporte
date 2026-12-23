@@ -178,6 +178,8 @@ test('priority helper commits the selected value through the shared action', asy
   const updated = await performPriorityChange(makeClient(), channel, ticket, 'urgent', { id: 'actor' });
   assert.equal(savedPriority, 'urgent');
   assert.equal(updated.priority, 'urgent');
+  // Channel naming is intentionally detached from the interaction response.
+  await new Promise(resolve => setImmediate(resolve));
   assert.match(channel.name, /^🔴-/u);
 });
 

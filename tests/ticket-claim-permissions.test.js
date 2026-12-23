@@ -166,3 +166,35 @@ test('closed legacy tickets regain supervisor OWNERBOT and ADMIN access', async 
     assert.equal(calls.some(call => call.id === id && call.permissions.ViewChannel === true), true, `${id} did not regain access`);
   }
 });
+
+
+test('claim explicitly hides other staff members with direct ViewChannel overwrites', async () => {
+  const { channel, client, ticket, calls } = setup();
+  channel.guild.members.fetch = async id => ({
+    id,
+    roles: { cache: new Set(id === 'other-staff' ? ['support-role'] : []) },
+  });
+  channel.guild.members.cache.set('other-staff', {
+    id: 'other-staff',
+    roles: { cache: new Set(['support-role']) },
+  });
+  channel.permissionOverwrites.cache.set('other-staff', {
+    id: 'other-staff',
+    type: OverwriteType.Member,
+    allow: { toArray: () => ['ViewChannel', 'SendMessages'] },
+    deny: { toArray: () => [] },
+  });
+
+  await applyClaimPermissions(client, channel, ticket, 'staff-member');
+
+  assert.equal(
+    calls.some(call => call.id === 'other-staff' && call.permissions.ViewChannel === false),
+    true,
+    'other staff member retained an explicit channel access override',
+  );
+  assert.equal(
+    calls.some(call => call.id === 'staff-member' && call.permissions.ViewChannel === true),
+    true,
+    'selected assignee did not retain access',
+  );
+});

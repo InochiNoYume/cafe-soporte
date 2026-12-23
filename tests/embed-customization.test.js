@@ -12,7 +12,7 @@ function client(config = {}) {
       'embeds.panel.description': 'Default description',
       'embeds.panel.footer': 'Default footer',
       'embeds.ticketOpened.title': 'Solicitud recibida',
-      'embeds.ticketOpened.description': 'Hola {user}. Gracias por abrir un ticket.\\nEspera pacientemente en este canal.\\n\\n**Tipo:** {type}\\n**Prioridad:** {priority}',
+      'embeds.ticketOpened.description': 'Hola {user}. Gracias por abrir un ticket.\nEspera pacientemente en este canal.\n\n**Tipo:** {type}\n**Prioridad:** {priority}',
     })[key] ?? key,
   };
 }

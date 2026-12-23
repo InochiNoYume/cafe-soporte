@@ -137,7 +137,7 @@ test('ticket welcome keeps the greeting simple and includes form answers without
   const answers = Array.from({ length: 5 }, (_, index) => `Respuesta ${index + 1}`);
   const embed = ticketOpenedEmbed(client(), {
     user: { id: '123456789012345678', username: 'Ino' },
-    ticketType: { name: 'Consulta general', color: '#B86B2B', questions, customDescription: 'Espera pacientemente a que el equipo te atienda.' },
+    ticketType: { name: 'Consulta general', color: '#B86B2B', questions, customDescription: 'El equipo de Cafetería Humilde atenderá tu consulta.' },
     priority: 'medium',
     count: 12,
     answers,
@@ -146,6 +146,7 @@ test('ticket welcome keeps the greeting simple and includes form answers without
   assert.equal(embed.title, 'Solicitud recibida · #12');
   assert.match(embed.description, /Hola <@123456789012345678>/);
   assert.match(embed.description, /Espera pacientemente/);
+  assert.equal((embed.description.match(/Espera pacientemente/g) ?? []).length, 1);
   assert.equal(embed.fields.length, 5);
   assert.equal(embed.fields[0].name, 'Pregunta 1');
   assert.equal(embed.fields[4].value, 'Respuesta 5');

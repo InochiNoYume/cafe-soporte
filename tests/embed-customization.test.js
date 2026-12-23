@@ -101,6 +101,7 @@ test('ticket opened embed expands configured variables and uses its custom color
   assert.match(embed.description, /<@123456789012345678>/);
   assert.match(embed.description, /Soporte/);
   assert.equal(embed.footer.text, 'SOLICITUD #7');
+  assert.deepEqual(embed.fields ?? [], [], 'opening embed must not duplicate live ticket state');
   assert.equal(embed.color, 0x6E473B);
 });
 

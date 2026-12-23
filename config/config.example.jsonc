@@ -422,7 +422,7 @@
     {
       "codeName": "hablar_administracion",
       "name": "Hablar con Administración",
-      "description": "Solicitudes relacionadas con gestiones, permisos o procedimientos.",
+      "description": "Gestiones, permisos o procedimientos. Atiende un Supervisor o Administrador, quien evaluará si requiere atención inmediata.",
       "color": "#5C3824",
       "customDescription": "**Atención administrativa:** este ticket será revisado por un Supervisor o Administrador de la comunidad. Espera pacientemente a que uno de ellos te atienda. El personal administrativo evaluará si tu caso requiere atención inmediata.",
       "questions": [
@@ -478,7 +478,7 @@
     {
       "codeName": "reclamar_recompensas",
       "name": "Reclamar Recompensas",
-      "description": "Reclama premios obtenidos en eventos o sorteos.",
+      "description": "Reclama premios de eventos o sorteos. Debes incluir el ID o enlace del mensaje donde se anuncia que ganaste.",
       "color": "#E89B42",
       "customDescription": "El equipo verificará el premio antes de entregarlo. Espera pacientemente hasta que un miembro del staff revise tu reclamación.",
       "questions": [

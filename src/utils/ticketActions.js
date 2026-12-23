@@ -22,7 +22,6 @@ const { generateTranscript, fetchAllMessages } = require('./transcript');
 const { uploadTranscript, isMskConfigured } = require('./mskApi');
 const {
   ticketOpenedEmbed,
-  ticketAnswersEmbed,
   ticketClosedEmbed,
   ticketClosedDMEmbed,
   ticketReopenedEmbed,
@@ -761,8 +760,7 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
   void updateChannelTopic(channel, ticket, {}, client);
 
   const embed = ticketOpenedEmbed(client, { user, ticketType, priority, count: ticket.id, answers });
-  const answersEmbed = ticketAnswersEmbed(client, { ticketType, answers, count: ticket.id });
-  const ticketEmbeds = [embed, ...(answersEmbed ? [answersEmbed] : [])];
+  const ticketEmbeds = [embed];
   // The open-state artwork belongs to the same message as the ticket controls:
   // Discord renders all embeds (including the banner image) before components.
   const openBanner = buildTicketBanner(client, 'open');

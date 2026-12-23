@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EmbedBuilder, OverwriteType } = require('discord.js');
 const db = require('../src/database');
-const { performClaim, performUnclaim, refreshTicketMessage, withTicketActionLock } = require('../src/utils/ticketActions');
+const { performClaim, performUnclaim, refreshTicketMessage, updateChannelTopic, withTicketActionLock } = require('../src/utils/ticketActions');
 
 function deferred() {
   let resolve;
@@ -174,4 +174,29 @@ test('presentation refresh uses the caller committed state without another datab
   const values = f.mainMessage.lastPayload.components[0].toJSON().components[0].options.map(option => option.value);
   assert.ok(values.includes('unlock'));
   assert.ok(!values.includes('lock'));
+});
+
+
+test('channel topic presentation uses committed ticket data without another SQLite read', async t => {
+  const f = setup();
+  t.after(f.restore);
+  db.getTicketByChannel = async () => { throw new Error('topic presentation must not query SQLite'); };
+  let savedTopic = null;
+  f.channel.setTopic = async topic => { savedTopic = topic; };
+
+  await updateChannelTopic(
+    f.channel,
+    { ...f.state, claimed_by: 'staff', priority: 'urgent' },
+    {},
+    { t: key => key === 'priorities.urgent' ? 'Urgente' : key, logger: { warn() {} } },
+  );
+
+  assert.equal(savedTopic, 'Urgente | ◇ Claimed by <@staff>');
+  await updateChannelTopic(
+    f.channel,
+    { ...f.state, claimed_by: 'staff', priority: 'urgent' },
+    { claimedBy: null, priority: 'low' },
+    { t: key => key === 'priorities.low' ? 'Baja' : key, logger: { warn() {} } },
+  );
+  assert.equal(savedTopic, 'Baja');
 });

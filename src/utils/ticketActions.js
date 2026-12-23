@@ -216,7 +216,11 @@ async function findTicketMainMessage(channel, client) {
   const isMainMessage = message => {
     if (message.author.id !== client.user.id || message.embeds.length === 0) return false;
     const fields = message.embeds[0].fields ?? [];
-    const hasSummaryFields = fields.some(field => ['Usuario', 'Encargado'].includes(field.name));
+    const fieldNames = new Set(fields.map(field => normalizeFieldName(field)));
+    const hasRequesterField = fieldNames.has('usuario') || fieldNames.has('solicitante');
+    const hasAssigneeAndType = (fieldNames.has('responsable') || fieldNames.has('encargado')) &&
+      (fieldNames.has('tipo') || fieldNames.has('type'));
+    const hasSummaryFields = hasRequesterField || hasAssigneeAndType;
     const hasTicketControls = message.components.some(row =>
       row.components.some(component =>
         ['tb_ticketActions', 'tb_close', 'tb_claim', 'tb_unclaim'].includes(component.customId)

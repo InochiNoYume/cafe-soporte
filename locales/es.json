@@ -28,7 +28,7 @@
     },
     "ticketOpened": {
       "title": "Ticket abierto",
-      "description": "¡Hola {user}! Gracias por abrir un ticket.\nUn miembro del equipo te atenderá en breve.\n\n**Tipo:** {type}\n**Prioridad:** {priority}"
+      "description": "¡Hola {user}! Gracias por abrir un ticket.\nEspera pacientemente hasta que un miembro del staff te atienda.\n\n**Tipo:** {type}\n**Prioridad:** {priority}"
     },
     "ticketClosed": {
       "title": "Ticket cerrado",

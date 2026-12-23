@@ -882,8 +882,6 @@ function scheduleTicketPresentation(client, channelId, label, operations) {
   return current;
 }
 
-const ticketStateTransitionChannels = new Set();
-
 /**
  * Permission and lifecycle mutations share the same per-ticket action queue.
  * This preserves immediate state validation while preventing overlapping writes.
@@ -982,25 +980,13 @@ async function performClose(client, channel, ticket, closer, reason, knownOpenin
 
 async function performCloseUnlocked(client, channel, ticket, closer, reason, knownOpeningMessage = null) {
   const channelId = ticket?.channel_id ?? channel?.id ?? null;
-
-  if (channelId) {
-    if (ticketStateTransitionChannels.has(channelId)) {
-      throw new Error('Ya hay un cambio de estado en curso para este ticket. Espera a que termine.');
-    }
-    ticketStateTransitionChannels.add(channelId);
-  }
-
-  try {
-    // Re-read the complete row immediately before closing. This protects
-    // against state changes made just before this action started.
-    const fresh = ticket?.id != null
-      ? await db.getTicketById(ticket.id)
-      : await db.getTicketByChannel(channelId);
-    if (!fresh || fresh.status !== 'open') return null;
-    return await performCloseInner(client, channel, fresh, closer, reason, knownOpeningMessage);
-  } finally {
-    if (channelId) ticketStateTransitionChannels.delete(channelId);
-  }
+  // performClose owns the per-ticket queue; re-read authoritative state after
+  // any earlier action has settled before starting the close lifecycle.
+  const fresh = ticket?.id != null
+    ? await db.getTicketById(ticket.id)
+    : await db.getTicketByChannel(channelId);
+  if (!fresh || fresh.status !== 'open') return null;
+  return performCloseInner(client, channel, fresh, closer, reason, knownOpeningMessage);
 }
 
 async function shouldSendRatingRequest(ticketId, client) {
@@ -1911,50 +1897,50 @@ async function editParticipantAccess(client, channel, ticket, perms, { strict = 
 async function addTicketParticipant(client, channel, ticket, userId, actor = null) {
   if (!channel || !userId) throw new Error('No se pudo identificar el canal o participante.');
   return withTicketPermissionTransition(channel.id, 'participant:add', async () => {
-  const fresh = await db.getTicketByChannel(channel.id);
-  if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-  if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
-  if (userId === fresh.creator_id) throw new Error('El creador ya tiene acceso al ticket.');
+    const fresh = await db.getTicketByChannel(channel.id);
+    if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+    if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
+    if (userId === fresh.creator_id) throw new Error('El creador ya tiene acceso al ticket.');
 
-  await channel.permissionOverwrites.edit(userId, {
-    ViewChannel: true,
-    SendMessages: !fresh.locked,
-    ReadMessageHistory: true,
-  });
+    await channel.permissionOverwrites.edit(userId, {
+      ViewChannel: true,
+      SendMessages: !fresh.locked,
+      ReadMessageHistory: true,
+    });
 
-  // The opening form remains immutable; a public activity embed records the access change.
-  void sendTicketEventLog(client, channel, fresh, 'participant_added', actor?.id, { Participante: `<@${userId}>` });
-  await sendTicketActionNotice(client, channel, 'Participante añadido', `${actor ? `<@${actor.id}>` : 'El equipo'} añadió a <@${userId}> a este ticket.`);
-  return fresh;
+    // The opening form remains immutable; a public activity embed records the access change.
+    void sendTicketEventLog(client, channel, fresh, 'participant_added', actor?.id, { Participante: `<@${userId}>` });
+    await sendTicketActionNotice(client, channel, 'Participante añadido', `${actor ? `<@${actor.id}>` : 'El equipo'} añadió a <@${userId}> a este ticket.`);
+    return fresh;
   });
 }
 
 async function removeTicketParticipant(client, channel, ticket, userId, actor = null) {
   if (!channel || !userId) throw new Error('No se pudo identificar el canal o participante.');
   return withTicketPermissionTransition(channel.id, 'participant:remove', async () => {
-  const fresh = await db.getTicketByChannel(channel.id);
-  if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
-  if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
-  if (userId === fresh.creator_id) throw new Error(client.t('messages.cannotRemoveCreator'));
-  if (userId === fresh.claimed_by) throw new Error('Transfiere o libera el ticket antes de retirar al encargado.');
+    const fresh = await db.getTicketByChannel(channel.id);
+    if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
+    if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) throw new Error(client.t('messages.onlyStaff'));
+    if (userId === fresh.creator_id) throw new Error(client.t('messages.cannotRemoveCreator'));
+    if (userId === fresh.claimed_by) throw new Error('Transfiere o libera el ticket antes de retirar al encargado.');
 
-  const overwrite = channel.permissionOverwrites.cache.get(userId);
-  if (!overwrite || overwrite.type !== OverwriteType.Member) {
-    throw new Error('Esa persona no tiene acceso añadido directamente a este ticket.');
-  }
-  const member = channel.guild.members.cache?.get(userId)
-    ?? await channel.guild.members.fetch(userId).catch(() => null);
-  if (userId === client.ownerUserId || client.adminUserIds?.has(userId) ||
-      (member && (client.isSupervisor?.(member) || client.isAdminUser?.(member)))) {
-    throw new Error('No puedes retirar el acceso de un administrador o supervisor.');
-  }
+    const overwrite = channel.permissionOverwrites.cache.get(userId);
+    if (!overwrite || overwrite.type !== OverwriteType.Member) {
+      throw new Error('Esa persona no tiene acceso añadido directamente a este ticket.');
+    }
+    const member = channel.guild.members.cache?.get(userId)
+      ?? await channel.guild.members.fetch(userId).catch(() => null);
+    if (userId === client.ownerUserId || client.adminUserIds?.has(userId) ||
+        (member && (client.isSupervisor?.(member) || client.isAdminUser?.(member)))) {
+      throw new Error('No puedes retirar el acceso de un administrador o supervisor.');
+    }
 
-  await channel.permissionOverwrites.delete(userId);
+    await channel.permissionOverwrites.delete(userId);
 
-  // Removing access changes channel permissions; a public notice confirms the result.
-  void sendTicketEventLog(client, channel, fresh, 'participant_removed', actor?.id, { Participante: `<@${userId}>` });
-  await sendTicketActionNotice(client, channel, 'Participante retirado', `${actor ? `<@${actor.id}>` : 'El equipo'} retiró el acceso de <@${userId}> a este ticket.`);
-  return fresh;
+    // Removing access changes channel permissions; a public notice confirms the result.
+    void sendTicketEventLog(client, channel, fresh, 'participant_removed', actor?.id, { Participante: `<@${userId}>` });
+    await sendTicketActionNotice(client, channel, 'Participante retirado', `${actor ? `<@${actor.id}>` : 'El equipo'} retiró el acceso de <@${userId}> a este ticket.`);
+    return fresh;
   });
 }
 
@@ -2446,9 +2432,8 @@ async function performLockChange(client, channel, ticket, shouldLock, actor = nu
 async function performLockChangeUnlocked(client, channel, ticket, shouldLock, actor = null, mainMessage = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
 
-  // Lock and unlock share the same short-lived permission-transition guard
-  // as claim, release, transfer and participant changes. It rejects overlapping
-  // permission mutations immediately instead of queueing interactions.
+  // Lock and unlock share the same per-ticket queue as claim, release,
+  // transfer, participant edits and lifecycle transitions.
   const fresh = await db.getTicketByChannel(channel.id);
   if (!fresh || fresh.status !== 'open') throw new Error(client.t('messages.ticketAlreadyClosed'));
   if (actor && !(await client.isStaffIn(actor, channel.id, fresh))) {

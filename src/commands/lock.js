@@ -1,6 +1,5 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { parseColor } = require('../utils/embeds');
-const { getTicketByChannel } = require('../database');
 const { performLockChange } = require('../utils/ticketActions');
 
 module.exports = {
@@ -26,16 +25,11 @@ module.exports = {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const shouldLock = interaction.options.getSubcommand() === 'lock';
     try {
-      const ticket = await getTicketByChannel(interaction.channelId);
-      if (!ticket) return interaction.editReply(client.t('messages.notATicket'));
-      if (!(await client.isStaffIn(interaction.member, interaction.channelId, ticket))) {
-        return interaction.editReply(client.t('messages.noPermission'));
-      }
       const channel = interaction.channel
         ?? await client.channels.fetch(interaction.channelId).catch(() => null);
       if (!channel) return interaction.editReply(client.t('messages.channelNotFound'));
 
-      await performLockChange(client, channel, ticket, shouldLock, interaction.member);
+      await performLockChange(client, channel, { channel_id: interaction.channelId }, shouldLock, interaction.member);
       if (shouldLock) {
         const reason = interaction.options.getString('reason') ?? null;
         return interaction.editReply({

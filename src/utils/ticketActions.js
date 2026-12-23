@@ -44,6 +44,16 @@ function withPriorityChannelName(name, priority) {
   return `${priorityEmoji(priority)}-${base || 'ticket'}`.slice(0, 100);
 }
 
+function buildClosedChannelName(name, priority) {
+  const base = String(name ?? 'ticket').replace(/^(?:closed-)+/iu, '');
+  return `closed-${withPriorityChannelName(base, priority)}`.slice(0, 100);
+}
+
+function buildReopenedChannelName(name, priority) {
+  const base = String(name ?? 'ticket').replace(/^(?:closed-)+/iu, '');
+  return withPriorityChannelName(base, priority);
+}
+
 
 function replaceTicketTypeInChannelName(name, oldType, newType, ticketTypes, priority) {
   const oldSlug = sanitizeName(oldType?.codeName || oldType?.name || '');
@@ -1104,9 +1114,16 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
     });
   }
 
-  // Logging, DMs, ratings and channel renaming are secondary Discord work.
-  // Detach them after the DB transition and persistent summary are committed so
-  // none of these optional requests can keep the slash/button interaction waiting.
+  // Rename is part of the lifecycle transition, not detached work. Await it before
+  // performClose resolves so an immediate reopen cannot be overwritten by a late
+  // "closed-" rename from this close operation.
+  const baseName = String(channel.name ?? 'ticket').replace(/^(?:closed-)+/iu, '');
+  const closedName = buildClosedChannelName(baseName, updatedTicket.priority);
+  await channel.setName(closedName).catch(err =>
+    client.logger.warn(`[performClose] setName failed: ${err.message}`)
+  );
+
+  // Logs, DMs and ratings are optional secondary work and remain detached.
   void (async () => {
       const duration = updatedTicket.closed_at - updatedTicket.created_at;
     
@@ -1174,15 +1191,6 @@ async function performCloseInner(client, channel, ticket, closer, reason, knownO
         }
       }
 
-      // 9. Keep the channel in the shared ticket category; only its name changes.
-      // Strip legacy priority markers + separator, then prepend "closed-"
-      // e.g. legacy priority-prefixed channel names become "closed-ticket-max"
-      //      "ticket-max"    → "closed-ticket-max"
-      const baseName = channel.name.replace(/^(?:🟢|🟡|🟠|🔴|🟤)-?/u, '');
-      const closedName = `closed-${withPriorityChannelName(baseName, updatedTicket.priority)}`.substring(0, 100);
-      await channel.setName(closedName).catch(err =>
-        client.logger.warn(`[performClose] setName failed: ${err.message}`)
-      );
   })().catch(error => client.logger.warn(`[performClose] Secondary close tasks failed: ${error.message}`));
 
   return updatedTicket;
@@ -1316,8 +1324,9 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
       // 5. Restore channel topic (priority/claim)
       await updateChannelTopic(channel, updated, {}, client);
     
-      // 6. Rename — strip the "closed-" prefix added on close — fire-and-forget (rate-limited)
-      const restoredName = withPriorityChannelName(channel.name.replace(/^closed-/, '') || 'ticket', updated.priority);
+      // 6. Restore the open name. Remove repeated legacy prefixes defensively;
+      // withPriorityChannelName normalizes any existing priority marker.
+      const restoredName = buildReopenedChannelName(channel.name, updated.priority);
       await channel.setName(restoredName).catch(err =>
         client.logger.warn(`[performReopen] setName failed: ${err.message}`)
       );
@@ -2513,6 +2522,8 @@ module.exports = {
   buildTicketMessageComponents,
   sendTicketActionNotice,
   withPriorityChannelName,
+  buildClosedChannelName,
+  buildReopenedChannelName,
   replaceTicketTypeInChannelName,
   priorityEmoji,
   buildTicketBanner,

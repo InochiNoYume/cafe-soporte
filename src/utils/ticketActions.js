@@ -857,23 +857,30 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
  * Each refresh reads the current database row before rendering, so an older
  * scheduled update cannot intentionally render a stale assignee.
  */
+const ticketPresentationQueues = new Map();
+
 function scheduleTicketPresentation(client, channelId, label, operations) {
-  // Start each presentation operation synchronously, then detach its promise.
-  // Deferring invocation to a microtask let the action return before the
-  // originating summary edit had even started; rapid release → claim could
-  // therefore leave the visible embed temporarily showing the old assignee.
-  const tasks = operations.map(operation => {
-    try {
-      return Promise.resolve(operation());
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  });
-  void Promise.allSettled(tasks).then(results => {
+  // Serialize only cosmetic Discord updates per channel. Permission mutations
+  // and SQLite writes remain in the foreground and are never queued here.
+  // This prevents priority/type renames and rapid summary edits from racing.
+  const previous = ticketPresentationQueues.get(channelId) ?? Promise.resolve();
+  const current = previous.catch(() => null).then(async () => {
+    const results = await Promise.allSettled(operations.map(operation => {
+      try {
+        return Promise.resolve(operation());
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    }));
     for (const result of results) if (result.status === 'rejected') {
       client?.logger?.warn?.(`[${label}] No se pudo actualizar la presentación: ${result.reason?.message ?? result.reason}`);
     }
   });
+  ticketPresentationQueues.set(channelId, current);
+  void current.finally(() => {
+    if (ticketPresentationQueues.get(channelId) === current) ticketPresentationQueues.delete(channelId);
+  });
+  return current;
 }
 
 /**
@@ -1337,7 +1344,9 @@ async function performReopenUnlocked(client, channel, ticket, reopener) {
 // ─── Move ─────────────────────────────────────────────────────────────────────
 
 async function performMove(client, channel, ticket, newType, movedBy) {
-  return performMoveUnlocked(client, channel, ticket, newType, movedBy);
+  return withTicketPermissionTransition(channel?.id ?? ticket?.channel_id, 'move', () =>
+    performMoveUnlocked(client, channel, ticket, newType, movedBy)
+  );
 }
 
 async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
@@ -1486,28 +1495,28 @@ async function performMoveUnlocked(client, channel, ticket, newType, movedBy) {
 
   const updated = { ...fresh, type: newType.codeName };
   void sendTicketEventLog(client, channel, updated, 'moved', movedBy?.id, { 'Tipo anterior': fresh.type, 'Tipo nuevo': newType.name || newType.codeName });
-  // Finish the channel rename, notice and summary refresh before reporting success.
+  // Type/permission state is already committed. Rename, notice and summary
+  // are presentation tasks; run them in the per-channel background queue.
+  scheduleTicketPresentation(client, channel.id, 'Move', [
+    async () => {
       const renamedForType = replaceTicketTypeInChannelName(
-        channel.name, oldType, newType, cfg.ticketTypes, fresh.priority
+        channel.name, oldType, newType, cfg.ticketTypes, updated.priority
       );
-      if (renamedForType !== channel.name) {
-        await channel.setName(renamedForType).catch(error =>
-          client.logger.warn(`[Move] Could not rename ticket channel for its new type: ${error.message}`)
-        );
-      }
-      await channel.send({
-        embeds: [{
-          description: client.t('embeds.moved.description', {
-            user: `<@${movedBy.id}>`,
-            from: oldType?.name ?? fresh.type,
-            to: newType.name,
-          }),
-          color: parseColor(client.config.mainColor ?? '#B86B2B'),
-        }],
-      }).catch(error => client.logger.warn(`[performMove] Could not post move notice: ${error.message}`));
-    
-      await refreshTicketMessage(channel, !!updated.claimed_by, updated, { type: updated.type }, client);
-      client.logger.info(`[Move] Ticket #${fresh.id} ${fresh.type} → ${newType.codeName} by ${movedBy.tag}`);
+      if (renamedForType !== channel.name) await channel.setName(renamedForType);
+    },
+    () => channel.send({
+      embeds: [{
+        description: client.t('embeds.moved.description', {
+          user: `<@${movedBy.id}>`,
+          from: oldType?.name ?? fresh.type,
+          to: newType.name,
+        }),
+        color: parseColor(client.config.mainColor ?? '#B86B2B'),
+      }],
+    }),
+    () => refreshTicketMessage(channel, !!updated.claimed_by, updated, { type: updated.type }, client),
+  ]);
+  client.logger.info(`[Move] Ticket #${fresh.id} ${fresh.type} → ${newType.codeName} by ${movedBy.tag}`);
 
   return updated;
 }
@@ -2327,6 +2336,12 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
  * the database transition completes before cosmetic updates are scheduled.
  */
 async function performClaim(client, channel, ticket, staffId, mainMessage = null) {
+  return withTicketPermissionTransition(channel?.id ?? ticket?.channel_id, 'claim', () =>
+    performClaimUnlocked(client, channel, ticket, staffId, mainMessage)
+  );
+}
+
+async function performClaimUnlocked(client, channel, ticket, staffId, mainMessage = null) {
   const fresh = await db.getTicketByChannel(ticket.channel_id);
   if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
   if (fresh.claimed_by) throw new Error('El ticket ya fue reclamado por otro miembro.');
@@ -2368,6 +2383,12 @@ async function performClaim(client, channel, ticket, staffId, mainMessage = null
 
 /** Release a claimed ticket using the same awaited presentation flow as MSK. */
 async function performUnclaim(client, channel, ticket, actorId = null, mainMessage = null) {
+  return withTicketPermissionTransition(channel?.id ?? ticket?.channel_id, 'unclaim', () =>
+    performUnclaimUnlocked(client, channel, ticket, actorId, mainMessage)
+  );
+}
+
+async function performUnclaimUnlocked(client, channel, ticket, actorId = null, mainMessage = null) {
   const fresh = await db.getTicketByChannel(ticket.channel_id);
   if (!fresh || fresh.status !== 'open') throw new Error('El ticket ya no está abierto.');
   if (!fresh.claimed_by) throw new Error('El ticket no está reclamado.');
@@ -2436,6 +2457,12 @@ async function performPriorityChange(client, channel, ticket, priority, actor = 
  * Permission changes are strict and rolled back if SQLite cannot commit.
  */
 async function performLockChange(client, channel, ticket, shouldLock, actor = null, mainMessage = null) {
+  return withTicketPermissionTransition(channel?.id, shouldLock ? 'lock' : 'unlock', () =>
+    performLockChangeUnlocked(client, channel, ticket, shouldLock, actor, mainMessage)
+  );
+}
+
+async function performLockChangeUnlocked(client, channel, ticket, shouldLock, actor = null, mainMessage = null) {
   if (!channel) throw new Error('No se pudo obtener el canal del ticket.');
 
   // Follow the direct MSK-style action flow: do not place lock/unlock behind

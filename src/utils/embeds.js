@@ -148,7 +148,7 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
     .setTitle('Café Soporte · Ticket de soporte')
     .setDescription(finalDescription.slice(0, 4096))
     .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
-    .setFooter({ text: `SOLICITUD #${count}  ·  ${String(ticketType.name || ticketType.codeName || 'Solicitud').slice(0, 150)}` });
+    .setFooter({ text: `SOLICITUD #${count}` });
 
   if (typeof user.displayAvatarURL === 'function') {
     embed.setThumbnail(user.displayAvatarURL({ extension: 'png', size: 128 }));

@@ -345,7 +345,6 @@ module.exports = {
   panelEmbed,
   panelAttributionEmbed,
   ticketOpenedEmbed,
-  ticketAnswersEmbed,
   ticketClosedEmbed,
   ticketClosedDMEmbed,
   ticketReopenedEmbed,

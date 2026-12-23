@@ -243,6 +243,7 @@ test('claim/release presentation reuses the originating interaction message with
   assert.equal(fetchCalls, 0);
   assert.equal(editCalls, 1);
   assert.equal(mainMessage.lastPayload.components.length, 1);
+  assert.equal(Object.hasOwn(mainMessage.lastPayload, 'embeds'), false, 'refresh must not rewrite the immutable opening embed');
 });
 
 

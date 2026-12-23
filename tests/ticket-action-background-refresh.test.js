@@ -156,16 +156,17 @@ test('follow-up actions start immediately while another action is pending', asyn
   assert.deepEqual(order, ['unclaim-start', 'claim-start', 'unclaim-end']);
 });
 
-test('presentation refresh ignores stale lock overrides when the database has newer state', async t => {
+test('presentation refresh uses the caller committed state without another database read', async t => {
   const f = setup();
   t.after(f.restore);
   f.state.locked = 1;
+  db.getTicketByChannel = async () => { throw new Error('presentation must not query SQLite'); };
 
   await refreshTicketMessage(
     f.channel,
     false,
-    { ...f.state, locked: 0 },
-    { locked: 0 },
+    { ...f.state, locked: 1 },
+    { locked: 1 },
     f.client,
     f.mainMessage,
   );

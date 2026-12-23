@@ -2290,9 +2290,10 @@ async function performTransferUnlocked(client, channel, ticket, newStaffId, acto
  * SQLite is updated last; any failure restores the previous channel overwrites.
  */
 /**
- * Claim a ticket using the lightweight state-first flow from upstream MSK.
- * Discord permission rewrites are deliberately not part of the critical path:
- * the database transition completes before cosmetic updates are scheduled.
+ * Shared claim operation for the action menu and slash command.
+ * It re-reads authoritative state, validates the actor, applies Café Soporte's
+ * private-ticket access policy, and commits SQLite with permission rollback.
+ * Only topic, category and message presentation updates run after the commit.
  */
 async function performClaim(client, channel, ticket, staffId, mainMessage = null) {
   return withTicketPermissionTransition(channel?.id ?? ticket?.channel_id, 'claim', () =>
@@ -2345,7 +2346,7 @@ async function performClaimUnlocked(client, channel, ticket, staffId, mainMessag
   return updated;
 }
 
-/** Release a claimed ticket using the same awaited presentation flow as MSK. */
+/** Shared release operation for the action menu and slash command. */
 async function performUnclaim(client, channel, ticket, actorId = null, mainMessage = null) {
   return withTicketPermissionTransition(channel?.id ?? ticket?.channel_id, 'unclaim', () =>
     performUnclaimUnlocked(client, channel, ticket, actorId, mainMessage)

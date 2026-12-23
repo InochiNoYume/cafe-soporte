@@ -757,7 +757,8 @@ async function createTicketChannel(client, guild, user, ticketType, answers) {
     return null;
   }
 
-  await updateChannelTopic(channel, ticket, {}, client);
+  // Match MSK: topic metadata is best-effort presentation and must not delay ticket creation.
+  void updateChannelTopic(channel, ticket, {}, client);
 
   const embed = ticketOpenedEmbed(client, { user, ticketType, priority, count: ticket.id, answers });
   const answersEmbed = ticketAnswersEmbed(client, { ticketType, answers, count: ticket.id });

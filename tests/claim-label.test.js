@@ -51,7 +51,6 @@ test('claiming refreshes only the action menu, not the opening embed', async () 
 
 test('refresh leaves legacy opening embed fields untouched', async () => {
   const channel = makeChannel([{ name: '🙋 Claimed by', value: '<@1>', inline: true }]);
-  const originalFields = channel.state.edited;
   await refreshTicketMessage(
     channel, true, { priority: 'medium', claimed_by: '123' }, {}, makeClient(pl)
   );

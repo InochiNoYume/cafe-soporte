@@ -52,10 +52,10 @@ test('panel lists the configured request types and explains staff waiting and ad
   ];
   const embed = panelEmbed(client({ ticketTypes })).toJSON();
   for (const type of ticketTypes) {
-    assert.ok(embed.fields.some(field => field.name.includes(type.name)), type.name);
+    assert.ok(embed.fields.some(field => field.name.includes(type.name) && field.inline === true), type.name);
     assert.ok(embed.fields.some(field => field.value.includes(type.description)), type.description);
   }
-  const process = embed.fields.find(field => field.name === 'PROCESO DE ATENCIÓN');
+  const process = embed.fields.find(field => field.name === 'CÓMO FUNCIONA');
   assert.match(process.value, /Espera pacientemente/);
   assert.match(process.value, /Supervisor o Administrador/);
 });
@@ -148,7 +148,8 @@ test('ticket welcome keeps the greeting simple and includes form answers without
   assert.match(embed.description, /Espera pacientemente/);
   assert.equal((embed.description.match(/Espera pacientemente/g) ?? []).length, 1);
   assert.equal(embed.fields.length, 5);
-  assert.equal(embed.fields[0].name, 'Pregunta 1');
+  assert.equal(embed.fields[0].name, '01  /  Pregunta 1');
+  assert.equal(embed.fields[4].name, '05  /  Pregunta 5');
   assert.equal(embed.fields[4].value, 'Respuesta 5');
   assert.ok(!embed.description.includes('Prioridad'));
 });

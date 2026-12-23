@@ -5,6 +5,7 @@ const {
   buildTicketMessageComponents,
   withPriorityChannelName,
   replaceTicketTypeInChannelName,
+  sendTicketActionNotice,
 } = require('../src/utils/ticketActions');
 const { notifyTicketCreator } = require('../src/components/buttons/claimTicket');
 
@@ -68,4 +69,23 @@ test('disabled notification feature suppresses claim DMs even if old row has opt
   const result = await notifyTicketCreator(client, {}, { id: 7, creator_id: 'user', notify_on_reply: 1 }, 'staff');
   assert.equal(result, null);
   assert.equal(fetched, false);
+});
+
+test('ticket action notice posts one public embed without unintended mentions', async () => {
+  let payload;
+  const channel = { id: 'ticket-1', send: async value => { payload = value; return value; } };
+  const client = { config: { mainColor: '#B86B2B' }, logger: { warn() {} } };
+  await sendTicketActionNotice(client, channel, 'Ticket reclamado', '<@staff> se hizo cargo del ticket.');
+  assert.equal(payload.embeds.length, 1);
+  assert.equal(payload.embeds[0].data.title, 'Ticket reclamado');
+  assert.deepEqual(payload.allowedMentions, { parse: [], users: [], roles: [] });
+});
+
+test('ticket action notice failure is logged and does not reject the completed action', async () => {
+  let warned = false;
+  const channel = { id: 'ticket-2', send: async () => { throw new Error('Missing Permissions'); } };
+  const client = { config: { mainColor: '#B86B2B' }, logger: { warn: () => { warned = true; } } };
+  const result = await sendTicketActionNotice(client, channel, 'Ticket liberado', 'Disponible de nuevo.');
+  assert.equal(result, null);
+  assert.equal(warned, true);
 });

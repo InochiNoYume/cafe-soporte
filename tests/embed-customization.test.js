@@ -119,7 +119,7 @@ test('ticket opened embed expands configured variables and uses its custom color
     answers: [],
   }).toJSON();
 
-  assert.equal(embed.title, 'Café Soporte · Ticket de soporte');
+  assert.equal(embed.title, 'Solicitud #7');
   assert.match(embed.description, /<@123456789012345678>/);
   assert.match(embed.description, /Soporte/);
   assert.equal(embed.footer.text, 'SOLICITUD #7');
@@ -130,6 +130,43 @@ test('ticket opened embed expands configured variables and uses its custom color
 test('embed colors outside the approved Café Soporte palette fall back safely', () => {
   assert.equal(parseColor('#654321'), 0xB86B2B);
   assert.equal(parseColor('#F2B857'), 0xF2B857);
+});
+
+test('ticket welcome keeps the greeting simple and includes form answers without a second embed', () => {
+  const questions = Array.from({ length: 5 }, (_, index) => ({ label: `Pregunta ${index + 1}` }));
+  const answers = Array.from({ length: 5 }, (_, index) => `Respuesta ${index + 1}`);
+  const embed = ticketOpenedEmbed(client(), {
+    user: { id: '123456789012345678', username: 'Ino' },
+    ticketType: { name: 'Consulta general', color: '#B86B2B', questions, customDescription: 'Espera pacientemente a que el equipo te atienda.' },
+    priority: 'medium',
+    count: 12,
+    answers,
+  }).toJSON();
+
+  assert.equal(embed.title, 'Solicitud recibida · #12');
+  assert.match(embed.description, /Hola <@123456789012345678>/);
+  assert.match(embed.description, /Espera pacientemente/);
+  assert.equal(embed.fields.length, 5);
+  assert.equal(embed.fields[0].name, 'Pregunta 1');
+  assert.equal(embed.fields[4].value, 'Respuesta 5');
+  assert.ok(!embed.description.includes('Prioridad'));
+});
+
+test('ticket welcome respects Discord aggregate embed character limits with long answers', () => {
+  const questions = Array.from({ length: 5 }, (_, index) => ({ label: `Pregunta ${index + 1}` }));
+  const answers = Array.from({ length: 5 }, () => 'x'.repeat(1024));
+  const embed = ticketOpenedEmbed(client(), {
+    user: { id: '123456789012345678', username: 'Ino' },
+    ticketType: { name: 'Formulario', color: '#B86B2B', questions },
+    priority: 'medium',
+    count: 42,
+    answers,
+  }).toJSON();
+  const total = (embed.title?.length ?? 0) +
+    (embed.description?.length ?? 0) +
+    (embed.fields ?? []).reduce((sum, field) => sum + field.name.length + field.value.length, 0) +
+    (embed.footer?.text?.length ?? 0);
+  assert.ok(total <= 5800, `welcome embed used ${total} characters`);
 });
 
 test('long ticket answers are kept in a separate embed below Discord character limits', () => {

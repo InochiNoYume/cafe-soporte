@@ -38,32 +38,34 @@ test('channel topic uses the translated claim label', async () => {
   assert.doesNotMatch(channel.state.topic, /Claimed by/);
 });
 
-test('claiming updates the persistent assignee field', async () => {
+test('claiming refreshes only the action menu, not the opening embed', async () => {
   const channel = makeChannel([]);
-  await refreshTicketMessage(channel, true, { priority: 'medium' }, { claimedBy: '123' }, makeClient(pl));
-  const fields = channel.state.edited.embeds[0].fields;
-  assert.deepEqual(fields, [
-    { name: 'RESPONSABLE', value: '<@123>', inline: true },
-    { name: 'PRIORIDAD', value: '🟡 ◇ Średni', inline: true },
-  ]);
+  await refreshTicketMessage(
+    channel, true, { priority: 'medium', claimed_by: '123' }, {}, makeClient(pl)
+  );
+  const options = channel.state.edited.components[0].components[0].options.map(option => option.value);
+  assert.ok(options.includes('unclaim'));
+  assert.ok(!options.includes('claim'));
+  assert.equal(Object.hasOwn(channel.state.edited, 'embeds'), false);
 });
 
-test('refresh replaces a legacy English claim field with the assignee field', async () => {
+test('refresh leaves legacy opening embed fields untouched', async () => {
   const channel = makeChannel([{ name: '🙋 Claimed by', value: '<@1>', inline: true }]);
-  await refreshTicketMessage(channel, true, { priority: 'medium' }, { claimedBy: '123' }, makeClient(pl));
-  const fields = channel.state.edited.embeds[0].fields;
-  assert.deepEqual(fields, [
-    { name: 'RESPONSABLE', value: '<@123>', inline: true },
-    { name: 'PRIORIDAD', value: '🟡 ◇ Średni', inline: true },
-  ]);
+  const originalFields = channel.state.edited;
+  await refreshTicketMessage(
+    channel, true, { priority: 'medium', claimed_by: '123' }, {}, makeClient(pl)
+  );
+  assert.equal(Object.hasOwn(channel.state.edited, 'embeds'), false);
+  assert.equal(channel.state.edited.components[0].components[0].options.some(option => option.value === 'unclaim'), true);
 });
 
-test('unclaiming keeps the assignee field and marks the ticket unassigned', async () => {
+test('unclaiming switches the action menu without editing the embed', async () => {
   const channel = makeChannel([{ name: '🙋 Przejęte przez', value: '<@123>', inline: true }]);
-  await refreshTicketMessage(channel, false, { priority: 'medium' }, { claimedBy: null }, makeClient(pl));
-  const fields = channel.state.edited.embeds[0].fields ?? [];
-  assert.deepEqual(fields, [
-    { name: 'RESPONSABLE', value: 'Sin asignar', inline: true },
-    { name: 'PRIORIDAD', value: '🟡 ◇ Średni', inline: true },
-  ]);
+  await refreshTicketMessage(
+    channel, false, { priority: 'medium', claimed_by: null }, {}, makeClient(pl)
+  );
+  const options = channel.state.edited.components[0].components[0].options.map(option => option.value);
+  assert.ok(options.includes('claim'));
+  assert.ok(!options.includes('unclaim'));
+  assert.equal(Object.hasOwn(channel.state.edited, 'embeds'), false);
 });

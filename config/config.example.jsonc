@@ -88,7 +88,7 @@
       "name": "Consulta general",
       "description": "Dudas, preguntas y solicitudes de información.",
       "color": "#B86B2B",
-      "customDescription": "Tu consulta será atendida por el equipo de Cafetería Humilde. Espera pacientemente hasta que un miembro del staff te atienda.",
+      "customDescription": "El equipo de Cafetería Humilde atenderá tu consulta.",
       "questions": [
         {
           "label": "Nombre de Usuario",
@@ -144,7 +144,7 @@
       "name": "Reclamo",
       "description": "Reporta problemas, inconformidades o malas experiencias.",
       "color": "#6E473B",
-      "customDescription": "Tu reclamo será revisado por el equipo correspondiente. Espera pacientemente hasta recibir atención.",
+      "customDescription": "El equipo correspondiente revisará el problema que reportes.",
       "questions": [
         {
           "label": "Nombre de Usuario",
@@ -200,7 +200,7 @@
       "name": "Problemas con usuarios",
       "description": "Reporta conflictos, comportamientos inadecuados o incumplimientos.",
       "color": "#8A5944",
-      "customDescription": "La información será tratada de forma privada y revisada por el personal autorizado. Espera pacientemente mientras se evalúa el reporte.",
+      "customDescription": "El reporte se tratará de forma privada y solo lo revisará personal autorizado.",
       "questions": [
         {
           "label": "Nombre de Usuario",
@@ -256,7 +256,7 @@
       "name": "Soporte técnico",
       "description": "Informa errores, fallos o problemas de acceso y funcionamiento.",
       "color": "#586E38",
-      "customDescription": "El equipo revisará el problema técnico que reportaste. Espera pacientemente hasta que un miembro del staff te atienda.",
+      "customDescription": "El equipo revisará el problema técnico que describes.",
       "questions": [
         {
           "label": "Nombre de Usuario",
@@ -312,7 +312,7 @@
       "name": "Sugerencia",
       "description": "Comparte propuestas de mejora e ideas para la comunidad.",
       "color": "#E09A48",
-      "customDescription": "Gracias por compartir tu propuesta. El equipo la revisará; espera pacientemente hasta recibir respuesta.",
+      "customDescription": "Gracias por compartir una propuesta para mejorar la comunidad.",
       "questions": [
         {
           "label": "Nombre de Usuario",
@@ -368,7 +368,7 @@
       "name": "Apelación",
       "description": "Solicita la revisión de una sanción o medida administrativa.",
       "color": "#B86B2B",
-      "customDescription": "Tu apelación será revisada por el personal autorizado. Espera pacientemente mientras se evalúa tu solicitud.",
+      "customDescription": "El personal autorizado revisará la sanción y los antecedentes que compartas.",
       "questions": [
         {
           "label": "Nombre de Usuario",
@@ -424,7 +424,7 @@
       "name": "Hablar con Administración",
       "description": "Gestiones y permisos; un Supervisor o Administrador evaluará la urgencia.",
       "color": "#5C3824",
-      "customDescription": "**Atención administrativa:** este ticket será revisado por un Supervisor o Administrador de la comunidad. Espera pacientemente a que uno de ellos te atienda. El personal administrativo evaluará si tu caso requiere atención inmediata.",
+      "customDescription": "**Atención administrativa:** un Supervisor o Administrador revisará tu solicitud y evaluará si requiere atención inmediata.",
       "questions": [
         {
           "label": "Nombre de Usuario",
@@ -480,7 +480,7 @@
       "name": "Reclamar Recompensas",
       "description": "Reclama premios de eventos o sorteos; incluye el ID o enlace del anuncio.",
       "color": "#E89B42",
-      "customDescription": "El equipo verificará el premio antes de entregarlo. Espera pacientemente hasta que un miembro del staff revise tu reclamación.",
+      "customDescription": "El equipo verificará el anuncio antes de gestionar la entrega del premio.",
       "questions": [
         {
           "label": "Nombre de Usuario",
@@ -536,7 +536,7 @@
       "name": "Otro motivo",
       "description": "Para cualquier situación que no encaje en las demás categorías.",
       "color": "#6E473B",
-      "customDescription": "El equipo revisará tu solicitud y la derivará si corresponde. Espera pacientemente hasta recibir atención.",
+      "customDescription": "El equipo revisará tu solicitud y la derivará al área correspondiente si hace falta.",
       "questions": [
         {
           "label": "Nombre de Usuario",

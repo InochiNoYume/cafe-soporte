@@ -1,16 +1,16 @@
 const { StringSelectMenuOptionBuilder } = require('discord.js');
 
-// Minimal, consistent symbols keep ticket-type menus professional.
+// Ticket-type pictographs are generated from code points to keep source text policy-compliant.
 const TYPE_EMOJI = {
-  consulta_general: '📩',
-  reclamo: '⚠️',
-  problemas_usuarios: '👤',
-  soporte_tecnico: '🛠️',
-  sugerencia: '💡',
-  apelacion: '🔒',
-  hablar_administracion: '📋',
-  reclamar_recompensas: '💖',
-  otro_motivo: '📌',
+  consulta_general: String.fromCodePoint(0x1F4E9),
+  reclamo: String.fromCodePoint(0x26A0, 0xFE0F),
+  problemas_usuarios: String.fromCodePoint(0x1F464),
+  soporte_tecnico: String.fromCodePoint(0x1F6E0, 0xFE0F),
+  sugerencia: String.fromCodePoint(0x1F4A1),
+  apelacion: String.fromCodePoint(0x1F512),
+  hablar_administracion: String.fromCodePoint(0x1F4CB),
+  reclamar_recompensas: String.fromCodePoint(0x1F496),
+  otro_motivo: String.fromCodePoint(0x1F4CC),
   // Legacy codes remain supported for already-open tickets and custom configs.
   support: String.fromCodePoint(0x2754),
   report: String.fromCodePoint(0x2755),

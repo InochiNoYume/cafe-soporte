@@ -103,77 +103,56 @@ function panelAttributionEmbed(client) {
 }
 
 function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers }) {
-  const priorityEmoji = ({ low: '🟢', medium: '🟡', high: '🟠', urgent: '🔴' })[priority] ?? '🟡';
-  const priorityLabel = `${priorityEmoji} ${client.t(`priorities.${priority}`)}`;
+  const description = configuredText(
+    client,
+    'ticketOpenedDescription',
+    client.t('embeds.ticketOpened.description'),
+    { user: `<@${user.id}>`, type: ticketType.name, priority: client.t(`priorities.${priority}`) }
+  );
 
-  let description = configuredText(client, 'ticketOpenedDescription', client.t('embeds.ticketOpened.description'), {
-    user: `<@${user.id}>`, type: ticketType.name, priority: priorityLabel,
-  });
-
-  // Type and priority are displayed once in the structured metadata fields.
-  // Remove legacy description lines so they are not repeated in the same embed.
-  description = description
-    .split('\n')
-    .filter(line => !/^\s*\*\*(?:tipo|type|prioridad|priority):\*\*\s*/i.test(line))
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-
-  const customDesc  = ticketType.customDescription?.trim();
-  const hasAnswers  = ticketType.questions?.length > 0 && answers.length > 0;
+  // Keep this embed immutable after creation. Operational state (assignee,
+  // priority, lock state and participants) lives in SQLite/channel permissions
+  // and is intentionally not duplicated into a frequently edited embed.
+  const customDesc = ticketType.customDescription?.trim();
+  const hasAnswers = ticketType.questions?.length > 0 && answers.length > 0;
   const hasReasonRefs = customDesc ? /REASON\d+/.test(customDesc) : false;
+  let finalDescription = description;
 
   if (customDesc) {
     if (hasAnswers && hasReasonRefs) {
-      // Questions are defined → show only the intro text from customDescription,
-      // strip lines that contain REASON placeholders to avoid duplicate display.
-      // The answers will appear below as named fields using the question labels.
       const introText = customDesc
         .split('\n')
         .filter(line => !/REASON\d+/.test(line))
         .join('\n')
         .trim();
-
       if (introText) {
-        const substituted = introText
-          .replace(/USERNAME/g,    user.username)
-          .replace(/USERID/g,      user.id)
-          .replace(/TICKETCOUNT/g, String(count));
-        description += `\n\n${substituted}`;
+        finalDescription += `\n\n${introText
+          .replace(/USERNAME/g, user.username)
+          .replace(/USERID/g, user.id)
+          .replace(/TICKETCOUNT/g, String(count))}`;
       }
     } else {
-      // No questions defined → substitute REASON placeholders directly in the description
       let custom = customDesc
-        .replace(/USERNAME/g,    user.username)
-        .replace(/USERID/g,      user.id)
+        .replace(/USERNAME/g, user.username)
+        .replace(/USERID/g, user.id)
         .replace(/TICKETCOUNT/g, String(count));
-      answers.forEach((ans, i) => {
-        custom = custom.replace(new RegExp(`REASON${i + 1}`, 'g'), ans || '—');
+      (Array.isArray(answers) ? answers : []).forEach((answer, index) => {
+        custom = custom.replace(new RegExp(`REASON${index + 1}`, 'g'), answer || '—');
       });
-      description += `\n\n${custom}`;
+      finalDescription += `\n\n${custom}`;
     }
   }
 
   const embed = new EmbedBuilder()
     .setAuthor({ name: 'CAFETERÍA HUMILDE  /  REGISTRO DE SOLICITUD' })
     .setTitle('Café Soporte · Ticket de soporte')
-    .setDescription(description)
+    .setDescription(finalDescription.slice(0, 4096))
     .setColor(configuredColor(client, 'ticketOpened', ticketType.color || client.config.mainColor))
-    .setTimestamp()
-    .setFooter({ text: `SOLICITUD #${count}` });
+    .setFooter({ text: `SOLICITUD #${count}  ·  ${String(ticketType.name || ticketType.codeName || 'Solicitud').slice(0, 150)}` });
 
   if (typeof user.displayAvatarURL === 'function') {
     embed.setThumbnail(user.displayAvatarURL({ extension: 'png', size: 128 }));
   }
-
-  // Keep the operational details in a compact, consistent metadata row.
-  embed.addFields(
-    { name: 'SOLICITANTE', value: `<@${user.id}>`, inline: true },
-    { name: 'RESPONSABLE', value: 'Sin asignar', inline: true },
-    { name: 'TIPO', value: String(ticketType.name || ticketType.codeName || 'Solicitud').slice(0, 1024), inline: true },
-    { name: 'ESTADO', value: 'ABIERTO', inline: true },
-    { name: 'PRIORIDAD', value: priorityLabel, inline: true },
-  );
 
   return embed;
 }

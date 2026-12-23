@@ -32,8 +32,8 @@ module.exports = {
 
     try {
       // Like MSK, capture the final transcript before deleting the channel.
-      // The short permission-transition guard only prevents delete from racing
-      // with close/reopen or participant permission edits; it never queues work.
+      // Deletion shares the per-ticket action queue, so it cannot race close,
+      // reopen, assignment, or participant permission changes.
       await withTicketPermissionTransition(channel.id, 'delete', async () => {
         const fresh = await getTicketByChannel(channel.id);
         if (!fresh) throw new Error(client.t('messages.notATicket'));

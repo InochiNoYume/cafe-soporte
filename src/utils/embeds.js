@@ -107,7 +107,7 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
   const title = configuredText(
     client,
     'ticketOpenedTitle',
-    `Solicitud recibida · #${count}`,
+    client.t('embeds.ticketOpened.title'),
     { count: String(count), type: typeName, user: `<@${user.id}>`, priority: client.t(`priorities.${priority}`) }
   ).slice(0, 256);
 
@@ -124,8 +124,15 @@ function ticketOpenedEmbed(client, { user, ticketType, priority, count, answers 
       .trim()
     : '';
 
-  const fallbackDescription =
-    `Hola <@${user.id}>. Tu solicitud de **${typeName}** se ha creado correctamente.\\n\\nEl equipo correspondiente revisará la información que enviaste. Espera pacientemente en este canal; recibirás atención aquí.`;
+  const fallbackDescription = client.t('embeds.ticketOpened.description', {
+    user: `<@${user.id}>`,
+    type: typeName,
+    priority: client.t(`priorities.${priority}`),
+  }).split('\\n')
+    .filter(line => !/^\\s*\\*\\*(?:prioridad|priority):\\*\\*/i.test(line))
+    .join('\\n')
+    .replace(/\\n{3,}/g, '\\n\\n')
+    .trim();
   let description = configuredText(
     client,
     'ticketOpenedDescription',
